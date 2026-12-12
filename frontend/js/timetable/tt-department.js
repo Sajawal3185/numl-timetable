@@ -26,6 +26,12 @@
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
+              Rooms and Sections list first what the department's current
+              timetable uses (GET /api/timetable?department_id=), and fold the
+              rest away: a Replace upload removes the old classes but keeps
+              old sections and rooms (students and makeup classes may still
+              point at them), so without this an old upload's sections stay
+              on top.
      Events   GET /api/events?department_id=  the department's + university-wide
               POST, PUT, DELETE /api/events/{id}     own events (an admin: all)
 
@@ -401,6 +407,7 @@
     } else {
       checkedFile = null;
       msg("dpUploadMsg", "Saved " + what + ".", "ok");
+      if (kind === "timetable") useCache = null;   // the classes changed: work out again what they use
       if (kind === "rooms" || kind === "timetable") loadRooms();
       if (kind === "sections" || kind === "timetable") loadSections();
       if (kind === "teachers" || kind === "timetable") loadStaff();
@@ -458,6 +465,54 @@
     box.appendChild(card);
   }
 
+  /* ---- What the current timetable uses (Rooms and Sections tabs) ---------- */
+  let useCache = null;   // {deptId, promise}: one fetch for both tabs; cleared by a timetable upload
+
+  /* The sections and rooms of the department's classes. Null when the
+     department has no classes, or the list can't be read: then nothing is
+     folded away. */
+  function timetableUse(forDept) {
+    if (useCache && useCache.deptId === forDept.id) return useCache.promise;
+    const promise = (async () => {
+      const sections = new Set();
+      const rooms = new Set();
+      const PAGE = 2000;   // the API's largest page
+      for (let skip = 0; ; skip += PAGE) {
+        const page = await api.request("GET", "/api/timetable", { query: { department_id: forDept.id, limit: PAGE, skip } });
+        page.forEach((e) => {
+          sections.add(e.section_id);
+          if (e.room_id != null) rooms.add(e.room_id);
+        });
+        if (page.length < PAGE) break;
+      }
+      return sections.size ? { sections, rooms } : null;
+    })().catch(() => null);
+    useCache = { deptId: forDept.id, promise };
+    return promise;
+  }
+
+  /* The folded "not in the current timetable" part under a tab's table. */
+  function showOld(prefix, rows, noun, fill) {
+    const box = $(prefix + "Old");
+    const wrap = $(prefix + "OldWrap");
+    const toggle = $(prefix + "OldToggle");
+    TT.clear($(prefix + "OldTable"));
+    box.hidden = rows.length === 0;
+    wrap.hidden = true;
+    if (!rows.length) return;
+    const label = (open) => (open ? "Hide " : "Show ") + rows.length + " " + noun + (rows.length === 1 ? "" : "s") +
+      " not in the current timetable";
+    toggle.textContent = label(false);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.onclick = () => {
+      const open = wrap.hidden;
+      wrap.hidden = !open;
+      toggle.textContent = label(open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    fill($(prefix + "OldTable"), rows);
+  }
+
   /* ---- Rooms --------------------------------------------------------------- */
   const typeLabel = (t) => (t === "lab" ? "Lab" : "Lecture room");
 
@@ -466,8 +521,12 @@
     const forDept = dept;
     TT.clear(tableEl);
     let rooms;
+    let use;
     try {
-      rooms = await api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } });
+      [rooms, use] = await Promise.all([
+        api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } }),
+        timetableUse(forDept)
+      ]);
     } catch (err) {
       if (forDept === dept) fail("dpRoomsMsg", err);
       return;
@@ -476,9 +535,13 @@
     const ownFirst = (r) => (r.department_id === dept.id ? 0 : 1);
     rooms.sort((a, b) => (ownFirst(a) - ownFirst(b)) || a.name.localeCompare(b.name));
     $("dpRoomsEmpty").hidden = rooms.length > 0;
-    if (!rooms.length) return;
-    tableEl.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
-    tableEl.appendChild(el("tbody", {}, rooms.map(roomRow)));
+    const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
+    const fill = (t, rows) => {
+      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
+      t.appendChild(el("tbody", {}, rows.map(roomRow)));
+    };
+    if (current.length) fill(tableEl, current);
+    showOld("dpRooms", use ? rooms.filter((r) => !use.rooms.has(r.id)) : [], "room", fill);
   }
 
   function roomRow(r) {
@@ -536,24 +599,33 @@
     const forDept = dept;
     TT.clear(tableEl);
     sectionRows = [];
-    let sections;
+    let all;
+    let use;
     try {
-      sections = await api.request("GET", "/api/sections", { query: { department_id: forDept.id } });
+      [all, use] = await Promise.all([
+        api.request("GET", "/api/sections", { query: { department_id: forDept.id } }),
+        timetableUse(forDept)
+      ]);
     } catch (err) {
       if (forDept === dept) fail("dpSectionsMsg", err);
       return;
     }
     if (forDept !== dept) return;
-    $("dpSectionsEmpty").hidden = sections.length > 0;
-    $("dpSectionsSaveAll").hidden = sections.length === 0;
+    $("dpSectionsEmpty").hidden = all.length > 0;
+    $("dpSectionsSaveAll").hidden = all.length === 0;
+    // The warning is about the sections that have classes: an old one can't need a makeup class.
+    const sections = use ? all.filter((s) => use.sections.has(s.id)) : all;
     const missing = sections.filter((s) => s.student_count == null).length;
     $("dpSectionsWarn").hidden = missing === 0;
     $("dpSectionsWarn").textContent = missing === sections.length
       ? "No section has a student count yet, so no makeup class can be booked. Type them below."
       : missing + " of " + sections.length + " sections have no student count: makeup classes can't be booked for them.";
-    if (!sections.length) return;
-    tableEl.appendChild(headRow(["Section", "Students", ""]));
-    tableEl.appendChild(el("tbody", {}, sections.map(sectionRow)));
+    const fill = (t, rows) => {
+      t.appendChild(headRow(["Section", "Students", ""]));
+      t.appendChild(el("tbody", {}, rows.map(sectionRow)));
+    };
+    if (sections.length) fill(tableEl, sections);
+    showOld("dpSections", use ? all.filter((s) => !use.sections.has(s.id)) : [], "section", fill);
   }
 
   function sectionRow(s) {

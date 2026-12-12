@@ -97,10 +97,17 @@
         <p class="form-msg" id="dpRoomMsg" role="status"></p>
       </form>
       <div class="view-heading"><h2>Rooms your classes can use</h2></div>
-      <p class="dp-hint">Your department's rooms, then the shared ones. Makeup classes only use rooms with a capacity.
+      <p class="dp-hint">The rooms your department's current timetable uses: your own, then the shared ones. Makeup classes only use rooms with a capacity.
         Shared rooms are changed by an admin.</p>
       <p class="form-msg" id="dpRoomsMsg" role="status"></p>
       <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsTable"></table></div>
+      <div class="dp-old" id="dpRoomsOld" hidden>
+        <button type="button" class="btn small dark" id="dpRoomsOldToggle" aria-expanded="false" aria-controls="dpRoomsOldWrap"></button>
+        <div id="dpRoomsOldWrap" hidden>
+          <p class="dp-hint">No class in the current timetable uses these rooms: they came from an older upload, a rooms list or were added by hand. Makeup classes can still use them.</p>
+          <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsOldTable"></table></div>
+        </div>
+      </div>
       <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Add one above, or upload a rooms list.</p>
     </section>
 
@@ -114,6 +121,13 @@
       <div class="dp-actions"><button type="button" class="btn solid" id="dpSectionsSaveAll">Save all changes</button></div>
       <p class="form-msg" id="dpSectionsMsg" role="status"></p>
       <div class="dp-table-wrap"><table class="dp-table" id="dpSectionsTable"></table></div>
+      <div class="dp-old" id="dpSectionsOld" hidden>
+        <button type="button" class="btn small dark" id="dpSectionsOldToggle" aria-expanded="false" aria-controls="dpSectionsOldWrap"></button>
+        <div id="dpSectionsOldWrap" hidden>
+          <p class="dp-hint">These sections have no class in the current timetable: they came from an older upload or a sections list. They are kept because students may still have one chosen.</p>
+          <div class="dp-table-wrap"><table class="dp-table" id="dpSectionsOldTable"></table></div>
+        </div>
+      </div>
       <p class="empty" id="dpSectionsEmpty" hidden>No sections yet. Upload the department's timetable or a sections list.</p>
     </section>
 

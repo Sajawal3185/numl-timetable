@@ -1993,6 +1993,8 @@ body.tt-page {
 .dept-page .dp-table input:focus,
 .dept-page .dp-table select:focus { outline: none; border-color: var(--blue); background: white; }
 .dept-page .dp-shared td { color: var(--muted); }
+.dept-page .dp-old { margin: 0 0 16px; }
+.dept-page .dp-old > .btn { margin-bottom: 10px; }
 .dept-page .dp-desc { display: block; color: var(--muted); }
 
 .dept-page .dp-row-actions { white-space: nowrap; }
