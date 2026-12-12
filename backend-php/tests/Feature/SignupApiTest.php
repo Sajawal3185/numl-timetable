@@ -9,9 +9,9 @@ use App\Models\PendingSignup;
 use App\Models\Section;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Rules\PersonName;
 use App\Services\EmailCodes;
 use App\Services\EmailSender;
-use App\Services\Security;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -307,6 +307,32 @@ class SignupApiTest extends TestCase
             [['section_id' => null], 'section'],
             [['section_id' => 9999], 'section'],
         ];
+    }
+
+    #[DataProvider('badNames')]
+    public function test_a_name_needs_two_letters_and_no_numbers(string $name): void
+    {
+        $this->postJson('/api/auth/signup', $this->staffBody(['name' => $name]))->assertStatus(422)
+            ->assertJsonPath('detail.0.msg', PersonName::MESSAGE);
+        $this->assertSame([], $this->outbox);
+    }
+
+    public static function badNames(): array
+    {
+        // "-1" is what a teacher really typed (12 Dec)
+        return [['-1'], ['1'], ['A'], ['12345'], ['Ali 2'], ['.'], ['- -'], ['Ali@Khan']];
+    }
+
+    #[DataProvider('goodNames')]
+    public function test_real_names_pass(string $name): void
+    {
+        $this->postJson('/api/auth/signup', $this->staffBody(['name' => $name]))->assertStatus(202);
+        $this->assertSame(trim($name), PendingSignup::sole()->name);
+    }
+
+    public static function goodNames(): array
+    {
+        return [['Ali'], ['Dr. Safi Ullah Nasir'], ["O'Neil"], ['Farrukh Zain-Ul-Abideen'], ['عائشہ اروج'], [' Ayesha Arooj ']];
     }
 
     public function test_section_must_belong_to_the_chosen_department(): void

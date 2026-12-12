@@ -89,6 +89,7 @@ class AdminUserController extends Controller
 
     /**
      * Changes only the fields sent:
+     *   name           a corrected name (two letters or more: PersonName)
      *   role           teacher, hod or coordinator, for a teacher, HOD or coordinator
      *                  account; never your own; one HOD and one coordinator per
      *                  department (RoleChange). A coordinator who makes someone else
@@ -102,15 +103,15 @@ class AdminUserController extends Controller
      *                  own: no email, and not an admin; every older token stops working
      *   roll_number    a student's roll number (se-9244330), or null to free it for
      *                  the student it really belongs to; one account per roll number
-     * A coordinator may send only role and teacher_id, for their own department's
-     * staff; the rest is for admins.
+     * A coordinator may send only name, role and teacher_id, for their own
+     * department's staff; the rest is for admins.
      */
     public function update(UpdateUserRequest $request, int $userId): AdminUserResource
     {
         $data = $request->validated();
         $me = $request->user();
         if (Roles::of($me) !== Roles::ADMIN && array_diff(array_keys($data), RoleChange::COORDINATOR_FIELDS) !== []) {
-            abort(403, 'A coordinator can change only role and teacher_id');
+            abort(403, 'A coordinator can change only name, role and teacher_id');
         }
 
         $oldRole = null;
@@ -121,6 +122,9 @@ class AdminUserController extends Controller
                 abort(404, 'User not found');   // another department's account: not theirs to see
             }
             $oldRole = $user->role;
+            if (array_key_exists('name', $data)) {
+                $user->name = trim($data['name']);
+            }
 
             if (array_key_exists('role', $data)) {
                 // The closure's own $me, read again under a lock: a hand over changes

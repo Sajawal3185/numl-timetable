@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Department;
 use App\Models\Event;
+use App\Models\Room;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Rules\PersonName;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -41,6 +43,24 @@ class CoordinatorTest extends TestCase
     private function teacher(string $name, ?Department $dept = null): User
     {
         return User::factory()->teacher()->create(['name' => $name, 'department_id' => ($dept ?? $this->se)->id]);
+    }
+
+    // ------------------------------------------------------------ names
+
+    public function test_coordinator_corrects_a_name_in_their_department_only(): void
+    {
+        $odd = $this->teacher('-1');   // signed up before names were checked
+        $cs = $this->teacher('Dr. Usman', $this->cs);
+        $this->asUser($this->coordinator);
+
+        $this->putJson("/api/admin/users/{$odd->id}", ['name' => '  Dr. Nargis Fatima '])->assertOk()
+            ->assertJsonPath('name', 'Dr. Nargis Fatima');
+        $this->assertSame('Dr. Nargis Fatima', $odd->fresh()->name);
+
+        $this->putJson("/api/admin/users/{$odd->id}", ['name' => '-1'])->assertStatus(422)
+            ->assertJsonPath('detail.0.msg', PersonName::MESSAGE);
+        $this->putJson("/api/admin/users/{$cs->id}", ['name' => 'Someone Else'])->assertNotFound();
+        $this->assertSame(['Dr. Nargis Fatima', 'Dr. Usman'], [$odd->fresh()->name, $cs->fresh()->name]);
     }
 
     // ------------------------------------------------------------ appointing
@@ -138,10 +158,10 @@ class CoordinatorTest extends TestCase
         $this->putJson("/api/admin/users/{$cs->id}", ['role' => 'hod'])->assertNotFound();
         $this->putJson("/api/admin/users/{$student->id}", ['role' => 'teacher'])->assertNotFound();
         $this->putJson("/api/admin/users/{$this->admin->id}", ['role' => 'teacher'])->assertNotFound();
-        // only role and teacher record: department, password and roll number are for admins
+        // only name, role and teacher record: department, password and roll number are for admins
         foreach ([['department_id' => $this->cs->id], ['password' => 'new-password-1'], ['role' => 'hod', 'department_id' => $this->se->id]] as $body) {
             $this->putJson("/api/admin/users/{$ali->id}", $body)->assertForbidden()
-                ->assertExactJson(['detail' => 'A coordinator can change only role and teacher_id']);
+                ->assertExactJson(['detail' => 'A coordinator can change only name, role and teacher_id']);
         }
         $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'admin'])->assertStatus(400);
         $this->putJson("/api/admin/users/{$this->coordinator->id}", ['role' => 'teacher'])->assertStatus(400)
@@ -264,7 +284,7 @@ class CoordinatorTest extends TestCase
 
         $this->putJson("/api/rooms/$id", ['department_id' => null])->assertForbidden()->assertExactJson($refused);
         $this->putJson("/api/rooms/$id", ['department_id' => $this->cs->id])->assertForbidden()->assertExactJson($refused);
-        $this->assertSame($this->se->id, (int) \App\Models\Room::find($id)->department_id);
+        $this->assertSame($this->se->id, (int) Room::find($id)->department_id);
     }
 
     // ------------------------------------------------------------ the Archive
