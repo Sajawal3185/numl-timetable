@@ -8,6 +8,9 @@
               PUT /api/admin/users/{id}  {teacher_id}     link a record (their classes)
                                          {role: "hod"}    one HOD per department
                                          {role: "teacher"}
+                                         {name}  a corrected name (someone
+                                                     signed up as "-1"); the
+                                                     server checks it
                                          {role: "coordinator"}  a coordinator hands
                                                      over (and is a teacher after);
                                                      an admin appoints one
@@ -263,13 +266,30 @@
       actions.appendChild(button("Back to teacher", () => changeUser(u, { role: "teacher" }, u.name + " is a teacher again.")));
     }
 
+    const nameCell = el("td", {}, [el("strong", { text: u.name })]);
+    if (u.id !== me.id) {
+      const rename = button("Rename", () => renameUser(u));
+      rename.classList.add("dp-rename");
+      rename.setAttribute("aria-label", "Rename " + u.name);
+      nameCell.appendChild(rename);
+    }
     return el("tr", {}, [
-      el("td", {}, [el("strong", { text: u.name })]),
+      nameCell,
       cell(u.email || u.identifier),
       el("td", {}, [el("span", { className: "dp-role " + u.role, text: TT.ROLE_LABEL[u.role] || u.role })]),
       el("td", {}, [select]),
       actions
     ]);
+  }
+
+  /* A name typed wrong at signup ("-1"): the email beside it says who it is.
+     The server checks the new name (two letters or more, no numbers). */
+  function renameUser(u) {
+    const typed = window.prompt("New name for " + (u.email || u.identifier) + ":", u.name);
+    if (typed == null) return;   // cancelled
+    const name = typed.trim();
+    if (!name || name === u.name) return;
+    changeUser(u, { name }, u.name + " is now called " + name + ".");
   }
 
   async function changeUser(u, body, done) {

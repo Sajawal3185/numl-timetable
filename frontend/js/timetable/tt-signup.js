@@ -113,6 +113,19 @@
     return o;
   }
 
+  /* Which department the account joins. Only that department's coordinator
+     sees the new account (to link it to the teacher's classes), so a wrong
+     pick here means nobody in their own department sees them. */
+  function showDeptNote() {
+    const note = $("suDeptNote");
+    const chosen = deptSelect.selectedOptions[0];
+    note.hidden = !deptSelect.value;
+    note.textContent = deptSelect.value
+      ? "You will join " + chosen.textContent + " as a teacher. Its coordinator links your account to your classes."
+      : "";
+  }
+  deptSelect.addEventListener("change", showDeptNote);
+
   if (T.mockNotice("suDemo", Object.values(steps))) return;
   loadOptions().catch(() => {});   // a failure is shown when they press Continue
 
@@ -153,7 +166,8 @@
     const name = $("suName").value.trim();
 
     // Quick checks, in the order of the form, so the first problem is shown
-    if (!name) { T.show(msg, "Enter your full name.", true); $("suName").focus(); return; }
+    const nameProblem = T.nameError(name);
+    if (nameProblem) { T.show(msg, nameProblem, true); $("suName").focus(); return; }
     if (!deptSelect.value) { T.show(msg, "Choose your department.", true); deptSelect.focus(); return; }
     const pwProblem = T.passwordError($("suPassword").value, $("suPassword2").value);
     if (pwProblem) { T.show(msg, pwProblem, true); $("suPassword").focus(); return; }
@@ -168,6 +182,7 @@
       clearPasswords();   // sent: no need to keep it in the page
       T.show(msg, "");
       $("suCodeEmail").textContent = email;
+      $("suCodeDept").textContent = deptSelect.selectedOptions[0].textContent;
       $("suCode").value = "";
       lockCodeForm(false);
       T.show($("suCodeMsg"), "");

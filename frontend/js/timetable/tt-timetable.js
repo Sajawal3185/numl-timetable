@@ -24,9 +24,32 @@
   const filterValue = me.teacher_id;
 
   if (filterValue == null) {
-    summary.textContent = "No timetable to show.";
-    TT.showMsg(msg, "Your account is not linked to a teacher record yet. " + TT.unlinkedHelp(me), "error");
+    summary.textContent = "No timetable to show yet.";
+    // Not red for a new teacher: nothing is wrong, the link is a step still to come.
+    TT.showMsg(msg, await unlinkedText(), me.role === "teacher" ? "" : "error");
     return;
+  }
+
+  /* A teacher who has just signed up lands here before anyone has linked
+     them to their classes. Say that the account is fine, which department
+     it is in (only that coordinator sees it), and what happens next. */
+  async function unlinkedText() {
+    if (me.role !== "teacher") return "Your account is not linked to a teacher record yet. " + TT.unlinkedHelp(me);
+    let deptName = null;
+    if (me.department_id != null) {
+      try {
+        const depts = await window.TTApi.request("GET", "/api/departments");
+        const d = depts.find((x) => x.id === me.department_id);
+        if (d) deptName = d.name;
+      } catch (err) { /* the message below still makes sense without the name */ }
+    }
+    if (me.department_id == null) {
+      return "Your account is ready, but it has no department yet, so nobody can link it to your classes. " +
+        "Ask an admin to put you in your department.";
+    }
+    return "Your account is ready, but it is not linked to your classes yet. You are in " +
+      (deptName || "your department") + ": its coordinator links you on their Department page (Staff), " +
+      "and then your week shows here. Wrong department? Ask an admin to move you.";
   }
 
   let entries, makeups, names;

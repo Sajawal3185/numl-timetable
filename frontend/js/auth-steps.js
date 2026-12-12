@@ -128,5 +128,18 @@
     return true;
   }
 
-  NUML.authSteps = { RULES, show, post, studentEmailError, passwordError, resendWait, isLockout, LOCKED, loggedIn, mockNotice };
+
+  /* The same rule as the server (backend-php App\Rules\PersonName): two
+     letters or more, in any script, and only letters, spaces and . ' -
+     A teacher once signed up as "-1", and nobody could tell who it was. */
+  const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M} .'\-]*$/u;
+  function nameError(name) {
+    if (!name) return "Enter your full name.";
+    if (!NAME_PATTERN.test(name) || (name.match(/\p{L}/gu) || []).length < 2) {
+      return "Enter your full name: at least two letters, no numbers.";
+    }
+    return "";
+  }
+
+  NUML.authSteps = { RULES, show, post, studentEmailError, passwordError, nameError, resendWait, isLockout, LOCKED, loggedIn, mockNotice };
 })();

@@ -106,7 +106,8 @@
     const roll = $("suRoll").value.trim().toLowerCase();
 
     // Quick checks, in the order of the form, so the first problem is shown
-    if (!name) { S.show(msg, "Enter your full name.", true); $("suName").focus(); return; }
+    const nameProblem = S.nameError(name);
+    if (nameProblem) { S.show(msg, nameProblem, true); $("suName").focus(); return; }
     if (!deptSelect.value) { S.show(msg, "Choose your department.", true); deptSelect.focus(); return; }
     if (!sectionSelect.value) { S.show(msg, "Choose your section.", true); sectionSelect.focus(); return; }
     if (!R.ROLL_NUMBER.test(roll)) { S.show(msg, "Roll number should look like se-9244330.", true); $("suRoll").focus(); return; }

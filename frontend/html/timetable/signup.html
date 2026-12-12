@@ -37,6 +37,8 @@
       <select id="suDept" required>
         <option value="">Loading…</option>
       </select>
+      <!-- Says which department the account joins: only its coordinator sees the new account -->
+      <span class="hint" id="suDeptNote" hidden></span>
 
       <label for="suPassword">Password</label>
       <input type="password" id="suPassword" autocomplete="new-password" placeholder="At least 8 characters" required>
@@ -55,6 +57,8 @@
     <!-- Step 3: the code from the email -->
     <form id="suCodeStep" novalidate hidden>
       <p class="sent-to">We sent a 6-digit code to <strong id="suCodeEmail"></strong>. It works for 10 minutes.</p>
+      <p class="sent-to">Your account will be in <strong id="suCodeDept"></strong>. Wrong department? Use
+        "Change details" below before you enter the code.</p>
 
       <label for="suCode">Code</label>
       <input type="text" id="suCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
