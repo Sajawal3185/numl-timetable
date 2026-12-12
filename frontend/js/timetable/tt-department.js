@@ -26,12 +26,14 @@
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
-              Rooms and Sections list first what the department's current
-              timetable uses (GET /api/timetable?department_id=), and fold the
-              rest away: a Replace upload removes the old classes but keeps
-              old sections and rooms (students and makeup classes may still
-              point at them), so without this an old upload's sections stay
-              on top.
+              Sections lists only what the department's current timetable
+              uses (GET /api/timetable?department_id=), and Rooms lists that
+              first and folds the rest away. A Replace upload removes the old
+              classes but keeps old sections and rooms in the database:
+              students, signups and makeup classes may still point at an old
+              section (deleting one would clear or delete those), and any room
+              can still be booked for a makeup class, so its capacity is still
+              set here.
      Events   GET /api/events?department_id=  the department's + university-wide
               POST, PUT, DELETE /api/events/{id}     own events (an admin: all)
 
@@ -491,7 +493,7 @@
     return promise;
   }
 
-  /* The folded "not in the current timetable" part under a tab's table. */
+  /* The folded "not in the current timetable" part under the Rooms table. */
   function showOld(prefix, rows, noun, fill) {
     const box = $(prefix + "Old");
     const wrap = $(prefix + "OldWrap");
@@ -611,21 +613,19 @@
       return;
     }
     if (forDept !== dept) return;
-    $("dpSectionsEmpty").hidden = all.length > 0;
-    $("dpSectionsSaveAll").hidden = all.length === 0;
-    // The warning is about the sections that have classes: an old one can't need a makeup class.
+    // Only the sections with classes: an old upload's section needs no count
+    // (no makeup class is booked for it), so it is not shown at all.
     const sections = use ? all.filter((s) => use.sections.has(s.id)) : all;
+    $("dpSectionsEmpty").hidden = sections.length > 0;
+    $("dpSectionsSaveAll").hidden = sections.length === 0;
     const missing = sections.filter((s) => s.student_count == null).length;
     $("dpSectionsWarn").hidden = missing === 0;
     $("dpSectionsWarn").textContent = missing === sections.length
       ? "No section has a student count yet, so no makeup class can be booked. Type them below."
       : missing + " of " + sections.length + " sections have no student count: makeup classes can't be booked for them.";
-    const fill = (t, rows) => {
-      t.appendChild(headRow(["Section", "Students", ""]));
-      t.appendChild(el("tbody", {}, rows.map(sectionRow)));
-    };
-    if (sections.length) fill(tableEl, sections);
-    showOld("dpSections", use ? all.filter((s) => !use.sections.has(s.id)) : [], "section", fill);
+    if (!sections.length) return;
+    tableEl.appendChild(headRow(["Section", "Students", ""]));
+    tableEl.appendChild(el("tbody", {}, sections.map(sectionRow)));
   }
 
   function sectionRow(s) {
