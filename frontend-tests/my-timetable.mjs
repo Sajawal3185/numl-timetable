@@ -35,7 +35,8 @@ console.log("1. A student sees their section's week, with the Archive login only
     "today's column is marked (none on Sunday, which has no column): " + todayName);
 
   // The Today box holds exactly today's weekly classes (as cards), or says there are none.
-  const todaysWeekly = todayCol ? todayCol.querySelectorAll(".tt-class:not(.makeup)").length : -1;
+  // On Sunday there is no column and no class: the box says so.
+  const todaysWeekly = todayCol ? todayCol.querySelectorAll(".tt-class:not(.makeup)").length : todayName === "Sunday" ? 0 : -1;
   const boxWeekly = d.querySelectorAll("#ttTodayList .tt-class:not(.makeup)").length;
   check(!$(d, "ttToday").hidden && boxWeekly === todaysWeekly &&
     (todaysWeekly > 0 || /No classes today/.test($(d, "ttTodayList").textContent)),
