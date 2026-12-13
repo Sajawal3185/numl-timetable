@@ -107,6 +107,11 @@ final class TimetableParser
 
                 continue;
             }
+            if (! in_array($row->day, DayTime::CLASS_DAYS, true)) {
+                $issues[] = new ImportIssue($row->sourceSheet, $row->sourceRow, DayTime::NO_CLASSES_ON.'; row skipped');
+
+                continue;
+            }
             if (trim($row->courseTitle) === '') {
                 $issues[] = new ImportIssue($row->sourceSheet, $row->sourceRow, 'Missing course');
 
