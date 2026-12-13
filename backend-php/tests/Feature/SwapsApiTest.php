@@ -131,6 +131,18 @@ class SwapsApiTest extends TestCase
         $this->assertStringContainsString('same course', $r->json('detail'));
     }
 
+    public function test_create_rejects_two_classes_already_at_the_same_day_and_time(): void
+    {
+        // e7: another teacher's class, Monday 09-10 like e1, in its own room and section
+        $e7 = $this->entry(Section::factory()->create(['department_id' => $this->secB->department_id]), $this->c2, $this->t2, Room::factory()->create(), 'Monday', 9, 10);
+
+        $this->as('teacher')->postJson('/api/swap-requests', ['entry_id' => $this->e['e1']->id, 'target_entry_id' => $e7->id])
+            ->assertStatus(400)
+            ->assertExactJson(['detail' => 'Both classes are already on the same day and time; swapping them changes nothing']);
+        $this->assertSame(0, SwapRequest::count());
+        $this->assertSame(0, Notification::count());
+    }
+
     public function test_hard_clash_is_refused_with_conflict_list(): void
     {
         // e1 would move to Tuesday 11-12 in R-1, but e4 already has R-1 then.

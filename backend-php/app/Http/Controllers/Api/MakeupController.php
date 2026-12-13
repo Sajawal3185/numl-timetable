@@ -164,5 +164,10 @@ class MakeupController extends Controller
         if (! in_array($day, DayTime::DAYS, true)) {   // full names only, like Python's VALID_DAYS
             abort(422, 'Invalid day_of_week: '.DayTime::repr($day));
         }
+        // The finder only ever offered Monday to Friday; booking now keeps to the
+        // same days, so a weekend makeup can't be saved by hand either.
+        if (! in_array($day, MakeupSolver::WEEKDAYS, true)) {
+            abort(422, "Makeup classes are held Monday to Friday, not on $day");
+        }
     }
 }
