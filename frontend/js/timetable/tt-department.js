@@ -87,6 +87,7 @@
   const fail = (id, err) => TT.showError($(id), err);
   const cell = (text) => el("td", { text: text == null || text === "" ? "—" : String(text) });
   const headRow = (labels) => el("thead", {}, [el("tr", {}, labels.map((l) => el("th", { text: l, attrs: { scope: "col" } })))]);
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : (many || one + "s"));
   const columnLabel = (key) => { const s = String(key).replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
 
   function button(text, onClick, solid) {
@@ -294,14 +295,20 @@
 
   async function changeUser(u, body, done) {
     msg("dpStaffMsg", "Saving…");
+    let saved;
     try {
-      await api.request("PUT", "/api/admin/users/" + u.id, { body });
+      saved = await api.request("PUT", "/api/admin/users/" + u.id, { body });
     } catch (err) {
       await loadStaff();          // puts back what is really saved (a select may show the refused choice)
       fail("dpStaffMsg", err);    // 409 "SE already has a HOD (...)" and the like
       return;
     }
     await loadStaff();
+    // A server without renaming answers OK and keeps the old name: say so, not "is now called".
+    if (body.name && saved && saved.name !== body.name) {
+      msg("dpStaffMsg", "The name was not changed: the server can't rename accounts yet. It still says " + saved.name + ".", "error");
+      return;
+    }
     msg("dpStaffMsg", done, "ok");
   }
 
@@ -446,9 +453,27 @@
       if (r.replace && r.dry_run) {
         lines.push("Replace: saving first removes the " + r.entries_to_remove + " classes now in " + dept.code +
           "'s timetable, and the swap requests about them. Classes this file doesn't have are gone after that.");
+        // A server that cleans up after a replace lists the sections that go (an older one sends nothing).
+        const gone = r.sections_to_remove || [];
+        if (gone.length) {
+          lines.push("Sections not in this file are removed too (" + plural(gone.length, "section") + "): " + gone.join(", ") + "." +
+            (r.students_to_reassign ? " " + plural(r.students_to_reassign, "student") + " in them will be asked to pick their section again." : ""));
+        }
+        if (Array.isArray(r.sections_to_remove)) {
+          lines.push("Courses, teachers and rooms the new timetable doesn't use are removed too, unless a makeup, " +
+            "an archive upload or an account still needs them.");
+        }
       } else if (r.replace) {
         lines.push("Replaced: " + r.entries_removed + " old classes removed" +
           (r.swaps_removed ? ", with " + r.swaps_removed + " swap request" + (r.swaps_removed === 1 ? "" : "s") + " about them" : "") + ".");
+        const cleaned = [
+          [r.sections_removed, "section"], [r.courses_removed, "course"], [r.teachers_removed, "teacher"],
+          [r.rooms_removed, "room"], [r.makeups_removed, "makeup class", "makeup classes"]
+        ].filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many));
+        if (cleaned.length) lines.push("No longer used, so removed: " + cleaned.join(", ") + ".");
+        if (r.students_unassigned) {
+          lines.push(plural(r.students_unassigned, "student") + (r.students_unassigned === 1 ? " was" : " were") + " in a removed section; they will be asked to pick their section again.");
+        }
       }
       if (!r.dry_run) {
         const rooms = r.rooms_created || [];

@@ -170,11 +170,19 @@
   }
 
   /* ---- Filters ------------------------------------------------------------- */
+  /* The sections the current timetable has classes for: an older upload's
+     sections (BSCS after an SE-only file) are not offered. A department with
+     no classes yet lists them all. The Add form still offers every section. */
+  function taught() {
+    const used = new Set(entries.map((e) => e.section_id));
+    return used.size ? sections.filter((s) => used.has(s.id)) : sections;
+  }
+
   function matching(level) {
     const program = $("dtProgram").value;
     const semester = $("dtSemester").value;
     const shift = $("dtShift").value;
-    return sections.filter((s) =>
+    return taught().filter((s) =>
       (program === NONE || s.program === program) &&
       (level < 2 || semester === NONE || String(s.semester == null ? NOT_STATED : s.semester) === semester) &&
       (level < 3 || shift === NONE || (s.shift || NOT_STATED) === shift));
@@ -183,7 +191,7 @@
   /* Each filter lists only what the ones before it leave. keep: keep a choice
      that is still in the list (after a save); otherwise start from "All". */
   function buildFilters(keep) {
-    const programs = Array.from(new Set(sections.map((s) => s.program))).sort();
+    const programs = Array.from(new Set(taught().map((s) => s.program))).sort();
     fill($("dtProgram"), [option(NONE, "All programs")].concat(programs.map((p) => option(p, p))), keep);
     buildSemesters(keep);
   }

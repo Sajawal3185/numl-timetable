@@ -37,7 +37,10 @@ const csClasses = async () => (await api("GET", "/api/timetable?limit=2000&depar
 const NEW_VERSION = "Section,Day,Start,End,Course Code,Course Title,Teacher,Room\n" +
   "BSSE - B35 V-A-Mor,Monday,08:00,08:50,SE-311,Software Design and Architecture,Dr. Ahmed Raza,R-101\n" +
   "BSSE - B35 V-A-Mor,Tuesday,09:00,09:50,SE-312,Software Quality Engineering,Ms. Sara Khan,R-102\n" +
-  "BSSE - B33 VII-A-Eve,Monday,17:00,17:50,SE-314,Database Systems,Mr. Bilal Ahmed,R-201\n";
+  "BSSE - B33 VII-A-Eve,Monday,17:00,17:50,SE-314,Database Systems,Mr. Bilal Ahmed,R-201\n" +
+  // BSSE-5A (Ali Hassan's section) is in the new version too, with SE-315: a replace removes
+  // the sections and courses the new file doesn't use, and section 4 needs both.
+  "BSSE-5A,Friday,10:00,10:50,SE-315,Software Requirements Engineering,Ms. Sara Khan,R-102\n";
 
 console.log("1. Replace: a new version of SE's timetable");
 {
@@ -59,6 +62,8 @@ console.log("1. Replace: a new version of SE's timetable");
   submit(w, $(d, "dpUploadForm"));
   await until(() => !$(d, "dpSave").disabled);
   check(/saving first removes the 12 classes now in SE's timetable/.test(text(d, "dpReport")), "the check says 12 go: " + text(d, "dpReport").slice(0, 160));
+  check(/Sections not in this file are removed too \(1 section\): BSSE-5B\./.test(text(d, "dpReport")),
+    "the check names the section that goes: " + text(d, "dpReport").slice(0, 400));
   check((await seClasses()).length === 12, "a check removes nothing");
 
   // ticking it off and on again needs a new check (the count belongs to the check)
@@ -80,10 +85,13 @@ console.log("1. Replace: a new version of SE's timetable");
   w.confirm = () => true;
   $(d, "dpSave").click();
   await until(() => /^Saved/.test(text(d, "dpUploadMsg")), 10000);
-  check(/Replaced: 12 old classes removed/.test(text(d, "dpReport")) && /3 classes added/.test(text(d, "dpReport")),
+  check(/Replaced: 12 old classes removed/.test(text(d, "dpReport")) && /4 classes added/.test(text(d, "dpReport")),
     "the report: " + text(d, "dpReport").slice(0, 200));
   const now = await seClasses();
-  check(now.length === 3, "SE has the new version's 3 classes: " + now.length);
+  check(now.length === 4, "SE has the new version's 4 classes: " + now.length);
+  check(/No longer used, so removed: 1 section[,.]/.test(text(d, "dpReport")), "the report says what else went: " + text(d, "dpReport").slice(0, 400));
+  const left = (await api("GET", "/api/sections?department_id=" + se.id, admin.token)).data.map((s) => s.name).sort();
+  check(left.join() === "BSSE - B33 VII-A-Eve,BSSE - B35 V-A-Mor,BSSE-5A", "SE keeps only the new version's sections: " + left.join());
   check((await csClasses()).length === 2, "CS's classes are untouched");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
@@ -98,7 +106,7 @@ let sections;
   check(nav.includes("Department Timetable") && d.querySelector(".tt-nav-links a.active").textContent === "Department Timetable",
     "in the nav, marked as this page: " + nav.join(", "));
   check(text(d, "dtTitle") === "Software Engineering Timetable" && $(d, "dtDeptLabel").hidden, "own department, no picker: " + text(d, "dtTitle"));
-  check(text(d, "dtSummary") === sections.length + " sections: 3 classes a week.", "the whole department: " + text(d, "dtSummary"));
+  check(text(d, "dtSummary") === sections.length + " sections: 4 classes a week.", "the whole department: " + text(d, "dtSummary"));
   check(options(d, "dtProgram").join() === "All programs,BSSE", "programs: " + options(d, "dtProgram").join());
   check(options(d, "dtSemester").join() === "All semesters,Semester 5,Semester 7", "semesters from the names: " + options(d, "dtSemester").join());
   check(!$(d, "dtShiftLabel").hidden && options(d, "dtShift").join() === "Both shifts,Morning,Evening,Not stated", "shifts: " + options(d, "dtShift").join());
@@ -142,7 +150,7 @@ console.log("3. Add, change and remove a class");
   submit(w, $(d, "dtForm"));
   await until(() => /SE-311/.test(text(d, "dtFormMsg")));
   check(/SE-311 for BSSE - B35 V-A-Mor on Monday 08:00-08:50/.test(text(d, "dtFormMsg")), "a clash names the class in the way: " + text(d, "dtFormMsg"));
-  check(!$(d, "dtForm").hidden && (await seClasses()).length === 3, "nothing saved, the form stays open");
+  check(!$(d, "dtForm").hidden && (await seClasses()).length === 4, "nothing saved, the form stays open");
 
   $(d, "dtfStart").value = "09:00"; $(d, "dtfEnd").value = "09:50";
   submit(w, $(d, "dtForm"));
@@ -177,11 +185,11 @@ console.log("3. Add, change and remove a class");
   const wed = d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class");
   [...wed.querySelectorAll("button")].find((b) => b.textContent === "Remove").click();
   await sleep(300);
-  check(/^Remove SE-312 for BSSE - B35 V-A-Mor on Wednesday/.test(asked) && (await seClasses()).length === 4, "asks first; No keeps it");
+  check(/^Remove SE-312 for BSSE - B35 V-A-Mor on Wednesday/.test(asked) && (await seClasses()).length === 5, "asks first; No keeps it");
   w.confirm = () => true;
   [...wed.querySelectorAll("button")].find((b) => b.textContent === "Remove").click();
   await until(() => /^Removed/.test(text(d, "dtMsg")));
-  check(!d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class") && (await seClasses()).length === 3, "removed");
+  check(!d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class") && (await seClasses()).length === 4, "removed");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
@@ -191,7 +199,7 @@ console.log("4. A change shows in the student's My Timetable (the Archive)");
   const { w, d } = await open("timetable/dept-timetable.html", "crd-100302", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(text(d, "dtSummary")));
   choose(d, "dtSection", "BSSE-5A");
-  check(text(d, "dtSummary") === "BSSE-5A: 0 classes a week.", "BSSE-5A is empty after the replace");
+  check(text(d, "dtSummary") === "BSSE-5A: 1 class a week.", "BSSE-5A has only the new version's class");
   $(d, "dtAdd").click();
   check($(d, "dtfSection").value === String(fiveA.id), "the form opens on BSSE-5A");
   choose(d, "dtfCourse", "SE-314");
@@ -203,7 +211,7 @@ console.log("4. A change shows in the student's My Timetable (the Archive)");
 
   const archive = await open("my-timetable.html", "se-9244330", { wait: 2500 });
   const summary = archive.d.getElementById("ttSummary") ? archive.d.getElementById("ttSummary").textContent : archive.d.body.textContent;
-  check(/1 weekly class/.test(summary) && /SE-314/.test(archive.d.body.textContent), "Ali Hassan's week has it: " + summary.slice(0, 80));
+  check(/2 weekly classes/.test(summary) && /SE-314/.test(archive.d.body.textContent), "Ali Hassan's week has it: " + summary.slice(0, 80));
 }
 
 console.log("5. Who can open it");
@@ -224,7 +232,7 @@ console.log("5. Who can open it");
   check(adm.d.getElementById("dtShiftLabel").hidden, "no shift filter when no name says one");
   choose(adm.d, "dtDept", "SE");
   await until(() => /sections:/.test(adm.d.getElementById("dtSummary").textContent));
-  check(/^\d+ sections: 4 classes a week\.$/.test(adm.d.getElementById("dtSummary").textContent), "then SE: " + adm.d.getElementById("dtSummary").textContent);
+  check(/^\d+ sections: 5 classes a week\.$/.test(adm.d.getElementById("dtSummary").textContent), "then SE: " + adm.d.getElementById("dtSummary").textContent);
   check(adm.errors.length === 0 && hod.errors.length === 0, "no page errors " + adm.errors.concat(hod.errors).join("; "));
 }
 
