@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Rules\NotBlankInteger;
+use App\Rules\PersonName;
 use App\Services\Security;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -18,7 +19,7 @@ class CreateUserRequest extends FormRequest
         return [
             // Column sizes (users.name VARCHAR(100), users.identifier VARCHAR(150)):
             // strict MySQL refuses longer values with a 500. Python has no cap.
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', new PersonName],
             'identifier' => ['required', 'string', 'max:150'],
             // 12+ for a new admin, 8+ for anyone else (Security::minPassword).
             'password' => Security::passwordRules(is_string($this->input('role')) ? $this->input('role') : null),

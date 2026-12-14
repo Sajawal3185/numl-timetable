@@ -27,7 +27,7 @@ use App\Support\Roles;
 final class RoleChange
 {
     /** Fields a coordinator may change on the users screen; the rest is for admins. */
-    public const COORDINATOR_FIELDS = ['role', 'teacher_id'];
+    public const COORDINATOR_FIELDS = ['name', 'role', 'teacher_id'];
 
     private const LABELS = [Roles::HOD => 'a HOD', Roles::COORDINATOR => 'a coordinator'];
 

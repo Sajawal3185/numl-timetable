@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\Section;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Rules\PersonName;
 use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
@@ -254,6 +255,19 @@ class AdminUsersApiTest extends TestCase
         }
         $this->putJson("/api/admin/users/{$student->id}", ['department_id' => $this->se->id])->assertOk();
         $this->assertSame($this->se->id, $student->fresh()->department_id);
+    }
+
+    public function test_admin_creates_and_renames_only_with_a_real_name(): void
+    {
+        $this->asUser($this->admin);
+        $body = ['identifier' => 'tr-new', 'password' => 'long-enough-1', 'role' => 'teacher', 'department_id' => $this->se->id];
+
+        $this->postJson('/api/auth/users', [...$body, 'name' => '-1'])->assertStatus(422)
+            ->assertJsonPath('detail.0.msg', PersonName::MESSAGE);
+        $id = $this->postJson('/api/auth/users', [...$body, 'name' => 'Ms. Hina'])->assertCreated()->json('id');
+
+        $this->putJson("/api/admin/users/$id", ['name' => '7'])->assertStatus(422);
+        $this->putJson("/api/admin/users/$id", ['name' => 'Ms. Hina Malik'])->assertOk()->assertJsonPath('name', 'Ms. Hina Malik');
     }
 
     public function test_update_errors(): void

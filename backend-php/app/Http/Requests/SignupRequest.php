@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Rules\MaxBytes;
 use App\Rules\NoNulByte;
 use App\Rules\NotBlankInteger;
+use App\Rules\PersonName;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -19,7 +20,7 @@ class SignupRequest extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'max:150'],
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100', new PersonName],
             'department_id' => ['required', new NotBlankInteger, 'integer'],
             'password' => ['required', 'string', 'min:8', new MaxBytes, new NoNulByte],
             'section_id' => ['nullable', new NotBlankInteger, 'integer'],   // students only
