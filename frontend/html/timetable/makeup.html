@@ -13,7 +13,7 @@
   <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
 
   <header class="page-head">
-    <a href="../index.html" class="back-link">← Back to NUML Archive</a>
+    <a href="../index.html" class="back-link" hidden>← Back to NUML Archive</a>   <!-- the nav replaces it; staff other than admins get 403 in the Archive -->
     <h1>Makeup Classes</h1>
     <p>Find a time when you, the section and a suitable room are all free, then book it.</p>
   </header>
@@ -32,8 +32,10 @@
         </label>
         <label>Duration *
           <select id="mkDuration" required>
+            <option value="50" selected>50 minutes (one period)</option>
             <option value="60">1 hour</option>
-            <option value="90" selected>1 hour 30 minutes</option>
+            <option value="90">1 hour 30 minutes</option>
+            <option value="100">1 hour 40 minutes (two periods)</option>
             <option value="120">2 hours</option>
             <option value="180">3 hours</option>
           </select>

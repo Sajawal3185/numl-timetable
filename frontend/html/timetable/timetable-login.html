@@ -6,18 +6,20 @@
   <title>Log in | NUML Timetable Automation</title>
   <link rel="stylesheet" href="../../css/master.css">
   <link rel="stylesheet" href="../../css/auth.css">
+  <link rel="stylesheet" href="../../css/tt-auth.css">
   <link rel="preload" as="image" href="../../images/numl.webp">
 </head>
-<body class="auth-page">
+<body class="auth-page tt-auth">
 
   <div class="card">
     <h2>Timetable Automation</h2>
-    <p>National University of Modern Languages</p>
+    <p>Staff login: teachers, HODs, coordinators and admins</p>
 
     <form id="ttLoginForm" novalidate>
-      <label for="identifier">Roll number / Staff ID</label>
+      <label for="identifier">Email or staff ID</label>
       <input type="text" id="identifier" name="identifier" autocomplete="username"
-        placeholder="Se-9244330" required>
+        inputmode="email" autocapitalize="off" spellcheck="false"
+        placeholder="name@numl.edu.pk or tr-100201" required>
 
       <label for="password">Password</label>
       <input type="password" id="password" name="password" autocomplete="current-password"
@@ -27,10 +29,15 @@
       <p class="msg" id="ttLoginMsg" role="alert"></p>
     </form>
 
-    <p>Forgot your password? Contact your department admin to reset your password.</p>
+    <div class="auth-links">
+      <a href="forgot-password.html">Forgot password?</a>
+      <a href="signup.html" id="ttSignupLink">New teacher? Create an account</a>
+    </div>
+    <p class="hint tt-students">Students: your timetable is in the Archive,
+      under <a href="../my-timetable.html">My Timetable</a>.</p>
     <p class="msg" id="ttModeNote"></p>
 
-    <a href="../index.html" class="back-btn">← Back to NUML Archive</a>
+    <a href="../index.html" class="back-btn">← NUML Archive (students and admins)</a>
   </div>
 
   <script src="../../js/timetable/tt-config.js"></script>

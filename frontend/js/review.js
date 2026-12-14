@@ -1,11 +1,11 @@
 /* ==========================================================================
-   review.js  -  review-uploads.html (HOD and admin).
+   review.js  -  review-uploads.html (admins only).
    Needs common.js, api.js, archive.js first.
 
    GET  /api/exam-papers?status=pending and /api/lecture-materials?status=pending
    POST .../{id}/approve {instructor_name?}   or   .../{id}/reject {note?}
-   One reviewer decides: an admin, or the HOD of the course's department (an HOD
-   only sees their own department's uploads). The uploader is notified.
+   One reviewer decides: an admin (the Archive is admin-run since 1 Dec; HODs
+   no longer review). The uploader is notified.
    ========================================================================== */
 (function () {
   "use strict";
@@ -17,9 +17,7 @@
     window.location.replace(NUML.PAGES.dashboard);
     return;
   }
-  $("scope").textContent = me.role === "admin"
-    ? "As an admin you review uploads for every department."
-    : "As HOD you review uploads for your department's courses.";
+  $("scope").textContent = "As an admin you review uploads for every department.";
 
   const KINDS = {
     papers: { path: "/api/exam-papers", label: "Past paper" },

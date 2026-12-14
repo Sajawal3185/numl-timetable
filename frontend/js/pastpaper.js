@@ -4,7 +4,7 @@
    Filters: department -> subject (course) -> year -> paper type, then
    GET /api/exam-papers lists the approved papers.
    Upload: one POST /api/exam-papers per chosen file. Anyone logged in may
-   upload; a student's paper waits for an HOD or admin to approve it, and the
+   upload; a student's paper waits for an admin to approve it, and the
    "My uploads" list shows where each of your uploads stands.
    ========================================================================== */
 const $ = id => document.getElementById(id);
@@ -153,10 +153,8 @@ function setupUpload() {
   const me = NUML.getUser();
   const types = NUML.fileTypes("papers", me);   // students: no old .doc (backend rule)
   $("uFile").accept = types.accept;
-  // A teacher's paper is always filed under their own name (backend rule), so no field for them.
-  $("uInstructorLabel").hidden = Boolean(me && me.role === "teacher");
   $("uploadNote").textContent = NUML.isReviewed(me)
-    ? "An HOD or admin checks every student upload before it appears for everyone. You can follow it under \"My uploads\"."
+    ? "An admin checks every student upload before it appears for everyone. You can follow it under \"My uploads\"."
     : "Your upload is published right away.";
 
   resetUploadForm();
@@ -232,7 +230,7 @@ function setupUpload() {
       }
       message.className = "form-msg ok";
       message.textContent = pending
-        ? `Thank you! ${done} file(s) sent for review. They appear here once an HOD or admin approves them.`
+        ? `Thank you! ${done} file(s) sent for review. They appear here once an admin approves them.`
         : `Uploaded ${done} file(s).`;
       resetUploadForm();
       show();

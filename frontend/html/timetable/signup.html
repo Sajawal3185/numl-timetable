@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teacher signup | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/auth.css">
+  <link rel="stylesheet" href="../../css/tt-auth.css">
+</head>
+<body class="auth-page tt-auth">
+
+  <div class="card">
+    <h2>Teacher signup</h2>
+    <p>For NUML teachers. We send a code to your NUML email to prove it's yours.</p>
+
+    <!-- Step 1: the email -->
+    <form id="suEmailStep" novalidate>
+      <label for="suEmail">NUML email</label>
+      <input type="email" id="suEmail" autocomplete="email" autocapitalize="off" spellcheck="false"
+        placeholder="name@numl.edu.pk" required>
+      <span class="hint" id="suDomainHint">Your official email, ending in @numl.edu.pk.</span>
+      <button type="submit">Continue</button>
+      <p class="msg" id="suEmailMsg" role="alert"></p>
+    </form>
+
+    <!-- Step 2: details -->
+    <form id="suDetailsStep" novalidate hidden>
+      <p class="sent-to">Signing up as <strong id="suEmailShown"></strong></p>
+      <!-- The email again, hidden: lets password managers save the new password under it -->
+      <input type="email" id="suUsername" class="visually-hidden" autocomplete="username" tabindex="-1" aria-hidden="true">
+
+      <label for="suName">Full name</label>
+      <input type="text" id="suName" autocomplete="name" maxlength="100" placeholder="Dr. Ahmed Raza" required>
+
+      <label for="suDept">Department</label>
+      <select id="suDept" required>
+        <option value="">Loading…</option>
+      </select>
+      <!-- Says which department the account joins: only its coordinator sees the new account -->
+      <span class="hint" id="suDeptNote" hidden></span>
+
+      <label for="suPassword">Password</label>
+      <input type="password" id="suPassword" autocomplete="new-password" placeholder="At least 8 characters" required>
+
+      <label for="suPassword2">Confirm password</label>
+      <input type="password" id="suPassword2" autocomplete="new-password" required>
+
+      <button type="submit" id="suDetailsBtn">Send code</button>
+      <p class="msg" id="suDetailsMsg" role="alert"></p>
+
+      <div class="row-actions">
+        <button type="button" class="text-btn" id="suChangeEmail">← Use a different email</button>
+      </div>
+    </form>
+
+    <!-- Step 3: the code from the email -->
+    <form id="suCodeStep" novalidate hidden>
+      <p class="sent-to">We sent a 6-digit code to <strong id="suCodeEmail"></strong>. It works for 10 minutes.</p>
+      <p class="sent-to">Your account will be in <strong id="suCodeDept"></strong>. Wrong department? Use
+        "Change details" below before you enter the code.</p>
+
+      <label for="suCode">Code</label>
+      <input type="text" id="suCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+
+      <button type="submit" id="suCodeBtn">Verify and create account</button>
+      <p class="msg" id="suCodeMsg" role="alert"></p>
+
+      <div class="row-actions">
+        <button type="button" class="text-btn" id="suBack">← Change details (type the password again)</button>
+        <button type="button" class="text-btn" id="suResend">Resend code</button>
+      </div>
+    </form>
+
+    <!-- Shown instead of the forms when the server has teacher signup closed (SIGNUP_STAFF_DOMAINS empty) -->
+    <p class="msg error" id="suClosed" role="alert" hidden>Teacher signup is closed for now. Ask an admin to
+      make your account, then log in.</p>
+
+    <p class="hint" id="suAfter">After signing up you are a teacher. Your classes show once your account is linked
+      to your teacher record: that happens on its own when your department's teacher list has your email;
+      otherwise your department's coordinator (or an admin) links it on their Department page. HODs are made by the coordinator or an admin,
+      and coordinators by an admin (or a coordinator handing over).</p>
+    <p class="hint tt-students">Students: sign up in the <a href="../signup.html">Archive</a> instead.</p>
+    <p class="demo-note" id="suDemo" hidden></p>
+
+    <div class="auth-links">
+      <a href="timetable-login.html">Already have an account? Log in</a>
+    </div>
+  </div>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-auth.js"></script>
+  <script src="../../js/timetable/tt-signup.js"></script>
+</body>
+</html>

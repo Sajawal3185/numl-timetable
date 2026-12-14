@@ -16,7 +16,7 @@
 (async function () {
   "use strict";
 
-  const me = await TT.init({ allowed: ["teacher", "hod"] });
+  const me = await TT.init({ allowed: ["teacher", "hod", "coordinator"] });
   if (!me) return;
 
   const C = window.TT_CONFIG;
@@ -33,7 +33,7 @@
   const bookedEmpty = document.getElementById("mkBookedEmpty");
 
   if (me.teacher_id == null) {
-    TT.showMsg(msg, "Your account is not linked to a teacher record yet, so makeup classes cannot be searched.", "error");
+    TT.showMsg(msg, "Your account is not linked to a teacher record yet, so makeup classes cannot be searched. " + TT.unlinkedHelp(me), "error");
     findBtn.disabled = true;
     return;
   }
@@ -160,10 +160,20 @@
           term: C.TERM
         }
       });
-      TT.showMsg(msg, slots.length + " free slot" + (slots.length === 1 ? "" : "s") + " found.", "ok");
+      if (slots.length) {
+        TT.showMsg(msg, slots.length + " free slot" + (slots.length === 1 ? "" : "s") + " found.", "ok");
+      } else {
+        // Slots stay inside the section's shift (its classes' hours), so a long makeup often has none.
+        TT.showMsg(msg, "No free slot" + (daySel.value ? " on " + daySel.value : " this week") + ": within the section's class " +
+          "hours, the teacher, the section and a big enough room are never free together for that long. Try a shorter " +
+          "duration" + (daySel.value ? " or another day." : "."), "error");
+      }
       renderSlots(slots, { sectionId, courseId });
     } catch (err) {
-      TT.showError(msg, err);
+      // 422 here is about the data (no student count, no room that fits), not the form:
+      // show the server's sentence as it is.
+      if (err.status === 422 && typeof err.detail === "string") TT.showMsg(msg, err.detail, "error");
+      else TT.showError(msg, err);
     } finally {
       findBtn.disabled = false;
     }

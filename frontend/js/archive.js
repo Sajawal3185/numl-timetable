@@ -8,8 +8,8 @@
    - upload():    multipart POST (FormData), answers the created item.
    - statusTag(): "Waiting for review" / "Approved" / "Not approved" label.
 
-   Student uploads wait until an HOD (of the course's department) or an admin
-   approves them; only approved items are listed for everyone (backend rule).
+   Student uploads wait until an admin approves them; only approved items are
+   listed for everyone (backend rule).
    ========================================================================== */
 (function () {
   "use strict";
@@ -50,7 +50,7 @@
   NUML.openFile = async function (path, filename, mode) {
     const token = NUML.getToken();
     if (!token) {   // logged out in another tab: nothing to fetch with
-      window.location.href = "login.html";
+      window.location.href = NUML.loginPage();
       return;
     }
     // Open the tab now, inside the click, or the browser blocks it as a popup.
@@ -61,8 +61,9 @@
       });
       if (res.status === 401) {
         if (tab) tab.close();   // no empty tab left behind
+        const loginPage = NUML.loginPage();   // before the token goes, as in api.js
         NUML.clearToken();
-        window.location.href = "login.html";
+        window.location.href = loginPage;
         return;
       }
       if (!res.ok) {
@@ -120,11 +121,10 @@
     return tag;
   };
 
-  /* Whose uploads wait for review (backend UploadReview::initialStatus): students,
-     and teachers whose account is not linked to a teacher record yet. */
+  /* Whose uploads wait for review (backend UploadReview::initialStatus): everyone
+     but an admin. The Archive is for students and admins only (staff get 403). */
   NUML.isReviewed = function (user) {
-    if (!user) return true;
-    return user.role === "student" || (user.role === "teacher" && !user.teacher_id);
+    return !user || user.role !== "admin";
   };
 
   /* File types per kind, the backend's lists. A reviewed uploader gets the safe

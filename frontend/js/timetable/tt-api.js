@@ -11,7 +11,10 @@
      3. A 401 from ANY call except login clears the token and goes to the
         timetable login. Login is excluded because a wrong password is also a
         401 and must show a message, not reload the page.
-     4. Every non-2xx status becomes an ApiError with a readable message.
+     4. Every non-2xx status becomes an ApiError with a readable message. So
+        does a 2xx whose body isn't JSON (a wrong API_BASE or a proxy page), an
+        empty 2xx other than 204 No Content, and a request with no answer
+        within REQUEST_TIMEOUT_MS.
 
    Load order: tt-config.js, tt-mock.js, tt-api.js, then the page scripts.
    ========================================================================== */
@@ -22,15 +25,20 @@
 
   /* An Error that also carries the HTTP status and the raw FastAPI "detail",
      so a page can special-case 409 (show the conflicts list) without parsing
-     the message string. status 0 = the request never got an answer. */
+     the message string. status 0 = the request never got an answer.
+     retryAfter = seconds from a Retry-After header (the per-address limits), or null. */
   class ApiError extends Error {
-    constructor(status, detail, message) {
+    constructor(status, detail, message, retryAfter) {
       super(message);
       this.name = "ApiError";
       this.status = status;
       this.detail = detail;
+      this.retryAfter = retryAfter == null ? null : retryAfter;
     }
   }
+
+  /* No answer within this long -> "took too long", instead of a button stuck on "Sending…". */
+  const REQUEST_TIMEOUT_MS = 20000;
 
   /* ---- Token storage -------------------------------------------------- */
   /* try/catch because storage can throw (private mode, blocked site data).
@@ -70,10 +78,29 @@
     return "";
   }
 
-  function describe(status, detail) {
+  /* "in 30 seconds" / "in about 2 minutes" from Retry-After seconds; "" if unknown. */
+  function waitText(seconds) {
+    if (!(seconds > 0)) return "";
+    if (seconds < 90) {
+      const s = Math.ceil(seconds);
+      return "in " + s + (s === 1 ? " second" : " seconds");
+    }
+    return "in about " + Math.ceil(seconds / 60) + " minutes";
+  }
+
+  function describe(status, detail, retryAfter) {
     const text = detailText(detail);
     if (status === 0) {
-      return "Cannot reach the server. Check your connection or the API_BASE setting.";
+      return text || "Cannot reach the server. Check your internet connection and try again.";
+    }
+    if (status === 429) {
+      // The per-address limit answers Laravel's own "Too Many Attempts."; the code
+      // endpoints answer a sentence of their own ("Please wait a minute...").
+      const wait = waitText(retryAfter);
+      if (!text || /^too many attempts\.?$/i.test(text)) {
+        return "Too many requests from your network. " + (wait ? "Try again " + wait + "." : "Please wait a minute and try again.");
+      }
+      return wait ? text + " (Try again " + wait + ".)" : text;
     }
     if (status === 400) return text || "The request was not valid.";
     if (status === 401) return text || "Please log in again.";
@@ -96,34 +123,83 @@
     return s ? "?" + s : "";
   }
 
+  /* The error text from a body: FastAPI's {"detail"}, else Laravel's own
+     {"message"} or {"errors": {field: [msg]}}, so even an unexpected shape
+     shows a sentence. */
+  function bodyDetail(data) {
+    if (!data || typeof data !== "object") return null;
+    if (data.detail != null) return data.detail;
+    if (typeof data.message === "string" && data.message) return data.message;
+    if (data.errors && typeof data.errors === "object") {
+      const first = Object.values(data.errors)[0];
+      const msg = Array.isArray(first) ? first[0] : first;
+      if (typeof msg === "string") return msg;
+    }
+    return null;
+  }
+
   /* ---- The one function every page uses ---------------------------------
      options.query          object -> ?a=1&b=2 (empty values dropped)
-     options.body           sent as JSON
+     options.body           sent as JSON; a FormData (a file upload) is sent as
+                            it is, and the browser sets its multipart header
      options.redirectOn401  false only for the login call and the login
-                            page's "already logged in?" check */
+                            page's "already logged in?" check
+     options.public         true for the signup and forgot-password calls: no
+                            Authorization header (a stale token means nothing there)
+     options.timeoutMs      overrides REQUEST_TIMEOUT_MS */
   async function request(method, path, options) {
     const opts = options || {};
-    const token = getToken();
+    const token = opts.public ? "" : getToken();
     let status;
     let data = null;
+    let retryAfter = null;
 
-    try {
-      if (C.API_BASE) {
-        const headers = { Accept: "application/json" };
-        if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-        if (token) headers.Authorization = "Bearer " + token;
+    if (C.API_BASE) {
+      const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;
+      const headers = { Accept: "application/json" };
+      if (opts.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+      if (token) headers.Authorization = "Bearer " + token;
 
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), opts.timeoutMs || REQUEST_TIMEOUT_MS);
+      let raw;
+      try {
         const res = await fetch(C.API_BASE.replace(/\/+$/, "") + path + queryString(opts.query), {
           method,
           headers,
-          body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+          body: opts.body === undefined ? undefined : (isForm ? opts.body : JSON.stringify(opts.body)),
+          signal: abort.signal
         });
         status = res.status;
-        const raw = await res.text();
-        if (raw) {
-          try { data = JSON.parse(raw); } catch (e) { data = { detail: raw.slice(0, 200) }; }
+        const ra = Number(res.headers.get("Retry-After"));
+        if (ra > 0) retryAfter = ra;
+        raw = await res.text();
+      } catch (e) {
+        throw new ApiError(0, null, abort.signal.aborted
+          ? "The server took too long to answer. Please try again."
+          : describe(0, null));
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (raw) {
+        try {
+          data = JSON.parse(raw);
+        } catch (e) {
+          // Not JSON: a wrong API_BASE, or a proxy/HTML error page. Never a success,
+          // and never raw HTML in a message.
+          if (status >= 200 && status < 300) {
+            throw new ApiError(0, null, "The server sent an unexpected answer. Please try again later.");
+          }
+          data = raw.trim().startsWith("<") ? null : { detail: raw.slice(0, 200) };
         }
-      } else {
+      } else if (status >= 200 && status < 300 && status !== 204) {
+        // An empty 200 is no answer either (Amna's review of #135): every success
+        // of this API has a JSON body, except 204 No Content (the deletes).
+        throw new ApiError(0, null, "The server sent an unexpected answer. Please try again later.");
+      }
+    } else {
+      try {
         // Mock mode: same inputs, same {status, data} outputs as the network path,
         // so nothing above or below this branch knows which one ran.
         const res = await window.TTMock.handle({
@@ -131,23 +207,42 @@
         });
         status = res.status;
         data = res.data;
+      } catch (e) {
+        throw new ApiError(0, null, describe(0, null));
       }
-    } catch (e) {
-      throw new ApiError(0, null, describe(0, null));
     }
 
     if (status >= 200 && status < 300) return data;
 
-    const detail = data ? data.detail : null;
+    const detail = bodyDetail(data);
     if (status === 401 && opts.redirectOn401 !== false) {
       goToLogin();
     }
-    throw new ApiError(status, detail, describe(status, detail));
+    throw new ApiError(status, detail, describe(status, detail, retryAfter), retryAfter);
+  }
+
+  /* A student logged in here (or still holding an old Timetable session): the
+     Timetable is for staff, and the student's timetable is in the Archive. The
+     same token works there, so they are handed over instead of logging in again:
+     the Archive's session ("numlToken" + "numlUser", common.js) gets this token
+     and profile, the Timetable's is cleared, and they land on My Timetable.
+     An Archive session already in this browser is replaced on purpose: the person
+     who just logged in is the one at the keyboard, as when they log in on the
+     Archive's own login page (it overwrites the session too). */
+  function studentToArchive(me) {
+    const token = getToken();
+    try {
+      if (token) localStorage.setItem("numlToken", token);
+      localStorage.setItem("numlUser", JSON.stringify(me));
+    } catch (e) { /* storage blocked: the Archive login page will ask instead */ }
+    clearToken();
+    window.location.replace(C.PAGES.archiveTimetable);
   }
 
   window.TTApi = {
     ApiError, request, describe, detailText,
     getToken, setToken, clearToken, goToLogin,
-    isMock: !C.API_BASE
+    isMock: !C.API_BASE,
+    studentToArchive
   };
 })();

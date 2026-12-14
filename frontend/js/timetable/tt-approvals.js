@@ -19,7 +19,7 @@
 (async function () {
   "use strict";
 
-  const me = await TT.init({ allowed: ["hod", "admin"] });
+  const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
   if (!me) return;
 
   const summary = document.getElementById("apprSummary");
@@ -45,7 +45,7 @@
     summary.textContent =
       pendingCount + " pending request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod"
+      (me.role === "hod" || me.role === "coordinator"
         ? " in your department."
         : " across all departments.");
 

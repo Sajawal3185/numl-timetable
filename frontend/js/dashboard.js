@@ -3,8 +3,8 @@
    common.js already sends logged-out users to the login page.
 
    Used by dashboard.html and admin-dashboard.html. The admin page is the
-   same page with <body class="... admin-page">; only admins and HODs
-   (NUML.isAdmin) may stay on it, everyone else goes to the student dashboard.
+   same page with <body class="... admin-page">; only admins (NUML.isAdmin)
+   may stay on it, everyone else goes to the student dashboard.
 
    What it fills in:
      1. Greeting and profile button

@@ -6,32 +6,35 @@
   <title>NUML Archive - Login</title>
   <link rel="stylesheet" href="../css/master.css">
   <link rel="stylesheet" href="../css/auth.css">
+  <link rel="stylesheet" href="../css/auth-steps.css">
   <link rel="preload" as="image" href="../images/numl.webp">
 </head>
-<body class="auth-page">
+<body class="auth-page auth-steps">
 
   <div class="card">
     <h2>NUML Archive</h2>
-    <p>National University of Modern Languages</p>
+    <p>Student login</p>
 
-    <form id="loginForm">
-      <label for="identifier">Roll number</label>
-      <input type="text" id="identifier"
-        placeholder="Enter your roll number" autocomplete="username" required>
+    <form id="loginForm" data-side="student">
+      <label for="identifier">NUML email</label>
+      <input type="text" id="identifier" inputmode="email"
+        placeholder="numl-f24-26789@numls.edu.pk" autocomplete="username" required>
 
       <label for="password">Password</label>
       <input type="password" id="password"
         placeholder="Enter password" autocomplete="current-password" required>
 
       <button type="submit">Log in</button>
-      <p class="msg" id="msg"></p>
+      <p class="msg" id="msg" role="alert"></p>
     </form>
 
     <a href="forgot-password.html" class="forgot">Forgot password?</a>
 
     <div class="signup">
-      Accounts are created by your department admin.
+      New here? <a href="signup.html">Create an account</a> with your NUML student email.
     </div>
+
+    <p class="side-switch"><a href="admin-login.html">Admin login</a></p>
   </div>
 
   <script src="../js/common.js"></script>

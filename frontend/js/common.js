@@ -20,6 +20,8 @@
   const PAGES = {
     home: "index.html",
     login: "login.html",
+    adminLogin: "admin-login.html",
+    signup: "signup.html",
     forgot: "forgot-password.html",
     dashboard: "dashboard.html",
     adminDashboard: "admin-dashboard.html",
@@ -27,11 +29,17 @@
     lectures: "lecture.html",
     resources: "tools-resources.html",
     gpa: "gpacal.html",
-    review: "review-uploads.html"
+    review: "review-uploads.html",
+    students: "admin-students.html",
+    myTimetable: "my-timetable.html",
+    timetableLogin: "timetable/timetable-login.html"   // the Timetable app (staff); relative to html/
   };
 
   /* Pages that work WITHOUT being logged in. Everything else is protected. */
-  const PUBLIC_PAGES = [PAGES.home, PAGES.login, PAGES.forgot];
+  const PUBLIC_PAGES = [PAGES.home, PAGES.login, PAGES.adminLogin, PAGES.signup, PAGES.forgot];
+
+  /* Admin-only pages: logged out there, you go to the ADMIN login. */
+  const ADMIN_PAGES = [PAGES.adminDashboard, PAGES.review, PAGES.students];
 
   /* Links shown in the nav bar / dashboard quick-links, in this order. */
   const NAV_ITEMS = [
@@ -39,7 +47,8 @@
     { href: PAGES.papers, label: "Past Papers", desc: "Search and upload midterm / final papers" },
     { href: PAGES.lectures, label: "Lecture Slides", desc: "Browse slides by subject and year" },
     { href: PAGES.resources, label: "Software Resources", desc: "Download tools and setup steps" },
-    { href: PAGES.gpa, label: "GPA Calculator", desc: "Semester GPA and cumulative CGPA" }
+    { href: PAGES.gpa, label: "GPA Calculator", desc: "Semester GPA and cumulative CGPA" },
+    { href: PAGES.myTimetable, label: "My Timetable", desc: "Your section's week", studentsOnly: true }
   ];
 
   const USER_KEY = "numlUser";          // same key dashboard.js already reads
@@ -52,9 +61,13 @@
 
   /* ---- 2. Small helpers ---- */
   function currentPage() {
-    // "/site/Dashboard.html?x=1" -> "dashboard.html"; bare "/" -> "index.html"
-    const file = window.location.pathname.split("/").pop().toLowerCase();
-    return file || "index.html";
+    // "/site/Dashboard.html?x=1" -> "dashboard.html"; bare "/" -> "index.html".
+    // Netlify's Pretty URLs rewrite links to "/html/signup" and serve signup.html
+    // there, so a name with no extension gets its ".html" back. Without this, a
+    // public page such as signup looked private and sent everyone to the login.
+    const file = window.location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
+    if (!file) return "index.html";
+    return file.includes(".") ? file : file + ".html";
   }
 
   function readJSON(key, fallback) {
@@ -96,31 +109,58 @@
     localStorage.setItem(PROFILES_KEY, JSON.stringify(all));
   }
 
-  /* Admins and HODs (same roles as ADMINS in the backend). This only picks
-     which page to show; the backend must still check the role on every
-     admin endpoint, because anyone can edit localStorage. */
-  const ADMIN_ROLES = ["admin", "hod"];
+  /* The Archive is for students and run by the admins (decided 30 Nov / 1 Dec).
+     HOD is a Timetable role and no longer reviews Archive uploads. This only
+     picks which page to show; the backend checks the role on every admin
+     endpoint, because anyone can edit localStorage. */
+  const ADMIN_ROLES = ["admin"];
 
   function isAdmin(user) {
     return !!user && ADMIN_ROLES.includes(user.role);
   }
 
-  /* Start page after login: admin dashboard for admins and HODs,
-     the normal dashboard for everyone else. */
+  /* Start page after login: the admin dashboard for admins,
+     the student dashboard for everyone else. */
   function homeFor(user) {
     return isAdmin(user) ? PAGES.adminDashboard : PAGES.dashboard;
   }
 
-  function logout() {
-    localStorage.removeItem(USER_KEY);
-    localStorage.removeItem(TOKEN_KEY);
-    window.location.href = PAGES.login;
+  /* The login page that fits: the admin one on admin pages or for an admin,
+     the student one everywhere else. */
+  function loginPage() {
+    return ADMIN_PAGES.includes(currentPage()) || isAdmin(getUser()) ? PAGES.adminLogin : PAGES.login;
   }
 
-  /* Protected page + no session -> login. replace() so Back does not loop. */
+  function clearSession() {
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  }
+
+  function logout() {
+    const target = loginPage();   // before the user is forgotten
+    if (window.NUMLBell) window.NUMLBell.stop();   // no count requests while the login page loads
+    clearSession();
+    window.location.href = target;
+  }
+
+  /* Who has Archive pages at all. A teacher's or HOD's session saved before the
+     Archive became students + admins only (an old login, another tab) would
+     only get 403s from the server here (review of #133). */
+  const ARCHIVE_ROLES = ["student", "admin"];
+
+  /* Protected page + no session -> login. replace() so Back does not loop.
+     A staff session is dropped and sent to the student login, which points
+     them to the Timetable (?staff=1). Only the Archive's own keys go: the
+     Timetable's session (ttAuthToken) is not touched. */
   function requireLogin() {
-    if (!getUser() || !localStorage.getItem(TOKEN_KEY)) {
-      window.location.replace(PAGES.login);
+    const user = getUser();
+    if (!user || !localStorage.getItem(TOKEN_KEY)) {
+      window.location.replace(loginPage());
+      return false;
+    }
+    if (!ARCHIVE_ROLES.includes(user.role)) {
+      clearSession();
+      window.location.replace(PAGES.login + "?staff=1");
       return false;
     }
     return true;
@@ -159,10 +199,14 @@
     nav.className = "numl-nav";
     nav.setAttribute("aria-label", "Main navigation");
 
-    // HODs and admins also review student uploads (the backend checks the role).
-    const items = isAdmin(getUser())
-      ? [...NAV_ITEMS, { href: PAGES.review, label: "Review Uploads" }]
-      : NAV_ITEMS;
+    // Admins also review student uploads (the backend checks the role).
+    // "My Timetable" is a student's section: only students see it (staff and
+    // admins have the Timetable app). Admins also get "Review Uploads" and "Students".
+    const viewer = getUser();
+    const forThem = NAV_ITEMS.filter((i) => !i.studentsOnly || (viewer && viewer.role === "student"));
+    const items = isAdmin(viewer)
+      ? [...forThem, { href: PAGES.review, label: "Review Uploads" }, { href: PAGES.students, label: "Students" }]
+      : forThem;
     items.forEach((item) => {
       const a = document.createElement("a");
       a.href = item.href;
@@ -204,7 +248,10 @@
     const grid = document.createElement("div");
     grid.className = "numl-quick";
 
-    NAV_ITEMS.filter((i) => i.href !== PAGES.dashboard).forEach((item) => {
+    // Same rule as the nav: "My Timetable" is for students only (review of #134).
+    const viewer = getUser();
+    NAV_ITEMS.filter((i) => i.href !== PAGES.dashboard && (!i.studentsOnly || (viewer && viewer.role === "student")))
+      .forEach((item) => {
       const a = document.createElement("a");
       a.href = item.href;
       const t = document.createElement("strong");
@@ -224,6 +271,11 @@
     const here = currentPage();
     if (PUBLIC_PAGES.includes(here)) return;       // login/forgot: nothing to do
     if (!requireLogin()) return;                   // bounce to login, stop here
+    // An admin's home is the admin dashboard (their account is not a student's)
+    if (here === PAGES.dashboard && isAdmin(getUser())) {
+      window.location.replace(PAGES.adminDashboard);
+      return;
+    }
     // Both dashboards have their own header + side menu
     if (here !== PAGES.dashboard && here !== PAGES.adminDashboard) renderNav();
   }
@@ -237,6 +289,6 @@
   window.NUML = {
     PAGES, MIN_PASSWORD, EMAIL_PATTERN,
     parseEmail, getUser, setUser, findProfile, saveProfile,
-    logout, requireLogin, renderQuickLinks, isAdmin, homeFor
+    logout, clearSession, loginPage, requireLogin, renderQuickLinks, isAdmin, homeFor
   };
 })();

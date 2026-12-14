@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NUML Archive - Students</title>
+
+  <link rel="stylesheet" href="../css/master.css">
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<!-- Admins only: find a student's account, fix a roll number, set a password -->
+<body class="pastpapers-page students-page">
+
+  <header class="page-head">
+    <a href="admin-dashboard.html" class="back-link">← Back to dashboard</a>
+    <h1>Students</h1>
+    <p>Find a student's account. Change their section, fix or free a roll number, or set a password for an account without an email.</p>
+  </header>
+
+  <main class="page-body">
+    <form class="upload-box st-search" id="stForm" novalidate>
+      <p class="st-hint">Signup told a student that their roll number is taken? Search the roll number here to see
+        whose account has it. If it isn't theirs, free it, and the real student can sign up with it.</p>
+      <div class="upload-grid">
+        <label>Name, email, login ID or roll number
+          <input type="search" id="stQuery" maxlength="100" placeholder="se-9244330 or Ali Hassan">
+        </label>
+        <label>Department
+          <select id="stDept"><option value="">All departments</option></select>
+        </label>
+      </div>
+      <button type="submit" class="btn solid" id="stFind">Search</button>
+    </form>
+
+    <p class="form-msg" id="stMsg" role="status"></p>
+    <div class="st-table-wrap"><table class="st-table" id="stTable"></table></div>
+  </main>
+
+  <footer class="footer">
+    <b>NUML Archive</b>
+    <span>Student Learning Resources</span>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/bell.js"></script>
+  <script src="../js/students.js"></script>
+</body>
+</html>

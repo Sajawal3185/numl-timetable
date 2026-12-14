@@ -1,0 +1,132 @@
+/* =========================================================
+   AUTH-STEPS.CSS: the Archive's login, signup and forgot password pages
+   Body class : <body class="auth-page auth-steps">
+   Link order : master.css, auth.css, then this file
+
+   From #86's tt-auth.css. auth.css is shared with other pages, so it is
+   not changed: everything here is scoped by the auth-steps body class.
+   The Timetable's css/tt-auth.css mirrors much of this file: a fix here
+   likely belongs there too.
+   ========================================================= */
+
+/* In the page for password managers (they skip inputs with `hidden`), out of
+   sight and out of the tab order for everyone else. */
+body.auth-steps .visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Tall forms (signup) scroll instead of being cut off on short screens */
+body.auth-page.auth-steps { padding: 24px 16px; }
+
+.auth-steps .card {
+  width: 380px;
+  max-width: 100%;
+}
+
+.auth-steps .card h2 + p { margin-bottom: 18px; }
+
+/* One step of a multi-step form; only the current one is shown */
+.auth-steps [hidden] { display: none !important; }
+
+/* "Forgot password?" and "Create account" under the login form */
+.auth-steps .auth-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+.auth-steps .auth-links a { color: var(--blue); font-weight: 600; }
+.auth-steps .auth-links a:hover { text-decoration: underline; }
+
+/* Which form the email picked */
+.auth-steps .kind {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 14px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  background: #e6efff;
+  border-radius: 20px;
+}
+
+/* The email the code was sent to, with a way to change it */
+.auth-steps .sent-to {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #444;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.auth-steps .sent-to strong { color: #111; }
+
+/* 6-digit code: big and spaced so it is easy to read back */
+.auth-steps input.code {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 8px;
+  text-align: center;
+}
+
+/* Secondary actions: Resend code, use a different email */
+.auth-steps .row-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.auth-steps .text-btn {
+  width: auto;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  background: none;
+}
+.auth-steps .text-btn:hover { background: none; text-decoration: underline; }
+.auth-steps .text-btn:disabled { color: #8a8fa8; text-decoration: none; cursor: default; }
+
+/* Mock mode: tells the tester no email is sent and which code works */
+.auth-steps .demo-note {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b4e00;
+  text-align: left;
+  background: #fff7db;
+  border-radius: 8px;
+}
+
+/* Final message (password changed) */
+.auth-steps .done {
+  text-align: center;
+}
+.auth-steps .done h3 { margin: 8px 0; color: var(--blue); }
+.auth-steps .done p { margin: 0 0 16px; }
+.auth-steps .done .button-link {
+  display: block;
+  padding: 11px;
+  font-size: 15px;
+  color: white;
+  text-align: center;
+  background: var(--blue);
+  border-radius: 6px;
+}
+.auth-steps .done .button-link:hover { background: var(--blue-dark); }
+
+.auth-steps button:disabled { opacity: 0.7; cursor: default; }
+
+/* A link inside an error ("Admins log in here ->") */
+.auth-steps .msg a { color: var(--blue); font-weight: 600; }
+
+/* "Admin login" / "Student login" at the bottom of the login cards */
+.auth-steps .side-switch { margin: 16px 0 0; font-size: 12px; }
+.auth-steps .side-switch a { color: #555; }
+.auth-steps .side-switch a:hover { color: var(--blue); text-decoration: underline; }
+.auth-steps .card p.hint { margin: 14px 0 0; }

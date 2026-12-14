@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Department Timetable | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+<body class="tt-page dt-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="../index.html" class="back-link" hidden>← Back to NUML Archive</a>   <!-- the nav replaces it -->
+    <h1 id="dtTitle">Department Timetable</h1>
+    <p>Your department's whole week in one place. Pick a program, semester, shift or section, and add, change or
+      remove a class: teachers and students see the change at once, here and in the Archive.</p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card"><p>Checking your session…</p></section>
+  </div>
+
+  <main class="page-body tt-wide" id="ttMain" hidden>
+
+    <p class="warn" id="dtNotice" hidden></p>
+
+    <form class="upload-box" id="dtFilters" novalidate>
+      <h2>Show</h2>
+      <div class="upload-grid">
+        <label id="dtDeptLabel" hidden>Department<select id="dtDept"></select></label>
+        <label>Program<select id="dtProgram"></select></label>
+        <label>Semester<select id="dtSemester"></select></label>
+        <label id="dtShiftLabel">Shift<select id="dtShift"></select></label>
+        <label>Section<select id="dtSection"></select></label>
+      </div>
+      <div class="dt-bar">
+        <button type="button" class="btn solid" id="dtAdd">Add a class</button>
+      </div>
+    </form>
+
+    <!-- Add or change one class -->
+    <form class="upload-box" id="dtForm" novalidate hidden>
+      <h2 id="dtFormTitle">Add a class</h2>
+      <div class="upload-grid">
+        <label>Section *<select id="dtfSection"></select></label>
+        <label>Course *<select id="dtfCourse"></select></label>
+        <label>Teacher<select id="dtfTeacher"></select></label>
+        <label>Room<select id="dtfRoom"></select></label>
+        <label>Day *
+          <select id="dtfDay">
+            <option>Monday</option>
+            <option>Tuesday</option>
+            <option>Wednesday</option>
+            <option>Thursday</option>
+            <option>Friday</option>
+            <option>Saturday</option>
+            <option>Sunday</option>
+          </select>
+        </label>
+        <label>From *<input type="time" id="dtfStart" step="300"></label>
+        <label>To *<input type="time" id="dtfEnd" step="300"></label>
+        <label>Group (a lab split in two)<input type="text" id="dtfGroup" maxlength="20" placeholder="Whole section"></label>
+      </div>
+      <div class="dt-bar">
+        <button type="submit" class="btn solid" id="dtSave">Save</button>
+        <button type="button" class="btn dark" id="dtCancel">Cancel</button>
+      </div>
+      <p class="form-msg" id="dtFormMsg" role="alert"></p>
+    </form>
+
+    <p class="form-msg" id="dtMsg" role="status"></p>
+    <section class="filters tt-summary">
+      <p class="section-description" id="dtSummary">Loading the timetable…</p>
+    </section>
+    <div class="tt-week" id="dtWeek"></div>
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-dept-timetable.js"></script>
+</body>
+</html>

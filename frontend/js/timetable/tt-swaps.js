@@ -29,7 +29,7 @@
   const empty = document.getElementById("swapEmpty");
 
   if (me.teacher_id == null) {
-    TT.showMsg(formMsg, "Your account is not linked to a teacher record yet, so you have no classes to swap.", "error");
+    TT.showMsg(formMsg, "Your account is not linked to a teacher record yet, so you have no classes to swap. " + TT.unlinkedHelp(me), "error");
     submitBtn.disabled = true;
     return;
   }

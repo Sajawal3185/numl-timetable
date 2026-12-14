@@ -19,6 +19,32 @@
   </header>
 
   <main>
+    <!-- Admins only (resources.js shows it): add a tool, or edit one. Closed until opened, or until Edit. -->
+    <section class="filter-box res-admin" id="resAdmin" hidden>
+      <details id="rfBox">
+      <summary id="rfTitle">Add a tool</summary>
+      <form id="rfForm" class="res-form" novalidate>
+        <label>Name *<input id="rfName" maxlength="120" placeholder="Visual Studio Code"></label>
+        <label>Category<input id="rfCategory" maxlength="50" placeholder="Code Editor"></label>
+        <label class="res-wide">Download link *<input id="rfLink" type="url" maxlength="500" placeholder="https://code.visualstudio.com/download"></label>
+        <fieldset class="res-wide">
+          <legend>Runs on</legend>
+          <label class="res-check"><input type="checkbox" value="Windows"> Windows</label>
+          <label class="res-check"><input type="checkbox" value="macOS"> macOS</label>
+          <label class="res-check"><input type="checkbox" value="Linux"> Linux</label>
+        </fieldset>
+        <label class="res-wide">Courses that use it (comma-separated)<input id="rfCourses" maxlength="500" placeholder="Programming Fundamentals, Data Structures"></label>
+        <label class="res-wide">Description<textarea id="rfDesc" rows="2"></textarea></label>
+        <label class="res-wide">Installation steps, one per line<textarea id="rfSteps" rows="4"></textarea></label>
+        <div class="res-wide res-form-actions">
+          <button type="submit" class="button" id="rfSave">Add tool</button>
+          <button type="button" class="button secondary" id="rfCancel" hidden>Cancel editing</button>
+        </div>
+        <p class="form-msg res-wide" id="rfMsg" role="status"></p>
+      </form>
+      </details>
+    </section>
+
     <section class="filter-box">
       <h2>Find your tools</h2>
 
@@ -53,6 +79,8 @@
   </footer>
 
   <script src="../js/common.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/bell.js"></script>
   <script src="../js/resources.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* ==========================================================================
    tt-layout.js  -  login guard, role guard and nav for every timetable page.
 
-   Every page calls:   const me = await TT.init({ allowed: ["teacher", "hod"] });
+   Every page calls:   const me = await TT.init({ allowed: ["teacher", "hod", "coordinator"] });
    and stops if `me` is null. init() does, in this order:
      1. No token          -> go to the timetable login (nothing else runs).
      2. GET /api/auth/me  -> the SERVER says who we are. A 401 makes tt-api.js
@@ -24,14 +24,17 @@
   /* Which pages each role may open. The nav, the guard and the README all
      follow this one list. */
   const NAV_ITEMS = [
-    { href: P.timetable, label: "My Timetable", roles: ["student", "teacher", "hod"] },
+    { href: P.timetable, label: "My Timetable", roles: ["teacher", "hod", "coordinator"] },
     { href: P.swaps, label: "Swap Requests", roles: ["teacher"] },
-    { href: P.approvals, label: "Swap Approvals", roles: ["hod", "admin"] },
-    { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod"] },
+    { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
+    { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
+    { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "hod", "coordinator", "admin"] },
+    { href: P.department, label: "Department", roles: ["hod", "coordinator", "admin"] },
+    { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
     { href: P.admin, label: "Admin", roles: ["admin"] }
   ];
 
-  const ROLE_LABEL = { student: "Student", teacher: "Teacher", hod: "HOD", admin: "Admin" };
+  const ROLE_LABEL = { student: "Student", teacher: "Teacher", hod: "HOD", coordinator: "Coordinator", admin: "Admin" };
 
   /* ---- DOM helpers ------------------------------------------------------
      el() only ever sets textContent, never innerHTML, so a course title or a
@@ -77,7 +80,9 @@
 
   /* ---- Nav --------------------------------------------------------------- */
   function currentFile() {
-    return window.location.pathname.split("/").pop().toLowerCase();
+    // Netlify's Pretty URLs serve timetable.html at ".../timetable": add the ".html" back.
+    const file = window.location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
+    return !file || file.includes(".") ? file : file + ".html";
   }
 
   function renderNav(me) {
@@ -89,13 +94,21 @@
     clear(nav);
     nav.setAttribute("aria-label", "Timetable navigation");
 
-    // Text logo, the way back to the Archive. It replaces the header's own
-    // "Back to NUML Archive" line, which is hidden on pages that have this nav.
-    const logo = el("a", { className: "tt-logo", attrs: { href: P.archive, "aria-label": "Back to NUML Archive" } }, [
-      el("span", { className: "tt-logo-arrow", text: "←", attrs: { "aria-hidden": "true" } }),
-      document.createTextNode(" NUML "),
-      el("span", { className: "tt-logo-accent", text: "Archive" })
-    ]);
+    // Text logo. It replaces the header's own "Back to NUML Archive" line,
+    // which is hidden on pages that have this nav. Only an admin uses both
+    // apps: the Archive answers 403 to teachers, HODs and coordinators (#140),
+    // so their logo stays in the Timetable and leads to their start page.
+    const toArchive = me.role === "admin";
+    const logo = toArchive
+      ? el("a", { className: "tt-logo", attrs: { href: P.archive, "aria-label": "Back to NUML Archive" } }, [
+        el("span", { className: "tt-logo-arrow", text: "←", attrs: { "aria-hidden": "true" } }),
+        document.createTextNode(" NUML "),
+        el("span", { className: "tt-logo-accent", text: "Archive" })
+      ])
+      : el("a", { className: "tt-logo", attrs: { href: C.START_PAGE[me.role] || P.timetable, "aria-label": "NUML Timetable, your start page" } }, [
+        document.createTextNode("NUML "),
+        el("span", { className: "tt-logo-accent", text: "Timetable" })
+      ]);
     const back = document.querySelector(".page-head > .back-link");
     if (back) back.hidden = true;
 
@@ -185,6 +198,11 @@
       return null;
     }
 
+    if (me.role === "student") {   // the Timetable is for staff: their week is in the Archive
+      window.TTApi.studentToArchive(me);
+      return null;
+    }
+
     const bellSlot = renderNav(me);
 
     if (!allowed.includes(me.role)) {
@@ -251,8 +269,19 @@
       names.courseCode(e.course_id) + " · " + names.sectionLabel(e.section_id) + " · " + names.roomLabel(e.room_id);
   }
 
+  /* Said when the account has no teacher record (me.teacher_id is null), on
+     every page that needs one. Who to ask depends on the role: a coordinator
+     is the one who links accounts, so they are not told to ask themselves.
+     A record also gets linked on its own when the department's teacher list
+     has the same email. */
+  function unlinkedHelp(me) {
+    return me.role === "coordinator"
+      ? "Link it to your record yourself under Department → Staff, or ask an admin."
+      : "Your department's coordinator (or an admin) links it on the Department page.";
+  }
+
   window.TT = {
     init, el, clear, hhmm, when, showMsg, showError, loadNames,
-    DAYS, byDayTime, entryLabel, ROLE_LABEL, logout
+    DAYS, byDayTime, entryLabel, ROLE_LABEL, logout, unlinkedHelp
   };
 })();

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Department | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+<body class="tt-page dept-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="../index.html" class="back-link" hidden>← Back to NUML Archive</a>   <!-- the nav replaces it; staff other than admins get 403 in the Archive -->
+    <h1 id="dpTitle">My Department</h1>
+    <p>Your department's staff, timetable and lists, rooms and events.</p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card"><p>Checking your session…</p></section>
+  </div>
+
+  <main class="page-body tt-wide" id="ttMain" hidden>
+
+    <p class="warn" id="dpNotice" hidden></p>
+
+    <!-- Admins only: which department -->
+    <div class="upload-box dp-pick" id="dpPick" hidden>
+      <label for="dpDept">Department</label>
+      <select id="dpDept"></select>
+    </div>
+
+    <!-- Tabs as in the WAI-ARIA pattern: arrow keys, Home and End move between them (tt-department.js) -->
+    <div class="dp-tabs" role="tablist" aria-label="Department sections" id="dpTabs">
+      <button type="button" role="tab" class="dp-tab" data-panel="dpStaff" id="dpTabStaff" aria-controls="dpStaff" aria-selected="false" tabindex="-1">Staff</button>
+      <button type="button" role="tab" class="dp-tab" data-panel="dpUploads" id="dpTabUploads" aria-controls="dpUploads" aria-selected="false" tabindex="-1">Uploads</button>
+      <button type="button" role="tab" class="dp-tab" data-panel="dpRooms" id="dpTabRooms" aria-controls="dpRooms" aria-selected="false" tabindex="-1">Rooms</button>
+      <button type="button" role="tab" class="dp-tab" data-panel="dpSections" id="dpTabSections" aria-controls="dpSections" aria-selected="false" tabindex="-1">Sections</button>
+      <button type="button" role="tab" class="dp-tab" data-panel="dpEvents" id="dpTabEvents" aria-controls="dpEvents" aria-selected="false" tabindex="-1">Events</button>
+    </div>
+
+    <!-- Staff: coordinators and admins -->
+    <section class="dp-panel" id="dpStaff" role="tabpanel" aria-labelledby="dpTabStaff" tabindex="0" hidden>
+      <div class="view-heading"><h2>Staff</h2></div>
+      <p class="dp-hint" id="dpStaffHint">Teachers join by signing up with their NUML email. Link each one to their
+        teacher record so their classes show up, and set the department's HOD.</p>
+      <p class="form-msg" id="dpStaffMsg" role="status"></p>
+      <div class="dp-table-wrap"><table class="dp-table" id="dpStaffTable"></table></div>
+      <p class="empty" id="dpStaffEmpty" hidden>No staff in this department yet.</p>
+    </section>
+
+    <!-- Uploads: the timetable and the department's lists -->
+    <section class="dp-panel" id="dpUploads" role="tabpanel" aria-labelledby="dpTabUploads" tabindex="0" hidden>
+      <form class="upload-box" id="dpUploadForm" novalidate>
+        <h2>Upload a file</h2>
+        <div class="upload-grid">
+          <label>What is in the file *
+            <select id="dpKind">
+              <option value="timetable">Timetable (classes of the week)</option>
+              <option value="teachers">Teachers list</option>
+              <option value="courses">Courses list</option>
+              <option value="sections">Sections list</option>
+              <option value="rooms">Rooms list</option>
+            </select>
+          </label>
+          <label>File (.xlsx, .xls, .csv or .pdf, up to 10 MB) *
+            <input type="file" id="dpFile" accept=".xlsx,.xlsm,.xls,.csv,.pdf">
+          </label>
+          <p class="dp-hint tt-span" id="dpKindHint"></p>
+          <label class="dp-check tt-span" id="dpReplaceLabel"><input type="checkbox" id="dpReplace">
+            Replace the department's current timetable (a new version of it: the classes now loaded are removed first)</label>
+        </div>
+        <div class="dp-actions">
+          <button type="submit" class="btn solid" id="dpCheck">Check file</button>
+          <button type="button" class="btn dark" id="dpSave" disabled>Save</button>
+        </div>
+        <p class="form-msg" id="dpUploadMsg" role="status"></p>
+      </form>
+      <div id="dpReport"></div>
+    </section>
+
+    <!-- Rooms -->
+    <section class="dp-panel" id="dpRooms" role="tabpanel" aria-labelledby="dpTabRooms" tabindex="0" hidden>
+      <form class="upload-box" id="dpRoomForm" novalidate>
+        <h2>Add a room</h2>
+        <div class="upload-grid">
+          <label>Name *<input type="text" id="dpRoomName" maxlength="50" placeholder="R-101"></label>
+          <label>Capacity (seats) *<input type="number" id="dpRoomCap" min="1" max="1000" placeholder="45"></label>
+          <label>Type
+            <select id="dpRoomType"><option value="lecture">Lecture room</option><option value="lab">Lab</option></select>
+          </label>
+          <label>Building<input type="text" id="dpRoomBuilding" maxlength="50" placeholder="Block A"></label>
+        </div>
+        <button type="submit" class="btn solid" id="dpRoomAdd">Add room</button>
+        <p class="form-msg" id="dpRoomMsg" role="status"></p>
+      </form>
+      <div class="view-heading"><h2>Rooms your classes can use</h2></div>
+      <p class="dp-hint">The rooms your department's current timetable uses: your own, then the shared ones. Makeup classes only use rooms with a capacity.
+        Shared rooms are changed by an admin.</p>
+      <p class="form-msg" id="dpRoomsMsg" role="status"></p>
+      <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsTable"></table></div>
+      <div class="dp-old" id="dpRoomsOld" hidden>
+        <button type="button" class="btn small dark" id="dpRoomsOldToggle" aria-expanded="false" aria-controls="dpRoomsOldWrap"></button>
+        <div id="dpRoomsOldWrap" hidden>
+          <p class="dp-hint">No class in the current timetable uses these rooms: they came from an older upload, a rooms list or were added by hand. Makeup classes can still use them.</p>
+          <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsOldTable"></table></div>
+        </div>
+      </div>
+      <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Add one above, or upload a rooms list.</p>
+    </section>
+
+    <!-- Sections: how many students each has (makeup classes pick rooms by it) -->
+    <section class="dp-panel" id="dpSections" role="tabpanel" aria-labelledby="dpTabSections" tabindex="0" hidden>
+      <div class="view-heading"><h2>Sections</h2></div>
+      <p class="dp-hint">How many students each section has. Makeup classes only offer rooms with enough seats, so a
+        section without a number can't book one. A timetable upload doesn't say it: type it here, or upload a
+        sections list (Uploads) with a students column.</p>
+      <p class="warn" id="dpSectionsWarn" hidden></p>
+      <div class="dp-actions"><button type="button" class="btn solid" id="dpSectionsSaveAll">Save all changes</button></div>
+      <p class="form-msg" id="dpSectionsMsg" role="status"></p>
+      <div class="dp-table-wrap"><table class="dp-table" id="dpSectionsTable"></table></div>
+      <p class="empty" id="dpSectionsEmpty" hidden>No sections yet. Upload the department's timetable or a sections list.</p>
+    </section>
+
+    <!-- Events -->
+    <section class="dp-panel" id="dpEvents" role="tabpanel" aria-labelledby="dpTabEvents" tabindex="0" hidden>
+      <form class="upload-box" id="dpEventForm" novalidate>
+        <h2 id="dpEventFormTitle">Add an event</h2>
+        <div class="upload-grid">
+          <label>Title *<input type="text" id="dpEvTitle" maxlength="200" placeholder="Midterm exams"></label>
+          <label>Type *
+            <select id="dpEvType">
+              <option value="deadline">Deadline</option>
+              <option value="event">Event</option>
+              <option value="holiday">Holiday</option>
+              <option value="department" selected>Department activity</option>
+            </select>
+          </label>
+          <label>Start date *<input type="date" id="dpEvStart"></label>
+          <label>End date<input type="date" id="dpEvEnd"></label>
+          <label>Location<input type="text" id="dpEvLocation" maxlength="150" placeholder="Main hall"></label>
+          <label class="dp-check" id="dpEvWideLabel" hidden><input type="checkbox" id="dpEvWide"> University-wide (not one department)</label>
+          <label class="tt-span">Description<input type="text" id="dpEvDesc" placeholder="Optional"></label>
+        </div>
+        <div class="dp-actions">
+          <button type="submit" class="btn solid" id="dpEvSave">Add event</button>
+          <button type="button" class="btn dark" id="dpEvCancel" hidden>Cancel editing</button>
+        </div>
+        <p class="form-msg" id="dpEvMsg" role="status"></p>
+      </form>
+      <div class="view-heading"><h2>Events</h2></div>
+      <p class="dp-hint">Your department's events and the university-wide ones (those are changed by an admin).</p>
+      <p class="form-msg" id="dpEventsMsg" role="status"></p>
+      <div class="dp-table-wrap"><table class="dp-table" id="dpEventsTable"></table></div>
+      <p class="empty" id="dpEventsEmpty" hidden>No events yet.</p>
+    </section>
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-department.js"></script>
+</body>
+</html>

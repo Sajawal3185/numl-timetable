@@ -20,13 +20,17 @@
     <nav class="dash-links" aria-label="Main menu">
       <a href="admin-dashboard.html" class="nl active" aria-current="page">Dashboard</a>
       <a href="review-uploads.html" class="nl">Review uploads</a>
+      <a href="admin-students.html" class="nl">Students</a>
       <a href="pastpapers.html" class="nl">Past Papers</a>
       <a href="lecture.html" class="nl">Lecture Slides</a>
       <a href="tools-resources.html" class="nl">Software Resources</a>
       <a href="gpacal.html" class="nl">GPA Calculator</a>
-      <!-- Separate system with its own login (roll number), see html/timetable/ -->
+      <!-- The Timetable app (staff and admins), its own login -->
       <a href="timetable/timetable-login.html" class="nl">Timetable</a>
     </nav>
+
+    <!-- Notifications (js/bell.js fills it) -->
+    <div id="numlBellSlot"></div>
 
     <!-- Profile (click to see Log out) -->
     <div class="profile-wrap">
@@ -54,6 +58,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
         Review uploads
       </a>
+      <a href="admin-students.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Students
+      </a>
       <a href="pastpapers.html">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
         Past Papers
@@ -70,7 +78,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/></svg>
         GPA Calculator
       </a>
-      <!-- Separate system with its own login (roll number), see html/timetable/ -->
+      <!-- The Timetable app (staff and admins), its own login -->
       <a href="timetable/timetable-login.html">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
         Timetable
@@ -93,6 +101,8 @@
   </footer>
 
   <script src="../js/common.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/bell.js"></script>
   <script src="../js/dashboard.js"></script>
 </body>
 </html>

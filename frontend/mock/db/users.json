@@ -58,5 +58,15 @@
     "section_id": 3,
     "password_sha256": "80655987eb9235fac865acd7b31a7bb9b4ba800f8a2cec8d92175fa7ec2bb51b",
     "is_active": true
+  },
+  {
+    "id": 7,
+    "name": "Mr. Kamran Shah",
+    "identifier": "crd-100302",
+    "role": "coordinator",
+    "department_id": 1,
+    "section_id": null,
+    "password_sha256": "640988e11980c432ef640407e57d8ce7413886c20be3bdde5e80fdd5ee406db8",
+    "is_active": true
   }
 ]

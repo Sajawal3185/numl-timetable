@@ -60,7 +60,7 @@ input.invalid { border-color: var(--error); }
   display: block;
   margin: -10px 0 15px;
   font-size: 12px;
-  color: gray;
+  color: var(--muted);   /* #64748b: 4.8:1 on white; gray was 3.9:1 */
 }
 
 .hint.error { color: var(--error); }

@@ -104,6 +104,7 @@
             <tr>
               <th>#</th>
               <th>Course Name</th>
+              <th>Code</th>
               <th>Grade</th>
               <th>Credit Hours</th>
               <th></th>
@@ -137,6 +138,26 @@
           <strong id="total-quality-points">0.00</strong>
         </div>
       </div>
+    </section>
+
+    <!-- Save to my record (js/gpacal.js shows it when you are logged in) -->
+    <section id="save-panel" class="panel save-panel" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Save This Semester</h2>
+          <p>Add the courses above to your saved record. Each course needs its code (for example SE-311).</p>
+        </div>
+        <span class="tag">Record</span>
+      </div>
+      <div class="save-row">
+        <label>
+          Semester
+          <input id="save-term" maxlength="40" placeholder="Fall 2026">
+        </label>
+        <button id="save-semester" class="button primary" type="button">Save to My Record</button>
+      </div>
+      <p id="save-error" class="error" role="alert"></p>
+      <p id="save-message" class="saved-note" role="status"></p>
     </section>
 
     <!-- Cumulative CGPA -->
@@ -173,6 +194,7 @@
         <div class="form-actions">
           <button class="button primary" type="submit">Calculate CGPA</button>
           <button id="use-current-gpa" class="button secondary" type="button">Use Calculated Semester GPA</button>
+          <button id="use-record" class="button secondary" type="button" hidden>Use My Saved Record</button>
         </div>
       </form>
 
@@ -185,6 +207,33 @@
       </div>
     </section>
 
+    <!-- My saved record (js/gpacal.js) -->
+    <section id="record-panel" class="panel" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>My Saved Record</h2>
+          <p>The semesters you saved, and the CGPA they add up to.</p>
+        </div>
+        <span class="tag">CGPA</span>
+      </div>
+      <div class="result-grid">
+        <div class="result-card main-result">
+          <span class="result-label">CGPA from your record</span>
+          <strong id="record-cgpa">—</strong>
+        </div>
+        <div class="result-card">
+          <span class="result-label">Credit Hours</span>
+          <strong id="record-credits">0</strong>
+        </div>
+        <div class="result-card">
+          <span class="result-label">Semesters</span>
+          <strong id="record-count">0</strong>
+        </div>
+      </div>
+      <p id="record-error" class="error" role="alert"></p>
+      <p id="record-empty" class="note">Nothing saved yet. Calculate a semester above, then save it.</p>
+      <div id="record-terms"></div>
+    </section>
   </main>
 
   <!-- Footer (master style) -->
@@ -194,6 +243,8 @@
   </footer>
 
   <script src="../js/common.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/bell.js"></script>
   <script src="../js/gpacal.js"></script>
 </body>
 

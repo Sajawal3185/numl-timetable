@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NUML Archive - Admin Login</title>
+  <link rel="stylesheet" href="../css/master.css">
+  <link rel="stylesheet" href="../css/auth.css">
+  <link rel="stylesheet" href="../css/auth-steps.css">
+  <link rel="preload" as="image" href="../images/numl.webp">
+</head>
+<body class="auth-page auth-steps">
+
+  <!-- No signup here: admin accounts are made with php artisan admin:create.
+       A lost password goes through Forgot password: the code is sent to the
+       admin's personal email (another admin can't set it, see #128). If that
+       email never arrives: php artisan admin:reset-password on the server. -->
+  <div class="card">
+    <h2>NUML Archive</h2>
+    <p>Admin login</p>
+
+    <form id="loginForm" data-side="admin">
+      <label for="identifier">Email</label>
+      <!-- type="text", not "email": browsers would block an identifier that isn't email-shaped -->
+      <input type="text" id="identifier" inputmode="email" autocapitalize="off" spellcheck="false"
+        placeholder="Your admin email" autocomplete="username" required>
+
+      <label for="password">Password</label>
+      <input type="password" id="password"
+        placeholder="Enter password" autocomplete="current-password" required>
+
+      <button type="submit">Log in</button>
+      <p class="msg" id="msg" role="alert"></p>
+    </form>
+
+    <a href="forgot-password.html?for=admin" class="forgot">Forgot password?</a>
+    <p class="side-switch"><a href="login.html">← Student login</a></p>
+  </div>
+
+  <script src="../js/common.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+</body>
+</html>

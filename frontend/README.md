@@ -17,22 +17,81 @@ mock login hashes passwords with `crypto.subtle`, which browsers only allow on
 |---|---|---|
 | Pages | `html/*.html` | `html/timetable/*.html` |
 | Scripts | `js/common.js` + page scripts | `js/timetable/*.js` (never loads `common.js`) |
-| Login | email (demo only) | roll number / staff ID (`identifier`) + password |
-| Browser storage | `numlUser` | `ttAuthToken` (the JWT only, no profile) |
+| Login | students: NUML email only (never a roll number or ID); admins: their own page | staff only: email or staff ID (`identifier`) + password; students are handed to the Archive's login |
+| Browser storage | `numlToken` + `numlUser` | `ttAuthToken` (the JWT only, no profile) |
 
 The landing page (`index.html`) and the Archive dashboard each have one link to
 `html/timetable/timetable-login.html`.
 
+## Archive login and signup (decided 30 Nov)
+
+The Archive is for students and run by the admins.
+
+| Page | Who | Notes |
+|---|---|---|
+| `login.html` | students | turns admins to `admin-login.html`, teachers, HODs and coordinators to the Timetable |
+| `admin-login.html` | admins | personal emails; no signup; "Forgot password?" sends the code to that personal email |
+| `signup.html` | students | NUML student email only, code by email; the server refuses the rest |
+| `forgot-password.html` | students; admins with `?for=admin` | code to the account's email; `?for=admin` leads back to the admin login |
+| `my-timetable.html` | students | their section's week and makeup classes, with the same login (no second login); staff and admins are pointed to the Timetable app |
+| `admin-students.html` | admins | find a student (name, email, login ID or roll number); correct or free a roll number (signup tells a student whose roll number is taken to ask an admin); set a password for an account with no email |
+
+Both login pages call the same `POST /api/auth/login` and check the role the
+server returns; a wrong-side login's token is thrown away. The role comes from
+the database, so the second page is for clarity, not security. Admin accounts
+are made with `php artisan admin:create` (backend-php/DEPLOY.md).
+
+### Software and Tools
+
+`tools-resources.html` reads the list from `GET /api/software-resources` (admins keep
+it since 3 Dec; the 60 tools that were written into `js/resources.js` are now the
+backend's starting list, `backend-php/database/data/software-defaults.json`).
+Admins see a form to add a tool and Edit / Delete on each card. Mock mode reads
+`mock/software-resources.json` (the same 60) and has no form.
+
+### GPA Calculator and the saved record
+
+`gpacal.html` calculates in the page, on NUML's scale (A+ and A 4.00 ... D 1.00).
+A logged-in student can also **save a semester** (each course needs its code,
+`POST /api/gpa/records`) and see **My Saved Record**: every saved semester with its
+GPA and the CGPA they add up to (`GET /api/gpa/summary`, the same scale on the
+server since #145), delete a course, and start the CGPA tab from the record.
+Mock mode keeps the calculator only.
+
+### Notifications in the Archive
+
+Every page a student or admin logs in to has a bell (`js/bell.js`, after
+`common.js` and `api.js`): on the dashboards it sits in their own header
+(`<div id="numlBellSlot">`), on the other pages in the nav bar before the name.
+Students hear about their section's swaps and makeup classes and about their
+uploads; admins about uploads waiting for review. It asks
+`/api/notifications/unread-count` every 15 seconds while the tab is visible and
+loads the list only when it is opened, like the Timetable's bell. Mock mode has
+no notifications, so no bell.
+
 ## Timetable pages and who may open them
 
-| Page | student | teacher | hod | admin |
-|---|:-:|:-:|:-:|:-:|
-| `timetable-login.html` | public | public | public | public |
-| `timetable.html` (week, Mon to Sun) | start | start | yes | no |
-| `swaps.html` (request a swap) | no | yes | no (API is teacher-only) | no |
-| `swap-approvals.html` (approve/reject) | no | no | start | yes |
-| `makeup.html` (find slots, book) | no | yes | yes | no |
-| `admin.html` (link to backend `/docs`) | no | no | no | start |
+The Timetable is for **staff** (teachers, HODs, coordinators, admins).
+**Teachers sign up** on `signup.html` with their NUML email (`name@numl.edu.pk`,
+code by email, decided 3 Dec) and are teachers at once. HOD and coordinator
+(one of each per department) are set later by the department's coordinator or
+an admin; admins come from `admin:create`. A student who logs in here, or opens
+any Timetable page with an old session, is **handed to the Archive's My
+Timetable** with the same token (`TTApi.studentToArchive`): no second login.
+
+| Page | student | teacher | hod | coordinator | admin |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `timetable-login.html` | handed to the Archive | public | public | public | public |
+| `signup.html` (teachers; code by email) | pointed to the Archive's | public | public | public | public |
+| `forgot-password.html` (code by email; staff with an email) | Archive's own page | public | public | public | public |
+| `timetable.html` (week, Mon to Sun) | handed to the Archive | start | yes | yes | no |
+| `swaps.html` (request a swap) | no | yes | no (API is teacher-only) | no (same) | no |
+| `swap-approvals.html` (approve/reject, own department) | no | no | start | yes | yes |
+| `makeup.html` (find slots, book) | no | yes | yes | yes | no |
+| `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | yes | yes | yes |
+| `department.html` (My Department: staff, uploads, rooms, sections' student counts, events) | no | no | yes, without Staff | start | yes, any department |
+| `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | yes | yes | yes, any department |
+| `admin.html` (link to backend `/docs`) | no | no | no | no | start |
 
 Every page calls `TT.init({ allowed: [...] })` (`js/timetable/tt-layout.js`):
 no token goes to the login, `GET /api/auth/me` decides the role, and a role that
@@ -72,6 +131,7 @@ built and demoed before the backend runs. It still behaves like the API:
 | teacher | `tr-100201` | `teacher123` | SE department, teacher #1 |
 | teacher | `tr-200401` | `teacher123` | CS department, teacher #4 |
 | hod | `hod-100301` | `hodpass123` | SE department, also teacher #2 |
+| coordinator | `crd-100302` | `coordpass1` | SE department, no teacher record (shows the "not linked" message) |
 | admin | `adm-100001` | `adminpass1` | |
 
 Try: as `tr-100201`, swap *Mon 08:30 SE-311* with *Mon 10:00 SE-312* (409:

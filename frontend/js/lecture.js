@@ -5,7 +5,7 @@
    GET /api/lecture-materials?course_id= loads the approved lectures of a
    subject once; year and title are filtered here in the page.
    Upload: POST /api/lecture-materials. Anyone logged in may upload; a
-   student's lecture waits for an HOD or admin to approve it ("My uploads").
+   student's lecture waits for an admin to approve it ("My uploads").
    ========================================================================== */
 const $ = id => document.getElementById(id);
 const thisYear = new Date().getFullYear();
@@ -185,11 +185,11 @@ function setupUpload() {
   const types = NUML.fileTypes("lectures", me);   // students: no old .doc/.ppt (backend rule)
   $("uFile").accept = types.accept;
 
-  // A teacher's upload is always filed under their own name (backend rule).
-  $("uInstructorLabel").hidden = role === "teacher";
+  // Students and admins upload here (teachers, HODs and coordinators get 403), so
+  // the instructor is always typed; an admin may leave it out.
   $("uInstructor").required = role === "student";
   $("uploadNote").textContent = NUML.isReviewed(me)
-    ? "An HOD or admin checks every student upload before it appears for everyone. You can follow it under \"My uploads\"."
+    ? "An admin checks every student upload before it appears for everyone. You can follow it under \"My uploads\"."
     : "Your upload is published right away.";
 
   initUploadSelects();
@@ -246,7 +246,7 @@ function setupUpload() {
       }, file);
       message.className = "form-msg ok";
       message.textContent = lecture.status === "pending"
-        ? "Thank you! Your lecture was sent for review. It appears here once an HOD or admin approves it."
+        ? "Thank you! Your lecture was sent for review. It appears here once an admin approves it."
         : "Uploaded.";
       form.reset();
       initUploadSelects();

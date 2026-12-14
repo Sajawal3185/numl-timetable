@@ -64,7 +64,7 @@
   const CANDIDATE_STARTS = ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "10:45",
     "11:00", "11:30", "11:40", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00"];
   const CAMPUS_CLOSE = "16:30:00";
-  const STAFF = ["teacher", "hod", "admin"];
+  const STAFF = ["teacher", "hod", "coordinator", "admin"];
 
   /* An HTTP error a handler can throw; handle() turns it into {status, data}. */
   class HttpError extends Error {
@@ -299,7 +299,9 @@
     const requester = byId(db.teachers, swap.requester_teacher_id);
     if (!requester || requester.user_id === user.id) return false;
     if (user.role === "admin") return true;
-    if (user.role === "hod") return user.department_id != null && user.department_id === requester.department_id;
+    if (user.role === "hod" || user.role === "coordinator") {
+      return user.department_id != null && user.department_id === requester.department_id;
+    }
     return false;
   }
 
@@ -373,6 +375,27 @@
     return { status: 200, data: rows.slice(skip, skip + Number(q.limit || 100)).map((r) => pick(r, SHAPES.RoomOut)) };
   });
 
+  // routers/rooms.py empty_rooms(): rooms with no class overlapping [start, end) that
+  // day, neither in the timetable nor (as in PHP) a scheduled makeup. Unknown size last.
+  route("GET", /^\/api\/rooms\/empty$/, (db, req) => {
+    currentUser(db, req.token);
+    const q = req.query;
+    const day = normalizeDay(q.day);
+    if (!day) throw new HttpError(422, "Unrecognised day: '" + (q.day || "") + "'");
+    const time = (t) => (/^\d{1,2}:\d{2}$/.test(String(t || "")) ? String(t).padStart(5, "0") + ":00" : null);
+    const start = time(q.start);
+    const end = time(q.end);
+    if (!start || !end) throw new HttpError(422, "start and end must look like HH:MM");
+    if (end <= start) throw new HttpError(422, "end must be after start");
+    const busy = new Set(db.timetable_entries.concat(db.makeup_classes.filter((m) => m.status === "scheduled"))
+      .filter((e) => e.day_of_week === day && e.start_time < end && e.end_time > start)
+      .map((e) => e.room_id));
+    let rows = db.rooms.filter((r) => !busy.has(r.id));
+    if (q.min_capacity) rows = rows.filter((r) => r.capacity != null && r.capacity >= Number(q.min_capacity));
+    rows.sort((a, b) => ((a.capacity == null) - (b.capacity == null)) || ((a.capacity || 0) - (b.capacity || 0)) || a.name.localeCompare(b.name));
+    return { status: 200, data: rows.map((r) => pick(r, SHAPES.RoomOut)) };
+  });
+
   route("GET", /^\/api\/departments$/, (db, req) => {
     currentUser(db, req.token);
     return { status: 200, data: db.departments.slice().sort((a, b) => a.name.localeCompare(b.name)).map((d) => pick(d, SHAPES.DepartmentOut)) };
@@ -401,7 +424,7 @@
   });
 
   route("GET", /^\/api\/teachers$/, (db, req) => {
-    const admin = currentUser(db, req.token).role === "admin";
+    const admin = ["admin", "coordinator"].includes(currentUser(db, req.token).role);
     let rows = db.teachers.slice().sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
     if (req.query.department_id) rows = rows.filter((t) => t.department_id === Number(req.query.department_id));
     if (admin && ["true", "1"].includes(String(req.query.unlinked))) rows = rows.filter((t) => t.user_id == null);
@@ -548,7 +571,7 @@
     if (user.role === "teacher") {
       const t = teacherOfUser(db, user);
       rows = t ? db.swap_requests.filter((s) => s.requester_teacher_id === t.id) : [];
-    } else if (user.role === "hod") {
+    } else if (user.role === "hod" || user.role === "coordinator") {
       rows = db.swap_requests.filter((s) => {
         const t = byId(db.teachers, s.requester_teacher_id);
         return s.status === "pending" && t && t.department_id === user.department_id;
@@ -563,7 +586,7 @@
   // routers/swaps.py approve_swap() / reject_swap() + swap_service
   function decide(db, req, approve) {
     const user = currentUser(db, req.token);
-    requireRoles(user, ["hod", "admin"]);
+    requireRoles(user, ["hod", "coordinator", "admin"]);
     const swap = byId(db.swap_requests, req.params[1]);
     if (!swap) throw new HttpError(404, "Swap request not found");
     const note = req.body && typeof req.body.note === "string" ? req.body.note.trim() : "";

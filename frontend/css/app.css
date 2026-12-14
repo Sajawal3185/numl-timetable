@@ -117,6 +117,29 @@
 }
 
 
+/* ----- My Timetable: the student's section picker ----- */
+.tt-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.tt-section select {
+  flex: 1 1 260px;
+  margin-top: 0;
+}
+
+.tt-section .form-msg {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.tt-section .form-msg:empty {
+  display: none;
+}
+
+
 /* ----- Upload box (past papers, lectures and resources all use it) ----- */
 .upload-box {
   background: white;
@@ -709,6 +732,7 @@ body.gpa-page {
 /* JavaScript adds/removes this class to show or hide things.
    !important makes sure it always wins over display:flex etc. */
 .gpa-page .hidden { display: none !important; }
+.gpa-page [hidden] { display: none !important; }   /* the attribute wins over .button and friends */
 
 
 /* ----- Headings ----- */
@@ -1741,6 +1765,15 @@ body.tt-page {
 }
 
 
+/* ----- Department Timetable page (dept-timetable.html) ----- */
+.dt-page .dt-bar { display: flex; flex-wrap: wrap; gap: 10px; }
+.dt-page .tt-class.editing { outline: 2px solid var(--blue); outline-offset: 1px; }
+.dt-page .tt-tag.dt-group { background: var(--blue); }
+.dt-page .dt-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.dt-page .btn.small { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+.dt-page .upload-grid label[hidden] { display: none; }
+
+
 /* ----- Swap requests page ----- */
 .tt-page .upload-grid .tt-span { grid-column: 1 / -1; }
 .tt-page .tt-preview { min-height: 20px; margin: 0 0 14px; font-size: 14px; color: var(--navy); }
@@ -1841,3 +1874,232 @@ body.tt-page {
   border-radius: 8px;
   font: inherit;
 }
+
+/* =========================================================
+   PAGE: MY TIMETABLE  (my-timetable.html)
+   A student's week, one column per day (scrolls sideways on
+   phones). Everything is scoped by .timetable-page.
+   ========================================================= */
+.timetable-page .page-body { max-width: 1200px; }
+
+.timetable-page .tt-today,
+.timetable-page .tt-day {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  padding: 16px;
+}
+
+.timetable-page .tt-today { margin-bottom: 18px; border-top: 4px solid var(--blue); }
+.timetable-page .tt-today h2 { margin: 0 0 12px; font-size: 18px; color: var(--navy); }
+.timetable-page .tt-today-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.timetable-page .tt-week {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(190px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.timetable-page .tt-day h2 { margin: 0 0 10px; font-size: 15px; color: var(--navy); }
+.timetable-page .tt-day.today { outline: 2px solid var(--blue); }
+.timetable-page .tt-week:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 14px; }
+.timetable-page .tt-upcoming { margin: 18px 0 0; border-top-color: #b45309; }
+
+.timetable-page .tt-class {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+  border-left: 4px solid var(--blue);
+  border-radius: 8px;
+}
+.timetable-page .tt-class:last-child { margin-bottom: 0; }
+.timetable-page .tt-class strong { color: var(--navy); }
+.timetable-page .tt-class small { color: var(--muted); }
+.timetable-page .tt-time { font-weight: 700; color: var(--blue); }
+
+.timetable-page .tt-class.makeup { border-left-color: #b45309; background: #fff7ed; }
+.timetable-page .tt-tag {
+  width: fit-content;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  background: #b45309;   /* about 5:1 with white text (WCAG AA) */
+  border-radius: 10px;
+}
+
+.timetable-page .tt-free { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* ===== My Department (html/timetable/department.html) =====
+   Tabs over four panels; tables that scroll sideways on a phone. */
+.dept-page .dp-pick { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+.dept-page .dp-pick label { margin: 0; font-weight: bold; }
+.dept-page .dp-pick select { min-width: 260px; padding: 8px 10px; border: 1px solid var(--tt-field-line); border-radius: 8px; background: var(--tt-tint); font-family: inherit; }
+
+.dept-page .dp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.dept-page .dp-tab {
+  padding: 9px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  background: white;
+  border: 2px solid var(--tt-field-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.dept-page .dp-tab:hover { background: var(--tt-tint); }
+.dept-page .dp-tab.active { color: white; background: var(--blue); border-color: var(--blue); }
+.dept-page .dp-tab:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+
+.dept-page .dp-hint { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.dept-page .dp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dept-page .dp-check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
+.dept-page .dp-check input { width: auto; }
+.dept-page .dp-missing td:first-child strong { color: #b45309; }
+.dept-page #dpSectionsTable input { width: 110px; }
+.dept-page #dpSectionsTable { min-width: 0; }
+
+.dept-page .dp-table-wrap { overflow-x: auto; margin: 0 0 16px; border: 1px solid var(--tt-line); border-radius: 12px; }
+.dept-page .dp-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+.dept-page .dp-table th,
+.dept-page .dp-table td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--tt-line); }
+.dept-page .dp-table thead th { color: var(--navy); background: var(--tt-tint); font-size: 13px; }
+.dept-page .dp-table tbody tr:last-child td { border-bottom: 0; }
+.dept-page .dp-table strong { color: var(--navy); }
+.dept-page .dp-table select,
+.dept-page .dp-table input {
+  width: 100%;
+  min-width: 90px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid var(--tt-field-line);
+  border-radius: 8px;
+  background: var(--tt-tint);
+}
+.dept-page .dp-table input:focus,
+.dept-page .dp-table select:focus { outline: none; border-color: var(--blue); background: white; }
+.dept-page .dp-shared td { color: var(--muted); }
+.dept-page .dp-old { margin: 0 0 16px; }
+.dept-page .dp-rename { margin-left: 8px; }
+.dept-page .dp-old > .btn { margin-bottom: 10px; }
+.dept-page .dp-desc { display: block; color: var(--muted); }
+
+.dept-page .dp-row-actions { white-space: nowrap; }
+.dept-page .dp-row-actions .btn + .btn { margin-left: 6px; }
+.dept-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+.dept-page .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.dept-page .dp-you { font-size: 13px; color: var(--muted); }
+
+.dept-page .dp-role { padding: 2px 10px; font-size: 12px; font-weight: 700; border-radius: 10px; color: var(--navy); background: var(--tt-tint); }
+.dept-page .dp-role.hod { color: white; background: var(--blue); }
+.dept-page .dp-role.coordinator { color: white; background: var(--tt-makeup); }
+
+.dept-page .dp-report h3 { margin: 16px 0 8px; font-size: 16px; color: var(--navy); }
+
+/* ===== Students (html/admin-students.html, admins) ===== */
+.students-page .st-search .upload-grid { grid-template-columns: 2fr 1fr; }
+.students-page .st-hint { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.students-page .st-table-wrap { overflow-x: auto; margin: 0 0 32px; border: 1px solid #e2e8f0; border-radius: 12px; background: white; }
+.students-page .st-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 14px; }
+.students-page .st-table th,
+.students-page .st-table td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
+.students-page .st-table thead th { font-size: 13px; color: var(--navy); background: #f5f8fe; }
+.students-page .st-table tbody tr:last-child td { border-bottom: 0; }
+.students-page .st-table strong { display: block; color: var(--navy); }
+.students-page .st-login { display: block; color: var(--muted); }
+.students-page .st-flag { display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 11px; font-weight: 700; color: white; background: #dc2626; border-radius: 10px; }
+.students-page .st-roll,
+.students-page .st-pass { white-space: nowrap; }
+.students-page .st-table input,
+.students-page .st-table select {
+  width: 130px;
+  margin-right: 6px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid #d6e0f3;
+  border-radius: 8px;
+  background: #f5f8fe;
+}
+.students-page .st-table select { width: 190px; }
+.students-page .st-table input:focus,
+.students-page .st-table select:focus { outline: none; border-color: var(--blue); background: white; }
+.students-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+.students-page .btn.small + .btn.small { margin-left: 6px; }
+.students-page .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 700px) { .students-page .st-search .upload-grid { grid-template-columns: 1fr; } }
+
+/* ===== Empty Rooms (html/timetable/empty-rooms.html) ===== */
+.rooms-page .er-table-wrap { overflow-x: auto; margin: 0 0 32px; border: 1px solid var(--tt-line); border-radius: 12px; }
+.rooms-page .er-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px; }
+.rooms-page .er-table th,
+.rooms-page .er-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--tt-line); }
+.rooms-page .er-table thead th { font-size: 13px; color: var(--navy); background: var(--tt-tint); }
+.rooms-page .er-table tbody tr:last-child td { border-bottom: 0; }
+.rooms-page .er-table strong { color: var(--navy); }
+
+/* ===== Software page: the admins' add / edit form (tools-resources.html) ===== */
+.res-page .res-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.res-page .res-admin + .filter-box { margin-top: 0; }   /* both boxes float over the header otherwise */
+.res-page .res-admin summary { font-size: 20px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.res-page .res-admin details[open] summary { margin-bottom: 14px; }
+.res-page .res-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--navy); }
+.res-page .res-form input,
+.res-page .res-form textarea {
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  border: 1px solid #d6e0f3;
+  border-radius: 10px;
+  background: #f5f8fe;
+}
+.res-page .res-form input:focus,
+.res-page .res-form textarea:focus { outline: none; border-color: var(--blue); background: white; }
+.res-page .res-form .res-wide { grid-column: 1 / -1; }
+.res-page .res-form fieldset { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 8px 12px; border: 1px solid #d6e0f3; border-radius: 10px; }
+.res-page .res-form legend { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--navy); }
+.res-page .res-form .res-check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; }
+.res-page .res-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.res-page .button.secondary { color: var(--blue); background: white; border: 2px solid var(--blue); }
+.res-page .button.secondary:hover { background: #eaf2ff; }
+.res-page button.button { font-family: inherit; font-size: 14px; cursor: pointer; }
+.res-page .res-card-admin { display: flex; gap: 8px; margin-top: 4px; }
+.res-page .res-card-admin .button { padding: 6px 12px; font-size: 13px; }
+@media (max-width: 700px) { .res-page .res-form { grid-template-columns: 1fr; } }
+
+/* ===== GPA page: save a semester, and the saved record (gpacal.html) ===== */
+.gpa-page .save-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.gpa-page .save-row label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; color: var(--navy); }
+.gpa-page .save-row input {
+  min-width: 220px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 15px;
+  border: 1px solid #d6e0f3;
+  border-radius: 10px;
+  background: #f5f8fe;
+}
+.gpa-page .save-row input:focus { outline: none; border-color: var(--blue); background: white; }
+.gpa-page .saved-note { margin: 10px 0 0; color: #16a34a; font-weight: 600; }
+.gpa-page .saved-note:empty { display: none; }
+.gpa-page .record-term { margin-top: 18px; }
+.gpa-page .record-term h3 { margin: 0 0 8px; font-size: 16px; color: var(--navy); }
+.gpa-page .course-table .course-code { width: 110px; }
+/* the course table's first column is the row number (42px); in the record it is the code */
+.gpa-page .record-table td:first-child,
+.gpa-page .record-table th:first-child { width: auto; white-space: nowrap; }

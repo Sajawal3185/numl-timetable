@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NUML Archive - My Timetable</title>
+
+  <link rel="stylesheet" href="../css/master.css">
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<!-- A student's weekly timetable, inside the Archive with the same login:
+     students don't log in again for their timetable. -->
+<body class="pastpapers-page timetable-page">
+
+  <header class="page-head">
+    <a href="dashboard.html" class="back-link">← Back to dashboard</a>
+    <h1>My Timetable</h1>
+    <p id="ttSummary">Loading your timetable…</p>
+  </header>
+
+  <main class="page-body">
+    <p class="form-msg" id="ttMsg" role="alert"></p>
+
+    <!-- The section picked at signup can be wrong, or replaced by the department's real timetable -->
+    <form class="upload-box tt-section" id="ttSectionForm" hidden novalidate>
+      <label for="ttSection">Your section</label>
+      <select id="ttSection"></select>
+      <button type="submit" class="btn solid" id="ttSectionSave" disabled>Change section</button>
+      <p class="form-msg" id="ttSectionMsg" role="status"></p>
+    </form>
+
+    <section class="tt-today" id="ttToday" hidden>
+      <h2>Today</h2>
+      <div class="tt-today-list" id="ttTodayList"></div>
+    </section>
+
+    <!-- Scrolls sideways on phones: focusable, so the keyboard can scroll it too -->
+    <div class="tt-week" id="ttWeek" role="region" aria-label="This week's classes, Monday to Sunday" tabindex="0"></div>
+
+    <section class="tt-today tt-upcoming" id="ttUpcoming" hidden>
+      <h2>Upcoming makeups</h2>
+      <div class="tt-today-list" id="ttUpcomingList"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <b>NUML Archive</b>
+    <span>Student Learning Resources</span>
+  </footer>
+
+  <script src="../js/common.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/bell.js"></script>
+  <script src="../js/my-timetable.js"></script>
+</body>
+</html>
