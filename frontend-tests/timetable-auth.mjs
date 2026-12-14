@@ -330,9 +330,9 @@ console.log("6. A coordinator gets the department pages");
   const logo = c.d.querySelector(".tt-logo");
   check(logo.textContent === "NUML Timetable" && !/index\.html/.test(logo.getAttribute("href")) &&
     [...c.d.querySelectorAll("a")].every((a) => a.hidden || !/index\.html$/.test(a.getAttribute("href") || "")),
-    "no link to the Archive for a coordinator: " + logo.textContent + " -> " + logo.getAttribute("href"));
+    "no link to the home page for a coordinator: " + logo.textContent + " -> " + logo.getAttribute("href"));
   const adm = await open("timetable/admin.html", "adm-100001", { side: "timetable", wait: 2500 });
-  check(/NUML Archive/.test(adm.d.querySelector(".tt-logo").textContent), "an admin's logo still leads to the Archive");
+  check(/NUML Home/.test(adm.d.querySelector(".tt-logo").textContent) && /index\.html$/.test(adm.d.querySelector(".tt-logo").getAttribute("href")), "an admin's logo leads to the home page");
   check(c.errors.length === 0, "no page errors " + c.errors.join("; "));
 }
 

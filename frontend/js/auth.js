@@ -34,7 +34,7 @@
       return { text: "Admin accounts log in on the admin page. ", link: NUML.PAGES.adminLogin, label: "Admins log in here →" };
     }
     return {
-      text: (side === "admin" ? "This login is for admins. " : "The Archive is for students. ") + STAFF_TEXT,
+      text: (side === "admin" ? "This login is for admins. " : "This login is for students. ") + STAFF_TEXT,
       link: NUML.PAGES.timetableLogin, label: " Open the Timetable →"
     };
   }

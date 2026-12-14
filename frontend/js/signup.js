@@ -9,7 +9,7 @@
      2. They fill in the form. POST /api/auth/signup emails a 6-digit code.
         Nothing is an account yet.
      3. They type the code. POST /api/auth/verify-email creates the student
-        account and logs them in; they land on the dashboard.
+        account and logs them in; they land on My Timetable.
 
    The role is never sent: the backend decides it from the email. The password
    goes to the server only and is cleared from the form once it has been sent.

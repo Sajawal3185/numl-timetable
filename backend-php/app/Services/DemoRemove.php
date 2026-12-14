@@ -79,7 +79,7 @@ final class DemoRemove
         $done['teachers'] = DB::table('teachers')->whereIn('id', $teachers)->delete();
 
         $done['courses'] = self::deleteUnused('courses', array_column(DemoSeed::COURSES, 0), 'code',
-            ['timetable_entries', 'makeup_classes', 'exam_papers', 'lecture_materials', 'software_resources'], $done['kept']);
+            ['timetable_entries', 'makeup_classes'], $done['kept']);
         $done['rooms'] = self::deleteUnused('rooms', array_column(DemoSeed::ROOMS, 0), 'name',
             ['timetable_entries', 'makeup_classes'], $done['kept']);
 
@@ -106,11 +106,10 @@ final class DemoRemove
         return $done;
     }
 
-    /** Uploads, reviews, decisions, grades or events: records a person made, kept with their author. */
+    /** Decisions or events: records a person made, kept with their author. */
     private static function ownsRealRecords(int $userId): bool
     {
-        $refs = [['exam_papers', 'uploaded_by'], ['lecture_materials', 'uploaded_by'], ['exam_papers', 'reviewed_by'],
-            ['lecture_materials', 'reviewed_by'], ['grade_records', 'user_id'], ['events', 'created_by'], ['swap_requests', 'decided_by']];
+        $refs = [['events', 'created_by'], ['swap_requests', 'decided_by']];
         foreach ($refs as [$table, $column]) {
             if (Schema::hasColumn($table, $column) && DB::table($table)->where($column, $userId)->exists()) {
                 return true;

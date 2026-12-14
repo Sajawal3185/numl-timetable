@@ -1,4 +1,10 @@
-# Frontend: NUML Archive + Timetable Automation
+# Frontend: NUML Timetable
+
+> **numl-timetable repository:** the Archive's pages (past papers, lectures,
+> software, GPA, upload review, the dashboards) were removed on 14 Dec. What this
+> README calls "the Archive" is now the **student side**: login, signup, forgot
+> password, My Timetable, and the admins' Students page. A student's home is
+> My Timetable; an admin's is the Students page.
 
 Plain HTML, CSS and JavaScript. No build step.
 

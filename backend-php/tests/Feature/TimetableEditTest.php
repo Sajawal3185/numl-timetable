@@ -8,7 +8,6 @@ use App\Models\MakeupClass;
 use App\Models\Notification;
 use App\Models\Room;
 use App\Models\Section;
-use App\Models\SoftwareResource;
 use App\Models\SwapRequest;
 use App\Models\Teacher;
 use App\Models\TimetableEntry;
@@ -264,8 +263,6 @@ class TimetableEditTest extends TestCase
         // A makeup of a section that goes, goes with it.
         MakeupClass::create(['course_id' => $this->web->id, 'section_id' => $this->a->id, 'teacher_id' => $this->qazi->id,
             'room_id' => $this->r9->id, 'day_of_week' => 'Tuesday', 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'status' => 'scheduled']);
-        $archived = Course::factory()->create(['code' => 'OLDARC', 'title' => 'Has a software tool', 'department_id' => $this->se->id]);
-        SoftwareResource::create(['name' => 'Tool', 'download_url' => 'https://example.com', 'course_id' => $archived->id]);
         $unused = Course::factory()->create(['code' => 'GONE', 'title' => 'Nobody teaches it', 'department_id' => $this->se->id]);
         $emailed = Teacher::factory()->create(['name' => 'Ms. On Leave', 'department_id' => $this->se->id, 'email' => 'leave@numl.edu.pk']);
         $oldTeacher = Teacher::factory()->create(['name' => 'Mr. Left', 'department_id' => $this->se->id]);
@@ -291,11 +288,10 @@ class TimetableEditTest extends TestCase
         $this->assertSame(['BSSE-4A'], Section::where('department_id', $this->se->id)->pluck('name')->all());
         $this->assertNull($this->student->fresh()->section_id);
         $this->assertSame(1, MakeupClass::count());
-        // courses: WEBENG and GONE go; DLD (the makeup's) and the one with a tool stay
+        // courses: WEBENG and GONE go; DLD (the makeup's) stays
         $this->assertNull($this->web->fresh());
         $this->assertNull($unused->fresh());
         $this->assertNotNull($this->dld->fresh());
-        $this->assertNotNull($archived->fresh());
         // teachers: only the one nothing needs goes (Qazi has an account, Abbas the makeup)
         $this->assertNull($oldTeacher->fresh());
         foreach ([$this->qazi, $this->abbas, $emailed, $csTeacher] as $t) {

@@ -147,17 +147,10 @@ console.log("3. Staff and admins are pointed to the Timetable app, and don't get
   check(!d.querySelector(".tt-class"), "no classes shown to them");
 
   for (const [who, role] of [["adm-100001", "admin"], ["tr-100201", "teacher"], ["hod-100301", "HOD"]]) {
-    const p = await open("pastpapers.html", who, { wait: 800 });
+    const p = await open("admin-students.html", who, { wait: 800 });
     const labels = [...p.d.querySelectorAll(".numl-nav a")].map((x) => x.textContent);
     check(!labels.includes("My Timetable"), `no My Timetable in the ${role}'s nav: ${labels.join(", ")}`);
   }
-  // The quick links read the same list (review of #134).
-  const admin = await open("admin-dashboard.html", "adm-100001", { wait: 800 });
-  admin.w.NUML.renderQuickLinks();
-  check(!admin.d.querySelector('.numl-quick a[href="my-timetable.html"]'), "no My Timetable tile in an admin's quick links");
-  const stu = await open("dashboard.html", "se-9244330", { wait: 800 });
-  stu.w.NUML.renderQuickLinks();
-  check(!!stu.d.querySelector('.numl-quick a[href="my-timetable.html"]'), "  a student's quick links have it");
 }
 
 console.log("3b. The server's role decides, not the saved one (Amna's review of #134)");
@@ -172,11 +165,12 @@ console.log("3b. The server's role decides, not the saved one (Amna's review of 
   check(JSON.parse(w.localStorage.getItem("numlUser")).role === "teacher", "  and the saved user is put right");
 }
 
-console.log("4. The student dashboard links here, not to the Timetable login");
+console.log("4. A student's home is My Timetable; the nav links it, not the Timetable login");
 {
-  const { d } = await open("dashboard.html", "se-9244330", { wait: 800 });
-  const links = [...d.querySelectorAll('a[href="my-timetable.html"]')];
-  check(links.length === 2 && links.every((a) => /My Timetable/.test(a.textContent)), "top menu and side menu -> My Timetable, same label");
+  const { w, d } = await open("my-timetable.html", "se-9244330", { wait: 800 });
+  check(w.NUML.homeFor({ role: "student" }) === "my-timetable.html", "homeFor(student) is My Timetable");
+  check(w.NUML.homeFor({ role: "admin" }) === "admin-students.html", "homeFor(admin) is the Students page");
+  check([...d.querySelectorAll(".numl-nav a")].some((a) => a.getAttribute("href") === "my-timetable.html"), "the nav has My Timetable");
   check(![...d.querySelectorAll("a")].some((a) => a.getAttribute("href") === "timetable/timetable-login.html"), "no Timetable login link for students");
 }
 

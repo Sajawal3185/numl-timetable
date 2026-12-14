@@ -21,7 +21,6 @@ class DatabaseSeeder extends Seeder
         }
 
         $done = DemoSeed::run($password);
-        $this->command?->info("Demo data: {$done['added']} rows added, {$done['timetable_entries']} timetable entries loaded, "
-            ."{$done['software_added']} software tools added.");
+        $this->command?->info("Demo data: {$done['added']} rows added, {$done['timetable_entries']} timetable entries loaded.");
     }
 }

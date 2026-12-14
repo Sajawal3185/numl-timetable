@@ -1,5 +1,9 @@
 # Deploying the PHP backend to Render (staging)
 
+> **In the numl-timetable repository:** read the root README's "Deploying it"
+> first. Use a new database, skip the Supabase uploads section and
+> `software:defaults` (no Archive here), and ignore the FastAPI notes below.
+
 The FastAPI service keeps running untouched. This creates a **second** Render
 service and a **separate, empty** database, so the two backends can be
 compared on day 8. Nothing here changes the live site: the frontend still

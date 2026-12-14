@@ -286,15 +286,4 @@ class CoordinatorTest extends TestCase
         $this->putJson("/api/rooms/$id", ['department_id' => $this->cs->id])->assertForbidden()->assertExactJson($refused);
         $this->assertSame($this->se->id, (int) Room::find($id)->department_id);
     }
-
-    // ------------------------------------------------------------ the Archive
-
-    public function test_coordinator_has_no_archive_powers(): void
-    {
-        $this->asUser($this->coordinator);
-
-        $this->postJson('/api/exam-papers/1/approve')->assertForbidden();
-        $this->postJson('/api/lecture-materials/1/reject', ['note' => 'no'])->assertForbidden();
-        $this->getJson('/api/exam-papers?status=pending')->assertForbidden();
-    }
 }

@@ -56,7 +56,7 @@ console.log("1. Student login: students only, with their NUML email only");
     });
     check(made.status === 201, `a ${role} with a NUML staff email exists: ${made.status}`);
     const t = await tryLogin("login.html", email, "frontend-test-1");
-    check(/The Archive is for students/.test(t.msg), `a ${role} is turned away: ${t.msg}`);
+    check(/This login is for students/.test(t.msg), `a ${role} is turned away: ${t.msg}`);
     check(!t.w.localStorage.getItem("numlToken") && !saved(t.w), "  and their token is thrown away");
   }
 
@@ -118,21 +118,21 @@ console.log("2b. A refused login keeps the session another tab is using (review 
 
 console.log("3. Which login page a logged-out visitor is sent to");
 {
-  const { w } = await open("review-uploads.html");
-  check(w.NUML.loginPage() === "admin-login.html", "review page -> admin login");
-  const p = await open("pastpapers.html");
-  check(p.w.NUML.loginPage() === "login.html", "past papers -> student login");
+  const { w } = await open("admin-students.html");
+  check(w.NUML.loginPage() === "admin-login.html", "students page -> admin login");
+  const p = await open("my-timetable.html");
+  check(p.w.NUML.loginPage() === "login.html", "my timetable -> student login");
   const admin = await login(ADMIN);
-  const a = await open("pastpapers.html", admin);
+  const a = await open("my-timetable.html", admin);
   check(a.w.NUML.loginPage() === "admin-login.html", "an admin's session -> admin login (on logout)");
-  check(a.w.NUML.isAdmin({ role: "hod" }) === false, "HOD is not an Archive admin in the page either");
+  check(a.w.NUML.isAdmin({ role: "hod" }) === false, "HOD is not an admin of the student pages either");
 
   // An old teacher/HOD session (from before the Archive was students + admins
   // only) is dropped on a protected page; the Timetable's own session stays.
   const hod = await login("hod-100301");
-  const o = await open("dashboard.html", hod);
+  const o = await open("my-timetable.html", hod);
   check(!o.w.localStorage.getItem("numlToken") && !o.w.localStorage.getItem("numlUser"),
-    "an old HOD session on an Archive page is dropped");
+    "an old HOD session on a student page is dropped");
   check(o.w.localStorage.getItem("ttAuthToken") === hod.token, "  the Timetable's session is not touched");
   const sl = await open("login.html?staff=1");
   const link = sl.d.querySelector("#msg a");
@@ -279,16 +279,6 @@ console.log("6c. The pages tell an email lock from the per-address limit by the 
   check(/admin email/.test(text(d, "fpIntro")) && /admin:reset-password/.test(text(d, "fpNoEmail")), "admin wording on the forgot page");
   const s2 = await open("forgot-password.html");
   check(/NUML email/.test(text(s2.d, "fpIntro")) && /ask an admin/.test(text(s2.d, "fpNoEmail")), "student wording, with the no-email line");
-}
-
-console.log("7. Archive review is admin-only on the server");
-{
-  const hod = await login("hod-100301");
-  const r = await fetch(API + "/api/exam-papers?status=pending", { headers: { Authorization: "Bearer " + hod.token, Accept: "application/json" } });
-  check(r.status === 403, "HOD gets 403 on the review queue: " + r.status);
-  const admin = await login(ADMIN, "admin-pass-2");
-  const a = await fetch(API + "/api/exam-papers?status=pending", { headers: { Authorization: "Bearer " + admin.token, Accept: "application/json" } });
-  check(a.status === 200, "an admin gets the queue: " + a.status);
 }
 
 console.log("8. Mock mode: signup and forgot say they need the backend");

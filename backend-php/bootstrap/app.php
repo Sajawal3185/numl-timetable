@@ -24,10 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RequireRoles::class,
         ]);
         // Laravel sorts the middleware it knows (throttle among them) ahead of ours, so
-        // 'throttle:uploads' would run before 'jwt' and never see the user: every upload
+        // 'throttle:imports' would run before 'jwt' and never see the user: every import
         // would count against the caller's IP address instead of their account.
         // 'role:...' logs the user in too (routes guarded by it alone, such as the
-        // Archive's uploads since 3 Dec), so it goes ahead of throttle as well.
+        // imports), so it goes ahead of throttle as well.
         $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: AuthenticateJwt::class);
         $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: RequireRoles::class);
 

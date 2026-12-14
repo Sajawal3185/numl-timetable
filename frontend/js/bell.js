@@ -1,12 +1,10 @@
 /* ==========================================================================
-   bell.js  -  the Archive's notification bell (students and admins).
+   bell.js  -  the student pages' notification bell (students and admins).
    Load order: common.js, api.js, then this file.
 
    What people are told (the backend writes the notifications):
      students  their section's classes changed (a swap requested, approved or
-               rejected, a makeup class added), and their upload was approved
-               or not
-     admins    an upload is waiting for review
+               rejected, a makeup class added)
    The same endpoints as the Timetable's bell (timetable/tt-bell.js):
      GET   /api/notifications/unread-count   every 15 s, only while the tab is
                                              visible (cheap: just {count})
@@ -14,9 +12,8 @@
      PATCH /api/notifications/{id}/read      "Mark as read"
      POST  /api/notifications/read-all       "Mark all read"
 
-   Where it goes: the two dashboards have their own header with an empty
-   <div id="numlBellSlot">; every other page gets a slot in common.js's nav
-   bar, just before the name. Mock mode (no API_BASE) has no notifications,
+   Where it goes: a page with its own <div id="numlBellSlot"> uses it; every
+   other page gets a slot in common.js's nav bar, just before the name. Mock mode (no API_BASE) has no notifications,
    so there is no bell. Messages go in with textContent, never innerHTML.
    ========================================================================== */
 (function () {
@@ -29,30 +26,16 @@
 
   /* A short label for each kind of notification (backend Notification::TYPES),
      and where it leads. A swap or makeup tells the section's students as well
-     as the teachers (backend Notifier), so all of them lead to My Timetable.
-     An upload's notification keeps only the row's id, not whether it was a
-     paper or a material, so uploadPage() reads that from the message. */
+     as the teachers (backend Notifier), so all of them lead to My Timetable. */
   const KINDS = {
     schedule_changed: { label: "Timetable changed", page: "myTimetable" },
     swap_requested: { label: "Class swap requested", page: "myTimetable" },
     swap_approved: { label: "Class moved", page: "myTimetable" },
     swap_rejected: { label: "Class swap rejected", page: "myTimetable" },
-    makeup_added: { label: "Makeup class", page: "myTimetable" },
-    upload_approved: { label: "Your upload is public", page: "upload" },
-    upload_rejected: { label: "Your upload was not approved", page: "upload" },
-    upload_pending: { label: "Upload to review", page: "review" }
+    makeup_added: { label: "Makeup class", page: "myTimetable" }
   };
   const OTHER = { label: "Notification" };   // a type added to the backend later
-  const LINK_TEXT = { myTimetable: "Open My Timetable", review: "Open the review page",
-    papers: "Open Past Papers", lectures: "Open Lecture Slides" };
-
-  /* The backend writes "Your exam paper "..." was approved" or "Your lecture
-     material "..." ..." (UploadReview::decide). Anything else: no link. */
-  function uploadPage(message) {
-    if (/^Your exam paper\b/.test(message)) return "papers";
-    if (/^Your lecture material\b/.test(message)) return "lectures";
-    return null;
-  }
+  const LINK_TEXT = { myTimetable: "Open My Timetable" };
 
   let timer = null;
   let failures = 0;
@@ -196,10 +179,9 @@
   }
 
   function linkFor(kind, message) {
-    const key = kind.page === "upload" ? uploadPage(String(message || "")) : kind.page;
+    const key = kind.page;
     const page = key && window.NUML.PAGES[key];
     if (!page) return null;
-    if (key === "review" && !window.NUML.isAdmin(window.NUML.getUser())) return null;
     if (key === "myTimetable" && window.NUML.isAdmin(window.NUML.getUser())) return null;
     const a = el("a", "numl-link", LINK_TEXT[key]);
     a.href = page;
@@ -261,7 +243,7 @@
     if (open) loadList();
   }
 
-  /* The dashboards bring their own slot; the other pages get one in the nav bar. */
+  /* A page may bring its own slot; the others get one in the nav bar. */
   function findSlot() {
     const own = document.getElementById("numlBellSlot");
     if (own) return own;

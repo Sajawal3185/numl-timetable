@@ -100,10 +100,10 @@
     // so their logo stays in the Timetable and leads to their start page.
     const toArchive = me.role === "admin";
     const logo = toArchive
-      ? el("a", { className: "tt-logo", attrs: { href: P.archive, "aria-label": "Back to NUML Archive" } }, [
+      ? el("a", { className: "tt-logo", attrs: { href: P.archive, "aria-label": "Back to the home page" } }, [
         el("span", { className: "tt-logo-arrow", text: "←", attrs: { "aria-hidden": "true" } }),
         document.createTextNode(" NUML "),
-        el("span", { className: "tt-logo-accent", text: "Archive" })
+        el("span", { className: "tt-logo-accent", text: "Home" })
       ])
       : el("a", { className: "tt-logo", attrs: { href: C.START_PAGE[me.role] || P.timetable, "aria-label": "NUML Timetable, your start page" } }, [
         document.createTextNode("NUML "),

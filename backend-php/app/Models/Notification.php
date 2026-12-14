@@ -14,8 +14,7 @@ class Notification extends Model
     public const UPDATED_AT = null;
 
     /** The values of Python's NotificationType enum. */
-    public const TYPES = ['schedule_changed', 'swap_requested', 'swap_approved', 'swap_rejected', 'makeup_added',
-        'upload_pending', 'upload_approved', 'upload_rejected'];
+    public const TYPES = ['schedule_changed', 'swap_requested', 'swap_approved', 'swap_rejected', 'makeup_added'];
 
     protected $fillable = ['user_id', 'type', 'message', 'related_id', 'is_read'];
 

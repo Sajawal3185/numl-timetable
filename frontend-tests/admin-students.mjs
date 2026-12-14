@@ -112,11 +112,11 @@ console.log("1. The admin's Students page");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
-console.log("2. Linked from the admin dashboard; students kept off");
+console.log("2. In the admin's nav bar; students kept off");
 {
-  const { d } = await open("admin-dashboard.html", admin, { wait: 800 });
-  check([...d.querySelectorAll("a")].filter((a) => a.getAttribute("href") === "admin-students.html").length === 2,
-    "the header and the side menu link to it");
+  const { d } = await open("admin-students.html", admin, { wait: 800 });
+  check([...d.querySelectorAll(".numl-nav a")].some((a) => a.getAttribute("href") === "admin-students.html"),
+    "the nav bar links to it");
   const s = await open("admin-students.html", "se-9244330", { wait: 1200 });
   check(rows(s.d).length === 0 && text(s.d, "stMsg") === "", "a student gets nothing (sent away)");
 }

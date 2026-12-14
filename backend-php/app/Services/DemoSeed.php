@@ -130,7 +130,7 @@ final class DemoSeed
     /**
      * Loads the demo data in one transaction.
      *
-     * @return array{added: int, timetable_entries: int, swaps_deleted: int, makeups_deleted: int, notifications_deleted: int, software_added: int}
+     * @return array{added: int, timetable_entries: int, swaps_deleted: int, makeups_deleted: int, notifications_deleted: int}
      *
      * @throws InvalidArgumentException a password shorter than MIN_PASSWORD
      */
@@ -145,8 +145,7 @@ final class DemoSeed
 
     private static function load(string $password, bool $reset): array
     {
-        $done = ['added' => 0, 'timetable_entries' => 0, 'swaps_deleted' => 0, 'makeups_deleted' => 0, 'notifications_deleted' => 0,
-            'software_added' => 0];
+        $done = ['added' => 0, 'timetable_entries' => 0, 'swaps_deleted' => 0, 'makeups_deleted' => 0, 'notifications_deleted' => 0];
         $add = function (Model $row) use (&$done): Model {
             $row->save();
             $done['added']++;
@@ -177,9 +176,6 @@ final class DemoSeed
             $courses[$code] = Course::where('code', $code)->where('department_id', $depts[$dept]->id)->first()
                 ?? $add(new Course(['code' => $code, 'title' => $title, 'credit_hours' => $credits, 'is_lab' => $isLab, 'department_id' => $depts[$dept]->id]));
         }
-
-        // The Archive's software list (missing tools only, like everything above)
-        $done['software_added'] = SoftwareDefaults::import()['added'];
 
         // ---- accounts. One hash for all: bcrypt is slow on purpose, and the
         //      demo accounts share the password anyway.

@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
  * Order the query first (->orderByDesc('year')); Paging adds id as the last tiebreaker.
  *
  *   [$papers, $total] = Paging::get($query, $request);
- *   return Paging::response(ExamPaperResource::collection($papers), $total);
+ *   return Paging::response(AdminUserResource::collection($users), $total);
  */
 final class Paging
 {

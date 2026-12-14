@@ -23,7 +23,7 @@
   const MIN_PASSWORD = 8;
 
   if (!NUML.isAdmin(NUML.getUser())) {
-    window.location.replace(NUML.PAGES.dashboard);
+    window.location.replace(NUML.homeFor(NUML.getUser()));
     return;
   }
 

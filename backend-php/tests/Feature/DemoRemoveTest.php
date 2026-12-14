@@ -49,8 +49,8 @@ class DemoRemoveTest extends TestCase
             'day_of_week' => 'Saturday', 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'created_by' => $this->id('hod-100301')]);
         Notification::create(['user_id' => $this->id('hod-100301'), 'type' => 'swap_approved', 'message' => 'x']);
         Notification::create(['user_id' => $admin->id, 'type' => 'swap_approved', 'message' => 'kept']);
-        DB::table('exam_papers')->insert(['course_id' => Course::where('code', 'SE-314')->value('id'), 'title' => 'Mid', 'term' => 'Fall 2025',
-            'exam_type' => 'mid', 'file_path' => 'x.pdf', 'original_filename' => 'x.pdf', 'uploaded_by' => $this->id('se-9244330')]);
+        DB::table('events')->insert(['title' => 'Real deadline', 'event_type' => 'deadline', 'start_date' => '2026-12-20',
+            'created_by' => $this->id('se-9244330')]);
 
         $done = DemoRemove::run();
 
@@ -62,17 +62,16 @@ class DemoRemoveTest extends TestCase
         $this->assertSame(0, Room::whereIn('name', array_column(DemoSeed::ROOMS, 0))->count(), 'no real class used the demo rooms');
         $this->assertEqualsCanonicalizing(['adm-100001', 'hod-100301', 'crd-100302', 'tr-100201', 'tr-200401', 'cs-9255101', 'se-9244331'],
             $done['accounts_deleted']);
-        $this->assertSame(['se-9244330'], $done['accounts_switched_off'], 'uploaded a past paper: kept with it, switched off');
-        $uploader = User::where('identifier', 'se-9244330')->sole();
-        $this->assertFalse((bool) $uploader->is_active);
-        $this->assertSame(1, (int) DB::table('exam_papers')->count());
+        $this->assertSame(['se-9244330'], $done['accounts_switched_off'], 'made an event: kept with it, switched off');
+        $author = User::where('identifier', 'se-9244330')->sole();
+        $this->assertFalse((bool) $author->is_active);
+        $this->assertSame(1, (int) DB::table('events')->where('title', 'Real deadline')->count());
 
         // the real data
         $this->assertNotNull($realClass->fresh(), 'the real class stays');
         $this->assertNotNull($realTeacher->fresh());
         $this->assertNotNull($se311->fresh(), 'a demo course a real class uses stays');
-        $this->assertNotNull(Course::where('code', 'SE-314')->first(), 'and one a past paper uses');
-        $this->assertSame(0, Course::whereIn('code', ['SE-312', 'SE-313', 'SE-315', 'CS-201'])->count(), 'the unused demo courses go');
+        $this->assertSame(0, Course::whereIn('code', ['SE-312', 'SE-313', 'SE-314', 'SE-315', 'CS-201'])->count(), 'the unused demo courses go');
         $this->assertContains('course SE-311 (used by timetable_entries)', $done['kept']);
         $this->assertNotNull($admin->fresh());
         $this->assertSame(['kept'], Notification::pluck('message')->all());

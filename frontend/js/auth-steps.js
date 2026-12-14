@@ -106,7 +106,7 @@
     return Boolean(err) && err.status === 429 && err.detail === LOCK_DETAIL && err.retryAfter == null;
   }
 
-  /* After signup: the new student is logged in and goes to their dashboard. */
+  /* After signup: the new student is logged in and goes to My Timetable. */
   function loggedIn(res) {
     // Only a real {token, user} logs anyone in; anything else is an error the page shows.
     if (!res || typeof res.token !== "string" || !res.token || !res.user || typeof res.user.role !== "string") {

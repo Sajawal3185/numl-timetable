@@ -11,17 +11,15 @@ use App\Models\User;
  *
  * Who is who (decided 3 Dec):
  *   admin        the five of us (personal emails, made by `admin:create`). Every
- *                department in the Timetable, and the Archive's reviewers. Never
- *                given or taken through the API.
+ *                department. Never given or taken through the API.
  *   coordinator  one per department: runs that department's Timetable (users,
  *                HOD, rooms, timetable, swaps, makeups, events). A teacher who was
  *                promoted; may or may not teach.
  *   hod          one per department: that department's swaps, makeups, events,
  *                rooms and timetable, as before.
  *   teacher      anyone who signed up with name@numl.edu.pk.
- *   student      the Archive (with admins: Roles::ARCHIVE) and their own
- *                section's timetable. Teachers, HODs and coordinators have no
- *                Archive access at all.
+ *   student      their own section's timetable. (The Archive: past papers,
+ *                lectures, GPA, software, lives in the numl-archive repository.)
  */
 final class Roles
 {
@@ -44,18 +42,11 @@ final class Roles
     /**
      * WARNING: NOT "the admins". This is everyone who manages TIMETABLE data:
      * rooms, events, timetable imports and swaps, so it includes HODs and
-     * coordinators. Never use it for an Archive check: the Archive's admins are
-     * Roles::ADMIN alone (UploadReview::canReview, ArchiveAccess). A HOD or
-     * coordinator only for their own department (managesDepartment()). Kept under
+     * coordinators. A HOD or coordinator only for their own department
+     * (managesDepartment()). Kept under
      * this name because routes on 20+ branches already use it (review of #136).
      */
     public const ADMINS = [self::HOD, self::COORDINATOR, self::ADMIN];
-
-    /**
-     * The Archive (past papers, lecture materials, GPA, software): students use it,
-     * admins run it (decided 3 Dec). Staff accounts are Timetable accounts.
-     */
-    public const ARCHIVE = [self::STUDENT, self::ADMIN];
 
     /** One of each per department (a unique index on users), and never both. */
     public const DEPARTMENT_LEADS = [self::HOD, self::COORDINATOR];

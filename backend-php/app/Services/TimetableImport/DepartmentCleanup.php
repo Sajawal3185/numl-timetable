@@ -22,9 +22,7 @@ use Illuminate\Support\Facades\DB;
  *   sections  with no class in the new timetable. Their students pick their
  *             section again (section_id becomes NULL); their makeups and
  *             unfinished signups go with them.
- *   courses   used by no class (any department's: codes are shared), makeup,
- *             exam paper, lecture material or software tool. The archive's
- *             uploads are never lost.
+ *   courses   used by no class (any department's: codes are shared) or makeup.
  *   teachers  used by no class, makeup or swap request, and not linked to an
  *             account or given an email (staff list): those are people.
  *   rooms     used by no class (any department's) or makeup. A shared room
@@ -58,10 +56,7 @@ final class DepartmentCleanup
 
         $out['courses_removed'] = self::delete(Course::where('department_id', $departmentId)
             ->whereNotExists(self::using('timetable_entries', 'course_id', 'courses'))
-            ->whereNotExists(self::using('makeup_classes', 'course_id', 'courses'))
-            ->whereNotExists(self::using('exam_papers', 'course_id', 'courses'))
-            ->whereNotExists(self::using('lecture_materials', 'course_id', 'courses'))
-            ->whereNotExists(self::using('software_resources', 'course_id', 'courses')));
+            ->whereNotExists(self::using('makeup_classes', 'course_id', 'courses')));
 
         $out['teachers_removed'] = self::delete(Teacher::where('department_id', $departmentId)
             ->whereNull('user_id')->whereNull('email')

@@ -10,8 +10,8 @@ FastAPI's live docs at `/docs` can be used to check it.
 - **URLs:** every endpoint is `{API_BASE}/api/...`. Bodies are JSON, except file uploads (multipart). In the frontend, `API_BASE = null` switches to the mock files.
 - **Tokens** expire after 60 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES`). There is no refresh token: on any `401` the frontend sends the user back to the login page.
 - **Auth:** every endpoint except `POST /api/auth/login`, `POST /api/auth/activate`, the signup and forgot-password endpoints (section 2) and `GET /api/health` needs `Authorization: Bearer <JWT>`. Roles (lowercase): `student`, `teacher`, `hod`, `coordinator`, `admin`. The role always comes from the database, never from the request.
-- **Who runs what** (decided 3 Dec): `admin` is the project team (accounts made by the `admin:create` command, never through the API): every department in the Timetable, and the Archive's reviewers. Each department has **one `coordinator`** (its Timetable admin: users, HOD, timetable, swaps, makeups, events) and **one `hod`**; both are promoted teachers and work only on their own department. Coordinators have no Archive powers. Below, "hod, coordinator" on a department's data means *of that department*.
-- **Coordinator, on purpose** (review of #136): a coordinator may make a teacher of their department its `hod`, and may change the department's HOD back to `teacher` (one coordinator records the HOD the department names). A coordinator's own upload is published at once, like a HOD's (`Roles::STAFF`); the Archive's student + admin rule (#140) then closes uploads to coordinators altogether. A coordinator links only teacher records **of their own department**: a teacher record with no department is `403` "That teacher record belongs to another department" for them; an admin gives it a department or links it.
+- **Who runs what** (decided 3 Dec): `admin` is the project team (accounts made by the `admin:create` command, never through the API): every department. Each department has **one `coordinator`** (its Timetable admin: users, HOD, timetable, swaps, makeups, events) and **one `hod`**; both are promoted teachers and work only on their own department. Below, "hod, coordinator" on a department's data means *of that department*.
+- **Coordinator, on purpose** (review of #136): a coordinator may make a teacher of their department its `hod`, and may change the department's HOD back to `teacher` (one coordinator records the HOD the department names). A coordinator links only teacher records **of their own department**: a teacher record with no department is `403` "That teacher record belongs to another department" for them; an admin gives it a department or links it.
 - **Errors** look like `{"detail": "message"}`. Validation errors (422) carry a list in `detail`. A role that is not allowed gets `403 {"detail": "You do not have permission for this action"}`. Swap conflicts (409) carry an object: `{"detail": {"message": "...", "conflicts": [...]}}`.
 - **Formats:** dates `YYYY-MM-DD`; times `HH:MM` (24 hour); days `Monday` ... `Sunday` (short forms like `Mon` are accepted only in query strings); timestamps ISO 8601.
 - **Pagination:** list endpoints take `skip` and `limit`. Exam papers and materials also return `X-Total-Count`.
@@ -36,14 +36,14 @@ FastAPI's live docs at `/docs` can be used to check it.
 
 `identifier` is the login key: the roll number for students (for example `se-9244330`), and the staff identifier for staff. It is trimmed and lowercased before use. Send `Authorization: Bearer <token>` afterwards.
 
-Students on the roster activate their account with `/activate`, and an admin creates staff accounts with `POST /api/auth/users`. The PHP backend also has self-signup (below): students on the Archive's page, teachers on the Timetable's (since 3 Dec; between 30 Nov and 3 Dec it was students only). HODs, coordinators and admins never sign up themselves.
+Students on the roster activate their account with `/activate`, and an admin creates staff accounts with `POST /api/auth/users`. The PHP backend also has self-signup (below): students on the student pages (`html/signup.html`), teachers on the Timetable's (since 3 Dec; between 30 Nov and 3 Dec it was students only). HODs, coordinators and admins never sign up themselves.
 
 ### Signup and forgot password *(PHP backend only; all public)*
 
-The email decides the role; a `role` in the body is ignored. Emails are trimmed and lowercased. Students sign up on the Archive's page, teachers on the Timetable's (decided 3 Dec); the endpoints are the same.
+The email decides the role; a `role` in the body is ignored. Emails are trimmed and lowercased. Students sign up on the student pages, teachers on the Timetable's (decided 3 Dec); the endpoints are the same.
 
 - **Student:** `numl-f24-26789@numls.edu.pk`, or `numl-isb-f25-23367@numlit.edu.pk` (campus code, then the term). They log in with the part before `@` or the full email.
-- **Teacher:** `name@numl.edu.pk` (`signup.staff_domains`, env `SIGNUP_STAFF_DOMAINS`, default `numl.edu.pk`). Body `{email, name, password, department_id}`; it makes a `teacher` with no approval step, who logs in with the full email. **Assumption:** only staff have `@numl.edu.pk` inboxes (students get `@numls.edu.pk` or `@numlit.edu.pk`). Not yet checked with the university IT office whether assistants, visiting staff or alumni keep one; if they do, they can sign up as teachers too. Such a teacher sees only what any teacher sees, and no teacher uses the Archive (students' and admins' since #140), so an unlinked one can upload or change nothing there. A coordinator or admin links them to their teacher record (`PUT /api/admin/users/{id}`), unless the department's teachers list already has that email. `SIGNUP_STAFF_DOMAINS=` (empty) closes teacher signup: such an email then gets `400` "Signup is for students…". A variable that is set but empty counts as set (Laravel's `env()` ignores the default then), so for the default the variable must not exist on Render at all.
+- **Teacher:** `name@numl.edu.pk` (`signup.staff_domains`, env `SIGNUP_STAFF_DOMAINS`, default `numl.edu.pk`). Body `{email, name, password, department_id}`; it makes a `teacher` with no approval step, who logs in with the full email. **Assumption:** only staff have `@numl.edu.pk` inboxes (students get `@numls.edu.pk` or `@numlit.edu.pk`). Not yet checked with the university IT office whether assistants, visiting staff or alumni keep one; if they do, they can sign up as teachers too. Such a teacher sees only what any teacher sees. A coordinator or admin links them to their teacher record (`PUT /api/admin/users/{id}`), unless the department's teachers list already has that email. `SIGNUP_STAFF_DOMAINS=` (empty) closes teacher signup: such an email then gets `400` "Signup is for students…". A variable that is set but empty counts as set (Laravel's `env()` ignores the default then), so for the default the variable must not exist on Render at all.
 - **Refused with 400:** an `@numls.edu.pk` or `@numlit.edu.pk` address that fits no student pattern, any other domain (the part after `@` must equal a listed domain: `mail.numl.edu.pk` and `fakenuml.edu.pk` are refused), and a staff email with a `+` in it (one mailbox, one account). While teacher signup is closed, a staff signup already under way is refused too (verify and resend answer `400`). Nobody gets HOD, coordinator or admin from signup.
 
 New formats are one line in `config/timetable.php` (`signup.student_patterns`). Codes are 6 digits, work for 10 minutes and only once, and are sent at most once a minute per email. **5 wrong tries lock the email for an hour, counted from the 5th try.** Wrong tries carry over to a new code (a resend or a fresh signup does not reset them), so nobody can guess a code for someone else's email. While an email is locked no code is sent: signup and resend-code answer `429`, forgot-password still answers `202` but sends nothing. New codes don't move the lock, so nobody can keep someone else locked out by asking for codes. **Known trade-off:** once the hour is over, someone can lock the email again with 5 more wrong tries. The person guessing and the real owner look the same to a per-email lock; it costs them 5 requests an hour per email. On top of that, signup, verify, resend, forgot and reset share a limit of **120 requests a minute per address** (`SIGNUP_PER_ADDRESS_PER_MINUTE`; `429 {"detail": "Too Many Attempts."}` with `Retry-After`, which CORS exposes to the pages); `signup-options` is not limited. 120 because campus Wi-Fi puts many students behind one address and one signup is 3 or 4 requests. **Known trade-off:** the limit is per address, so one noisy device behind the campus NAT can use it up for everyone on that address for the rest of the minute. The address is Cloudflare's `CF-Connecting-IP` ([Cloudflare: "the client IP address connecting to Cloudflare"](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip); Render puts [Cloudflare in front of every service](https://render.com/docs/ddos-protection)). On staging (28 Nov) Cloudflare answered `403` to a request that arrived with that header already set, so a client couldn't choose it. Neither Cloudflare nor Render documents that, so it is a tested behaviour, not a guarantee. If it changed, the per-address limit would get easier to spread out; the per-email and per-account limits don't use the address. Without the header (local runs, CI, tests) it is `$request->ip()` (`App\Support\ClientIp`). An email lock is told apart by its own detail, `"Too many attempts. Try again later."`, and by having no `Retry-After`.
@@ -103,7 +103,7 @@ Every call only sees the logged-in user's own notifications.
 | PATCH | `/api/notifications/{id}/read` | any user | `404` if missing or not yours |
 | POST | `/api/notifications/read-all` | any user | `{updated}` |
 
-Notification object: `{id, type (schedule_changed/swap_requested/swap_approved/swap_rejected/makeup_added; PHP also upload_pending/upload_approved/upload_rejected), message, related_id, is_read, created_at}`.
+Notification object: `{id, type (schedule_changed/swap_requested/swap_approved/swap_rejected/makeup_added), message, related_id, is_read, created_at}`.
 
 ## 6. Rooms and reference data (`rooms.py`)
 
@@ -178,94 +178,16 @@ PDF (PHP backend): each page is one sheet. It must be a PDF saved from Excel or 
 
 **Replacing the department's timetable** *(PHP)*: `replace=true` (also `1`, `on`, `yes`) removes every class of the department's sections, and the swap requests about them, before the file is loaded, in the same transaction: a class that moved in the new version isn't left in its old slot too. If the load fails, nothing is removed. A file with no valid rows removes nothing. Other departments are never touched. The response adds `replace`, `entries_to_remove` (the dry run's count of classes that would go), `entries_removed` and `swaps_removed`. Without `replace` the import only adds, as before.
 
-After the load, still in the same transaction, the department keeps only what the new file uses: **sections** with no class go (their students' `section_id` becomes `null`, so they pick their section again; their makeups and unfinished signups go too); **courses** go unless a class of any department, a makeup, an exam paper, a lecture material or a software tool uses them (archive uploads are never lost); **teachers** go unless a class, makeup or swap request uses them, or they are linked to an account or have an email; **rooms** go unless a class of any department or a makeup uses them (a shared room, with no department, always stays). The dry run adds `sections_to_remove` (names) and `students_to_reassign`; the save adds `sections_removed`, `students_unassigned`, `makeups_removed`, `courses_removed`, `teachers_removed` and `rooms_removed` (all `0` without `replace`).
+After the load, still in the same transaction, the department keeps only what the new file uses: **sections** with no class go (their students' `section_id` becomes `null`, so they pick their section again; their makeups and unfinished signups go too); **courses** go unless a class of any department or a makeup uses them; **teachers** go unless a class, makeup or swap request uses them, or they are linked to an account or have an email; **rooms** go unless a class of any department or a makeup uses them (a shared room, with no department, always stays). The dry run adds `sections_to_remove` (names) and `students_to_reassign`; the save adds `sections_removed`, `students_unassigned`, `makeups_removed`, `courses_removed`, `teachers_removed` and `rooms_removed` (all `0` without `replace`).
 
-**Changing one class** *(PHP)*: the Department Timetable page. Only the department's HOD or coordinator, or an admin, can change a class; moving one into another department's section needs that department too (`403` "You can only change your own department's timetable"). A save is checked against every class and scheduled makeup: a teacher, room or section in two places at once is `409` with the class in the way, e.g. `"Mr. Abbas Amir already teaches DLD for BSSE - B35 V-B-Mor on Tuesday 10:45-11:35."` (`" is already used by "` for a room, `" already has "` for a section, `" (a makeup class)"` after a makeup). Two groups of one section (different `group_label`) at once are not a clash. `422`: `"Section not found"`, `"Course not found"`, `"Teacher not found"`, `"Room not found"`, `"Unrecognised day: 'Funday'"`, `"There are no classes on Sunday"`, `"The end time must be after the start time, both within the day."`; `404` `"Class not found"`. The class's teacher (before and after) and the students of its section are notified (`schedule_changed`: "Class added to the timetable: …", "Timetable changed: … (was …)", "Class removed from the timetable: …"). There is one database, so the Archive's My Timetable shows the change at once.
+**Changing one class** *(PHP)*: the Department Timetable page. Only the department's HOD or coordinator, or an admin, can change a class; moving one into another department's section needs that department too (`403` "You can only change your own department's timetable"). A save is checked against every class and scheduled makeup: a teacher, room or section in two places at once is `409` with the class in the way, e.g. `"Mr. Abbas Amir already teaches DLD for BSSE - B35 V-B-Mor on Tuesday 10:45-11:35."` (`" is already used by "` for a room, `" already has "` for a section, `" (a makeup class)"` after a makeup). Two groups of one section (different `group_label`) at once are not a clash. `422`: `"Section not found"`, `"Course not found"`, `"Teacher not found"`, `"Room not found"`, `"Unrecognised day: 'Funday'"`, `"There are no classes on Sunday"`, `"The end time must be after the start time, both within the day."`; `404` `"Class not found"`. The class's teacher (before and after) and the students of its section are notified (`schedule_changed`: "Class added to the timetable: …", "Timetable changed: … (was …)", "Class removed from the timetable: …"). There is one database, so the students' My Timetable shows the change at once.
 
-## 8. Exam repository (`exams.py`)
+## 8–11. The Archive (removed)
 
-*(PHP, decided 3 Dec)* Sections 8 to 11 are **the Archive's: students and admins only**. A teacher, HOD or coordinator gets `403 "You do not have permission for this action"` on every endpoint in them; their accounts are for the Timetable.
-
-| Method | URL | Who | Notes |
-| --- | --- | --- | --- |
-| POST | `/api/exam-papers` | student, admin | multipart: `course_id`, `title`, `term`, `exam_type` (`quiz/midterm/final/sessional/other`), `year?`, `instructor_name?` (see the rule below), `file` (pdf/png/jpg/doc/docx, max 20 MB) |
-| GET | `/api/exam-papers` | student, admin | query: `course_id`, `term`, `exam_type`, `year`, `q`, `skip`, `limit`; *(PHP)* `mine=true`, `status` (see below). Approved papers only by default |
-| GET | `/api/exam-papers/{id}` | student, admin | |
-| GET | `/api/exam-papers/{id}/download` | student, admin | returns the file as an attachment |
-| DELETE | `/api/exam-papers/{id}` | uploader, admin *(PHP: no HOD since 1 Dec)* | 204. *(PHP)* A pending or rejected paper is a `404` for anyone who can't see it (section 8) |
-| POST | `/api/exam-papers/{id}/approve` | admin *(PHP)* | optional body `{instructor_name?}` (max 100) to correct the name a student typed. Makes a pending or rejected paper public. `404` first, then `422`; `403` not an admin, `409` already approved |
-| POST | `/api/exam-papers/{id}/reject` | admin *(PHP)* | body `{note?}` (max 300). `409` not pending: an approved paper can't be un-published with a reason, only deleted (on purpose: once public, people may have it already) |
-
-Paper object: `{id, course_id, title, term, exam_type, year, instructor_name, original_filename, file_size, uploaded_by, created_at}`; *(PHP)* plus `status` (`pending/approved/rejected`), `review_note`, `reviewed_at`.
-
-**`instructor_name` rule** (exam papers and lecture materials): an admin may name any instructor; a blank or missing name falls back to the admin's own name. *(PHP)* A student is never the instructor: the name they give is used, or none (lecture materials then answer `422`, because lectures are listed by instructor). An admin can correct a student's name when approving. (Before 3 Dec teachers uploaded too, always under their own name; `InstructorName` still has that rule for any other caller.)
-
-**Student uploads and review** *(PHP backend only; exam papers and lecture materials)*:
-- Students and admins upload (teachers don't upload here, decided 3 Dec). A **student's** upload starts as `status: "pending"`; an admin's is `approved` at once. Rows from before this feature are `approved`. Upload limit per account: 30 an hour for a student, 200 for an admin.
-- **One reviewer decides:** an admin. (HODs reviewed their department's uploads until 1 Dec; the Archive is now run by the admins, and HOD is a Timetable role.) `approve` makes it public; `reject` keeps it hidden with an optional `note`. The uploader gets a notification (`upload_approved` / `upload_rejected`, the note included). The reviewers get `upload_pending` when something is waiting (if that fails, the upload still succeeds and the error is logged). Two reviewers deciding at once: the second gets `409`.
-- **Who sees what:** lists and `by-course` show approved rows only. `?mine=true` lists your own uploads in every status (add `status=` to narrow it). `?status=pending` (or `rejected`) is the review queue, for admins; anyone else gets `403`. A pending or rejected item is a `404` for anyone except its uploader and its reviewers.
-- **Uploads made before 3 Dec by teachers and HODs** stay public: they list and download like any other row, `uploaded_by` says who uploaded each one, and an admin can delete one on request. Their uploaders can no longer open the Archive, and their old `upload_*` notifications are removed (migration `2026_12_03_000003`).
-- **File types for reviewed uploaders:** `.pdf .png .jpg .jpeg .docx` for papers, plus `.pptx` for lectures. Old `.doc` / `.ppt` (can carry macros), `.zip` and `.txt` are admin-only, since a reviewer has to download every file.
-
-**Upload checks** (exam papers and lecture materials): the extension must be allowed (`400 File type .xyz not allowed`), the file must not be empty (`400 Uploaded file is empty`) or over the size limit (`413`), and the file's real content must match its extension, so a text file renamed `.pdf` is refused with `400 File content does not look like a real .pdf file`. A `.txt` file is accepted if it has no NUL bytes, or if it starts with a UTF-16 BOM. Downloads are always sent as attachments, never shown in the page.
-
-## 9. Lecture material archive (`materials.py`)
-
-| Method | URL | Who | Notes |
-| --- | --- | --- | --- |
-| POST | `/api/lecture-materials` | student, admin | multipart: `course_id`, `title`, `material_type` (`notes/slides/assignment/other`), `instructor_name?` (see the rule below), `term?`, `description?`, `file` (pdf/ppt/pptx/doc/docx/txt/zip/png/jpg) |
-| GET | `/api/lecture-materials` | student, admin | query: `course_id`, `instructor_name`, `material_type`, `term`, `q`, `skip`, `limit`; *(PHP)* `mine=true`, `status` (section 8). Approved materials only by default |
-| GET | `/api/lecture-materials/by-course/{course_id}` | student, admin | `{course_id, course_code, course_title, instructors: [{instructor_name, materials: [...]}]}` |
-| GET | `/api/lecture-materials/{id}` | student, admin | |
-| GET | `/api/lecture-materials/{id}/download` | student, admin | returns the file as an attachment |
-| DELETE | `/api/lecture-materials/{id}` | uploader, admin *(PHP: no HOD since 1 Dec)* | 204. *(PHP)* `404` for a hidden one, as for exam papers |
-| POST | `/api/lecture-materials/{id}/approve` | admin *(PHP)* | as for exam papers |
-| POST | `/api/lecture-materials/{id}/reject` | admin *(PHP)* | body `{note?}`, as for exam papers |
-
-## 10. GPA / CGPA (`gpa.py`)
-
-*(PHP)* **Students and admins only, on purpose:** the GPA calculator is part of the Archive, so a teacher, HOD or coordinator gets `403`, even one who also studies (decided 3 Dec, #140). Staff who study need a student account.
-
-| Method | URL | Who | Notes |
-| --- | --- | --- | --- |
-| GET | `/api/gpa/grade-scale` | student, admin | `{grade_points: {"A+": 4.0, "A": 4.0, "B+": 3.5, "B": 3.0, "C+": 2.5, "C": 2.0, "D+": 1.5, "D": 1.0, "F": 0.0}, excluded_grades: ["AUD", "I", "NC", "P", "W"]}`. *(PHP, 3 Dec)* NUML's scale (Fall 2021 onwards), the lower end of each range, as on the Archive's GPA page; any other grade (A-, B- ...) is a `422` whose message lists the allowed grades in scale order (A+ down to F, then W, I, P, NC, AUD). Students admitted before Fall 2021 were graded on an older NUML scale that the Archive does not have: their GPA here can differ from their transcript. Saved records with an old-scale grade were moved to the NUML grade whose range holds their points (A- to B+, B- to C+, C- to D+; migration `2026_12_04_000002`), so such a student's GPA can be a little lower than before |
-| POST | `/api/gpa/calculate` | student, admin | nothing is saved (see below) |
-| GET | `/api/gpa/records` | student, admin (own records) | the logged-in student's saved grades |
-| POST | `/api/gpa/records` | student, admin (own records) | body `{term, course_code, course_title?, credit_hours, grade}`; 409 if that course is already saved for that term |
-| DELETE | `/api/gpa/records/{id}` | student, admin (own records) | 404 if it is not yours |
-| GET | `/api/gpa/summary` | student, admin (own records) | query `repeat_policy` (`all/latest/best`); same shape as the calculate response |
-
-`POST /api/gpa/calculate` request:
-
-```json
-{
-  "terms": [
-    {"term": "Fall 2025", "courses": [{"credit_hours": 3, "grade": "A", "course_code": "CS101"},
-                                      {"credit_hours": 3, "grade": "B+"}]}
-  ],
-  "previous_cgpa": 3.0, "previous_credit_hours": 60,
-  "repeat_policy": "all"
-}
-```
-
-`previous_*` are optional but must be sent together. Response:
-
-```json
-{"cgpa": 3.5, "total_credit_hours": 6, "total_quality_points": 21.0,
- "terms": [{"term": "Fall 2025", "gpa": 3.5, "credit_hours": 6, "quality_points": 21.0}]}
-```
-
-`gpa`/`cgpa` is `null` when no course counts (all withdrawn/incomplete).
-
-## 11. Software directory (`software.py`)
-
-| Method | URL | Who | Notes |
-| --- | --- | --- | --- |
-| GET | `/api/software-resources` | student, admin | query: `course_id`, `category` (the whole category, any case), `q` (contained in the name, description or *(PHP)* courses, any case), `skip`, `limit`; `%` and `_` are plain characters in both. Each item has every field below, `courses` and `platforms` included (`null` when not set) |
-| GET | `/api/software-resources/{id}` | student, admin | |
-| POST | `/api/software-resources` | admin | `{name, category?, description?, download_url (http/https), instructions?, course_id?, courses?, platforms?}`. *(PHP)* `instructions`: one step per line. `courses`: the course names that use it, comma-separated (max 500). `platforms`: `"Windows, macOS, Linux"` (max 100). Both are saved tidied: `"A,B"` and `" A , B ,"` become `"A, B"`; nothing but commas and spaces becomes `null`. They are names, not course ids, so renaming a course doesn't change them; the Archive page filters by a whole name after splitting on commas |
-| PUT | `/api/software-resources/{id}` | admin | any subset; `null` clears an optional field (`category`, `description`, `instructions`, `courses`, `platforms`) |
-| DELETE | `/api/software-resources/{id}` | admin | 204 |
+Exam papers, lecture materials, the GPA calculator and the software directory
+are the NUML Archive's. They stay in the `timetable-automation` repository; this
+repository is the Timetable only (split 14 Dec), and its database has no Archive
+tables (migration `2026_12_14_000001_drop_archive_tables`).
 
 ## 12. Event calendar (`events.py`)
 

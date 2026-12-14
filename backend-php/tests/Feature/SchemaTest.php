@@ -12,19 +12,22 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-/** The 15 tables of the Alembic migration, and the keys the services rely on. */
+/** The Timetable's tables of the Alembic migration, and the keys the services rely on. */
 class SchemaTest extends TestCase
 {
     public function test_every_alembic_table_exists(): void
     {
         $tables = [
-            'departments', 'rooms', 'courses', 'sections', 'software_resources', 'users', 'events',
-            'exam_papers', 'grade_records', 'lecture_materials', 'notifications', 'teachers',
-            'makeup_classes', 'timetable_entries', 'swap_requests',
+            'departments', 'rooms', 'courses', 'sections', 'users', 'events',
+            'notifications', 'teachers', 'makeup_classes', 'timetable_entries', 'swap_requests',
         ];
 
         foreach ($tables as $table) {
             $this->assertTrue(Schema::hasTable($table), "missing table $table");
+        }
+        // The Archive's tables are dropped here (2026_12_14_000001): it has its own repository.
+        foreach (['exam_papers', 'lecture_materials', 'software_resources', 'grade_records'] as $table) {
+            $this->assertFalse(Schema::hasTable($table), "the Archive's $table should be gone");
         }
     }
 
