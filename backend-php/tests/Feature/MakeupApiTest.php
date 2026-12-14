@@ -318,6 +318,20 @@ class MakeupApiTest extends TestCase
         $this->postJson('/api/makeup', $this->booking(['start_time' => '12:00', 'end_time' => '13:00']))->assertCreated();   // no date: any Tuesday
     }
 
+    public function test_makeups_are_monday_to_friday_only(): void
+    {
+        $this->asRole('admin');
+
+        foreach (['Saturday', 'Sunday'] as $day) {
+            $this->postJson('/api/makeup', $this->booking(['day_of_week' => $day]))->assertStatus(422)
+                ->assertExactJson(['detail' => "Makeup classes are held Monday to Friday, not on $day"]);
+            $this->findSlots(['days' => [$day]])->assertStatus(422)
+                ->assertExactJson(['detail' => "Makeup classes are held Monday to Friday, not on $day"]);
+        }
+        $this->postJson('/api/makeup', $this->booking(['class_date' => '2026-12-05', 'day_of_week' => 'Saturday']))->assertStatus(422);
+        $this->assertSame(0, MakeupClass::count());
+    }
+
     private function booking(array $changes = []): array
     {
         return [

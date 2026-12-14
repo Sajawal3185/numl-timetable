@@ -119,6 +119,7 @@ class TimetableEntryController extends Controller
                     Room::whereKey($fields['room_id'])->exists() || abort(422, 'Room not found');
                 }
                 $day = DayTime::normalizeDay($fields['day_of_week']) ?? abort(422, 'Unrecognised day: '.DayTime::repr((string) $fields['day_of_week']));
+                in_array($day, DayTime::CLASS_DAYS, true) || abort(422, DayTime::NO_CLASSES_ON);
                 $start = Fmt::time((string) $fields['start_time']);
                 $end = Fmt::time((string) $fields['end_time']);
                 if ($start >= '24:00:00' || $end >= '24:00:00' || $end <= $start) {
