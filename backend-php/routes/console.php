@@ -1,11 +1,14 @@
 <?php
 
+use App\Models\User;
 use App\Services\DemoRemove;
 use App\Services\DemoSeed;
+use App\Services\Security;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -75,13 +78,60 @@ Artisan::command('demo:seed {--reset : delete ALL swaps, makeups and notificatio
         $this->info("Reset removed {$done['swaps_deleted']} swap requests, {$done['makeups_deleted']} makeup classes "
             ."and {$done['notifications_deleted']} notifications.");
     }
-    $this->line('Accounts (password = SEED_PASSWORD, except the last one, which is not activated):');
+    $this->line('Accounts (password = SEED_PASSWORD, except the last one, which is not activated).');
+    $this->line('Next: php artisan demo:passwords gives each of them its own password.');
     foreach (DemoSeed::USERS as [$identifier, $name, $role]) {
         $this->line(sprintf('  %-8s %-12s %s', $role, $identifier, $name));
     }
 
     return 0;
 })->purpose('Load the demo data (--reset: back to the starting state)');
+
+/*
+| Gives every activated demo account its OWN random password (16 characters) and
+| prints the list once. Run it after demo:seed: the seed gives all of them
+| SEED_PASSWORD, and the demo's login IDs are in this public repository, so one
+| shared password would be all that guards the demo admin (adm-100001).
+|
+|   php artisan demo:passwords           shows the database, asks, then sets them
+|   php artisan demo:passwords --force   no question (scripts only)
+|
+| Running it again gives new passwords. Everyone logged in as a demo account is
+| logged out (token_version). Real accounts are never touched. A later
+| demo:seed --reset puts SEED_PASSWORD back on all of them: run this again then.
+*/
+Artisan::command('demo:passwords {--force : do not ask first}', function () {
+    $db = DB::connection();
+    $host = (string) ($db->getConfig('host') ?? '');
+    $this->line('Database: '.$db->getDriverName().' / '.($host !== '' ? $host.' / ' : '').$db->getDatabaseName());
+
+    $accounts = User::whereIn('identifier', array_column(DemoSeed::USERS, 0))->whereNotNull('password_hash')
+        ->orderBy('id')->get();
+    if ($accounts->isEmpty()) {
+        $this->warn('No activated demo accounts here: run demo:seed first.');
+
+        return 1;
+    }
+    if (! $this->option('force') && ! $this->confirm('Give these '.$accounts->count().' demo accounts new passwords?', false)) {
+        $this->warn('Nothing was changed.');
+
+        return 1;
+    }
+
+    $rows = DB::transaction(fn () => $accounts->map(function (User $user) {
+        // Letters and digits only (no symbols to mistype), 16 long: over the admin minimum too.
+        $password = Str::password(16, symbols: false);
+        $user->forceFill(['password_hash' => Security::hashPassword($password),
+            'token_version' => (int) $user->token_version + 1])->save();
+
+        return [$user->role, $user->identifier, $user->email ?? '', $password];
+    })->all());
+
+    $this->table(['Role', 'Login ID', 'Email (students log in with it)', 'Password'], $rows);
+    $this->warn('Shown once, not saved anywhere. Give each person only the account they need, privately.');
+
+    return 0;
+})->purpose('Give each demo account its own random password and print them once');
 
 /*
 | Takes the demo data off a database that has real data now (App\Services\DemoRemove):
