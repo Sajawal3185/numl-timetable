@@ -165,7 +165,10 @@ Import response (`dry_run=true` saves nothing):
                "course_code": "SE301", "course_title": "Software Design", "teacher": "Dr. Ahmed Raza", "room": "R-12"}],
   "entries_created": 0, "entries_skipped_existing": 0, "sections_created": 0,
   "courses_created": 0, "teachers_created": 0, "rooms_created": [],
-  "replace": false, "entries_to_remove": 0, "entries_removed": 0, "swaps_removed": 0
+  "replace": false, "entries_to_remove": 0, "entries_removed": 0, "swaps_removed": 0,
+  "sections_to_remove": [], "students_to_reassign": 0,
+  "sections_removed": 0, "students_unassigned": 0, "makeups_removed": 0,
+  "courses_removed": 0, "teachers_removed": 0, "rooms_removed": 0
 }
 ```
 
@@ -174,6 +177,8 @@ Import response (`dry_run=true` saves nothing):
 PDF (PHP backend): each page is one sheet. It must be a PDF saved from Excel or Word (a scanned picture is refused with 400). The section comes from a title above the table (`Section: BSSE-4A`, or a line that is just `BSSE-4A`); without one the classes go into section `Page N` and a warning says so. Always run with `dry_run=true` first and check `preview`.
 
 **Replacing the department's timetable** *(PHP)*: `replace=true` (also `1`, `on`, `yes`) removes every class of the department's sections, and the swap requests about them, before the file is loaded, in the same transaction: a class that moved in the new version isn't left in its old slot too. If the load fails, nothing is removed. A file with no valid rows removes nothing. Other departments are never touched. The response adds `replace`, `entries_to_remove` (the dry run's count of classes that would go), `entries_removed` and `swaps_removed`. Without `replace` the import only adds, as before.
+
+After the load, still in the same transaction, the department keeps only what the new file uses: **sections** with no class go (their students' `section_id` becomes `null`, so they pick their section again; their makeups and unfinished signups go too); **courses** go unless a class of any department, a makeup, an exam paper, a lecture material or a software tool uses them (archive uploads are never lost); **teachers** go unless a class, makeup or swap request uses them, or they are linked to an account or have an email; **rooms** go unless a class of any department or a makeup uses them (a shared room, with no department, always stays). The dry run adds `sections_to_remove` (names) and `students_to_reassign`; the save adds `sections_removed`, `students_unassigned`, `makeups_removed`, `courses_removed`, `teachers_removed` and `rooms_removed` (all `0` without `replace`).
 
 **Changing one class** *(PHP)*: the Department Timetable page. Only the department's HOD or coordinator, or an admin, can change a class; moving one into another department's section needs that department too (`403` "You can only change your own department's timetable"). A save is checked against every class and scheduled makeup: a teacher, room or section in two places at once is `409` with the class in the way, e.g. `"Mr. Abbas Amir already teaches DLD for BSSE - B35 V-B-Mor on Tuesday 10:45-11:35."` (`" is already used by "` for a room, `" already has "` for a section, `" (a makeup class)"` after a makeup). Two groups of one section (different `group_label`) at once are not a clash. `422`: `"Section not found"`, `"Course not found"`, `"Teacher not found"`, `"Room not found"`, `"Unrecognised day: 'Funday'"`, `"The end time must be after the start time, both within the day."`; `404` `"Class not found"`. The class's teacher (before and after) and the students of its section are notified (`schedule_changed`: "Class added to the timetable: …", "Timetable changed: … (was …)", "Class removed from the timetable: …"). There is one database, so the Archive's My Timetable shows the change at once.
 

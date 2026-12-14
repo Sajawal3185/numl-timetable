@@ -8,6 +8,7 @@ use App\Models\MakeupClass;
 use App\Models\Notification;
 use App\Models\Room;
 use App\Models\Section;
+use App\Models\SoftwareResource;
 use App\Models\SwapRequest;
 use App\Models\Teacher;
 use App\Models\TimetableEntry;
@@ -247,6 +248,64 @@ class TimetableEditTest extends TestCase
         // without replace, nothing goes (as before)
         $again = $upload(['dry_run' => 'false'], Workbooks::apiFlat())->assertOk()->json();
         $this->assertSame([false, 0, 0, 2], [$again['replace'], $again['entries_removed'], $again['entries_created'], $again['entries_skipped_existing']]);
+        $this->assertSame(0, $again['sections_removed']);
+    }
+
+    public function test_replace_leaves_the_department_with_only_what_the_new_file_uses(): void
+    {
+        // The new file's section is already there and has a makeup booked: it stays, and so do the
+        // course, teacher and room of that makeup, though the file doesn't use them.
+        $kept = Section::factory()->create(['name' => 'BSSE-4A', 'department_id' => $this->se->id]);
+        $oldRoom = Room::factory()->create(['name' => 'Old Room', 'department_id' => $this->se->id]);
+        MakeupClass::create(['course_id' => $this->dld->id, 'section_id' => $kept->id, 'teacher_id' => $this->abbas->id,
+            'room_id' => $oldRoom->id, 'day_of_week' => 'Wednesday', 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'status' => 'scheduled']);
+        // A makeup of a section that goes, goes with it.
+        MakeupClass::create(['course_id' => $this->web->id, 'section_id' => $this->a->id, 'teacher_id' => $this->qazi->id,
+            'room_id' => $this->r9->id, 'day_of_week' => 'Tuesday', 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'status' => 'scheduled']);
+        $archived = Course::factory()->create(['code' => 'OLDARC', 'title' => 'Has a software tool', 'department_id' => $this->se->id]);
+        SoftwareResource::create(['name' => 'Tool', 'download_url' => 'https://example.com', 'course_id' => $archived->id]);
+        $unused = Course::factory()->create(['code' => 'GONE', 'title' => 'Nobody teaches it', 'department_id' => $this->se->id]);
+        $emailed = Teacher::factory()->create(['name' => 'Ms. On Leave', 'department_id' => $this->se->id, 'email' => 'leave@numl.edu.pk']);
+        $oldTeacher = Teacher::factory()->create(['name' => 'Mr. Left', 'department_id' => $this->se->id]);
+        $goneRoom = Room::factory()->create(['name' => 'Gone Room', 'department_id' => $this->se->id]);
+        $csTeacher = Teacher::factory()->create(['name' => 'CS Only', 'department_id' => $this->cs->id]);
+        $csRoom = Room::factory()->create(['name' => 'CS Room', 'department_id' => $this->cs->id]);
+        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $upload = fn (string $dryRun) => $this->post('/api/timetable/import', ['department_code' => 'SE', 'replace' => 'true',
+            'dry_run' => $dryRun, 'file' => UploadedFile::fake()->createWithContent('se.xlsx', Workbooks::apiFlat())], ['Accept' => 'application/json']);
+
+        // the check names the sections that go and counts their students
+        $check = $upload('true')->assertOk()->json();
+        $this->assertSame(['BSSE - B35 V-A-Mor', 'BSSE - B35 V-B-Mor'], $check['sections_to_remove']);
+        $this->assertSame([1, 0], [$check['students_to_reassign'], $check['sections_removed']]);
+        $this->assertSame(4, Section::count());
+
+        $saved = $upload('false')->assertOk()->json();
+        $this->assertSame(
+            ['sections_removed' => 2, 'students_unassigned' => 1, 'makeups_removed' => 1, 'courses_removed' => 2, 'teachers_removed' => 1, 'rooms_removed' => 1],
+            array_intersect_key($saved, array_flip(['sections_removed', 'students_unassigned', 'makeups_removed', 'courses_removed', 'teachers_removed', 'rooms_removed'])));
+
+        // SE: the file's section only; its student must pick again
+        $this->assertSame(['BSSE-4A'], Section::where('department_id', $this->se->id)->pluck('name')->all());
+        $this->assertNull($this->student->fresh()->section_id);
+        $this->assertSame(1, MakeupClass::count());
+        // courses: WEBENG and GONE go; DLD (the makeup's) and the one with a tool stay
+        $this->assertNull($this->web->fresh());
+        $this->assertNull($unused->fresh());
+        $this->assertNotNull($this->dld->fresh());
+        $this->assertNotNull($archived->fresh());
+        // teachers: only the one nothing needs goes (Qazi has an account, Abbas the makeup)
+        $this->assertNull($oldTeacher->fresh());
+        foreach ([$this->qazi, $this->abbas, $emailed, $csTeacher] as $t) {
+            $this->assertNotNull($t->fresh(), $t->name.' stays');
+        }
+        // rooms: SE's unused one goes; the makeup's, shared ones and CS's stay
+        $this->assertNull($goneRoom->fresh());
+        foreach ([$oldRoom, $this->r9, $this->lab, $csRoom] as $r) {
+            $this->assertNotNull($r->fresh(), $r->name.' stays');
+        }
+        // the other department is untouched
+        $this->assertNotNull($this->csSection->fresh());
     }
 
     private function entry(array $fields): TimetableEntry

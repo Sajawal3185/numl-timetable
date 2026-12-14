@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Section;
 use App\Models\SwapRequest;
 use App\Models\TimetableEntry;
+use App\Services\TimetableImport\DepartmentCleanup;
 use App\Services\TimetableImport\ImportIssue;
 use App\Services\TimetableImport\SheetReader;
 use App\Services\TimetableImport\TimetableLoader;
@@ -31,7 +32,8 @@ use Throwable;
  *   GET  /api/timetable         list entries; the personal timetable calls it with teacher_id or section_id
  *   POST /api/timetable/import  upload a department timetable. Python reads .xlsx and .csv;
  *                               PHP also reads .xls and .pdf (see PdfTableReader).
- *                               replace=true: the department's current classes go first.
+ *                               replace=true: the department's current classes go first, and
+ *                               afterwards what the new file doesn't use (DepartmentCleanup).
  * One class by hand: TimetableEntryController.
  */
 class TimetableController extends Controller
@@ -39,6 +41,10 @@ class TimetableController extends Controller
     private const MAX_IMPORT_MB = 10;
 
     private const PREVIEW_ROWS = 25;
+
+    /** What a replace removes besides classes (DepartmentCleanup::run), before it has run. */
+    private const NOTHING_CLEANED = ['sections_removed' => 0, 'students_unassigned' => 0, 'makeups_removed' => 0,
+        'courses_removed' => 0, 'teachers_removed' => 0, 'rooms_removed' => 0];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -154,13 +160,18 @@ class TimetableController extends Controller
             'entries_to_remove' => $replace ? self::departmentEntries($departmentId)->count() : 0,
             'entries_removed' => 0,
             'swaps_removed' => 0,
+            // with replace: the department's sections the file doesn't name, and their students
+            // (a file with nothing valid saves nothing and removes nothing)
+            ...($replace && $good !== [] ? DepartmentCleanup::preview($departmentId, array_map(fn (TimetableRow $r) => $r->section, $good))
+                : ['sections_to_remove' => [], 'students_to_reassign' => 0]),
+            ...self::NOTHING_CLEANED,
         ];
         // Nothing valid: nothing is saved, and with replace nothing is removed either.
         if ($dryRun || $good === []) {
             return response()->json($report);
         }
 
-        $removed = ['entries_removed' => 0, 'swaps_removed' => 0];
+        $removed = ['entries_removed' => 0, 'swaps_removed' => 0, ...self::NOTHING_CLEANED];
         try {
             $summary = DB::transaction(function () use ($good, $code, $replace, $departmentId, &$removed) {
                 if ($replace) {
@@ -171,7 +182,12 @@ class TimetableController extends Controller
                     }
                 }
 
-                return TimetableLoader::load($good, $code);
+                $summary = TimetableLoader::load($good, $code);
+                if ($replace && $departmentId !== null) {   // a new department has nothing old
+                    $removed = [...$removed, ...DepartmentCleanup::run((int) $departmentId)];
+                }
+
+                return $summary;
             });
         } catch (Throwable $e) {
             report($e);
