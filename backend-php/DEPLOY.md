@@ -136,6 +136,16 @@ Then import the real timetable on the website (admin → import) or with
 `POST /api/timetable/import`, `dry_run=true` first. The rooms the import creates
 have no capacity yet; set it (`PUT /api/rooms/{id}`), or makeup won't offer them.
 
+**Once the real timetable and real accounts are in**, take the demo out with
+`php artisan demo:remove` (same terminal settings). It shows the database and
+asks first, then deletes the demo accounts, their made-up teacher records
+(Dr. Ahmed Raza, Ms. Sara Khan, Mr. Kamran Shah's account, ...), the demo
+sections with their classes, swaps and makeups, and the demo courses and rooms
+nothing real uses. Real data stays: a demo course a real class or upload uses,
+and a demo account that uploaded or decided something (it is switched off
+instead). The demo admin stays while it is the only admin. Students who signed
+up into a demo section choose their real one on My Timetable afterwards.
+
 The Archive's software page reads its list from the database: `demo:seed` adds the
 60 starting tools, and a database without demo data gets them with
 `php artisan software:defaults` (once; it only adds tools whose name is missing,

@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\DemoRemove;
 use App\Services\DemoSeed;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -126,3 +127,46 @@ Artisan::command('demo:seed {--reset : delete ALL swaps, makeups and notificatio
 
     return 0;
 })->purpose('Load the demo data (--reset: back to the starting state)');
+
+/*
+| Takes the demo data off a database that has real data now (App\Services\DemoRemove):
+|
+|   php artisan demo:remove           shows the database, asks, then removes
+|   php artisan demo:remove --force   no question (scripts only)
+|
+| Real data stays, and so does a demo account that made something real (switched off).
+*/
+Artisan::command('demo:remove {--force : do not ask first}', function () {
+    if (Schema::hasTable('alembic_version')) {
+        $this->error("This is FastAPI's database (it has alembic_version). Point DB_URL at timetable_php instead.");
+
+        return 1;
+    }
+    $db = DB::connection();
+    $host = (string) ($db->getConfig('host') ?? '');
+    $this->line('Database: '.$db->getDriverName().' / '.($host !== '' ? $host.' / ' : '').$db->getDatabaseName());
+    $this->line('This deletes the demo accounts (admin adm-100001, HOD Ms. Sara Khan, coordinator Mr. Kamran Shah, ...), their');
+    $this->line('teacher records, the demo sections BSSE-5A, BSSE-5B and BSCS-3A with their timetable, swaps and makeups,');
+    $this->line('and the demo courses and rooms nothing real uses. Students in those sections choose their section again.');
+    if (! $this->option('force') && ! $this->confirm('Remove the demo data from this database?', false)) {
+        $this->warn('Nothing was removed.');
+
+        return 2;
+    }
+
+    $done = DemoRemove::run();
+
+    $this->info("Removed: {$done['entries']} demo classes, {$done['swaps']} swap requests, {$done['makeups']} makeup classes, "
+        ."{$done['notifications']} notifications, {$done['sections']} sections, {$done['teachers']} teacher records, "
+        ."{$done['courses']} courses, {$done['rooms']} rooms.");
+    $this->line('Accounts deleted: '.(implode(', ', $done['accounts_deleted']) ?: 'none'));
+    if ($done['accounts_switched_off'] !== []) {
+        $this->line('Accounts switched off (they made something real, kept with it): '.implode(', ', $done['accounts_switched_off']));
+    }
+    $this->line("Students who now choose their section on My Timetable: {$done['students_without_section']}");
+    foreach ($done['kept'] as $line) {
+        $this->line("Kept: $line");
+    }
+
+    return 0;
+})->purpose('Remove the demo data from a database that has real data');
