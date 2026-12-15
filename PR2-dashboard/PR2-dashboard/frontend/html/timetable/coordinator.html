@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coordinator Dashboard | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+<body class="tt-page co-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
+    <h1 id="coTitle">Coordinator Dashboard</h1>
+    <p>Everything you run for your department, in one place.</p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card"><p>Checking your session…</p></section>
+  </div>
+
+  <main class="page-body tt-wide" id="ttMain" hidden>
+
+    <p class="warn" id="coNotice" hidden></p>
+    <p class="form-msg" id="coMsg" role="status"></p>
+
+    <!-- The four things a coordinator does most. Each button opens the page that does it;
+         the line under the title is filled by tt-coordinator.js from GET /api/coordinator/dashboard. -->
+    <div class="co-grid" id="coMain">
+      <a class="co-card" href="department.html#uploads" id="coUpload">
+        <span class="co-icon" aria-hidden="true">⬆</span>
+        <span class="co-title">Upload</span>
+        <span class="co-desc">Upload the department's timetable, teachers, courses, sections and rooms lists.</span>
+        <span class="co-stat" data-stat="upload">…</span>
+      </a>
+      <a class="co-card" href="department.html#staff" id="coStaff">
+        <span class="co-icon" aria-hidden="true">👥</span>
+        <span class="co-title">Manage Staff</span>
+        <span class="co-desc">Link teachers to their records, set the HOD and correct names.</span>
+        <span class="co-stat" data-stat="staff">…</span>
+      </a>
+      <a class="co-card" href="swap-approvals.html" id="coSwaps">
+        <span class="co-icon" aria-hidden="true">⇄</span>
+        <span class="co-title">Swap Approvals</span>
+        <span class="co-desc">Approve or reject your teachers' class swap requests.</span>
+        <span class="co-stat" data-stat="swaps">…</span>
+      </a>
+      <a class="co-card" href="makeup.html" id="coMakeup">
+        <span class="co-icon" aria-hidden="true">📅</span>
+        <span class="co-title">Book Makeup</span>
+        <span class="co-desc">Find a free slot and room, then book a makeup class for any teacher in the department.</span>
+        <span class="co-stat" data-stat="makeups">…</span>
+      </a>
+    </div>
+
+    <div class="view-heading"><h2>Rooms, Sections and Events</h2></div>
+    <div class="co-grid co-grid-small">
+      <a class="co-card co-small" href="department.html#rooms" id="coRooms">
+        <span class="co-title">Rooms</span>
+        <span class="co-stat" data-stat="rooms">…</span>
+      </a>
+      <a class="co-card co-small" href="department.html#sections" id="coSections">
+        <span class="co-title">Sections</span>
+        <span class="co-stat" data-stat="sections">…</span>
+      </a>
+      <a class="co-card co-small" href="department.html#events" id="coEvents">
+        <span class="co-title">Events</span>
+        <span class="co-stat" data-stat="events">…</span>
+      </a>
+    </div>
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-coordinator.js"></script>
+</body>
+</html>

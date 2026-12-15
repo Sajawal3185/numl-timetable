@@ -1,0 +1,2148 @@
+/* =========================================================
+   APP.CSS: pages that need login
+   1. Shared app parts (used by more than one app page)
+   2. Past Papers
+   3. Lectures
+   4. Resources & Tools
+   5. GPA Calculator
+   6. Dashboard (keep last)
+   ========================================================= */
+
+
+/* =========================================================
+   1. SHARED APP PARTS
+   ========================================================= */
+
+/* ----- Blue banner at the top of every app page ----- */
+.page-head {
+  background: linear-gradient(rgba(10, 40, 100, 0.85), rgba(10, 40, 100, 0.75)),
+              url("../images/numl.webp");   /* ../ = one folder up, out of css/ */
+  background-color: #0a2864;
+  background-size: cover;
+  background-position: center;
+  color: white;
+  text-align: center;
+  padding: 22px 20px 90px;                  /* extra bottom space for the overlap */
+}
+
+.page-head h1 {
+  margin: 22px 0 8px;
+  font-size: 34px;
+}
+
+.page-head p {
+  margin: 0;
+}
+
+.back-link {
+  display: block;
+  text-align: left;
+  color: white;
+  font-size: 14px;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+
+/* ----- Main content area, pulled up over the banner ----- */
+.page-body {
+  max-width: 1000px;
+  margin: -55px auto 40px;                  /* negative top margin = overlap */
+  padding: 0 16px;
+}
+
+
+/* ----- White box that holds filters or search ----- */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  background: white;
+  padding: 18px;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  margin-bottom: 20px;
+}
+
+.filters label {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+/* Description line at the top of the filters box (full width) */
+.filters .section-description {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+
+/* ----- Form fields (filters and upload forms) ----- */
+.filters select,
+.filters input,
+.upload-box select,
+.upload-box input,
+.upload-grid select,
+.upload-grid input {
+  display: block;
+  min-width: 150px;
+  margin-top: 6px;
+  padding: 10px;
+  font-size: 14px;
+  background: #f5f8fe;
+  border: 2px solid #d6e0f3;
+  border-radius: 8px;
+}
+
+.filters select:focus,
+.filters input:focus,
+.upload-box select:focus,
+.upload-box input:focus,
+.upload-grid select:focus,
+.upload-grid input:focus {
+  outline: none;
+  border-color: var(--blue);
+  background: white;
+}
+
+/* Locked (disabled) fields look greyed out on every page that uses them */
+.filters select:disabled,
+.filters input:disabled,
+.upload-box select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #eef1f7;
+}
+
+
+/* ----- My Timetable: the student's section picker ----- */
+.tt-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.tt-section select {
+  flex: 1 1 260px;
+  margin-top: 0;
+}
+
+.tt-section .form-msg {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.tt-section .form-msg:empty {
+  display: none;
+}
+
+
+/* ----- Upload box (past papers, lectures and resources all use it) ----- */
+.upload-box {
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  margin-bottom: 20px;
+}
+
+.upload-box h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: var(--navy);
+}
+
+.upload-box label {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+/* Two fields per row inside the upload box */
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+
+.upload-grid label {
+  display: block;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+/* Fields inside the grid fill their column (overrides min-width above) */
+.upload-grid input,
+.upload-grid select {
+  width: 100%;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 12px;
+}
+
+.rules {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+
+/* ----- Section headings (view / upload parts of a page) ----- */
+.view-heading,
+.upload-heading {
+  margin: 24px 0 14px;
+}
+
+.view-heading h2,
+.upload-heading h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  color: var(--navy);
+}
+
+.view-heading p,
+.upload-heading p,
+.section-description {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.upload-heading .btn {
+  margin-top: 4px;
+}
+
+
+/* ----- Buttons used inside app pages ----- */
+/* Master styles .btn for links; a real <button> needs these small resets.
+   The transparent border keeps buttons the same height as .btn.dark */
+button.btn {
+  border: 2px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Light button for white backgrounds (master .btn.outline is white) */
+.btn.dark {
+  color: var(--blue);
+  background: white;
+  border-color: var(--blue);
+}
+
+.btn.dark:hover { background: var(--bg); }
+
+
+/* ----- Messages ----- */
+.form-msg {
+  min-height: 20px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.form-msg.error { color: #dc2626; }
+.form-msg.ok    { color: #16a34a; }
+
+.note {
+  color: #16a34a;
+  font-weight: bold;
+}
+
+.empty {
+  text-align: center;
+  margin-top: 30px;
+  color: var(--muted);
+}
+
+/* Small helper text under the filters */
+.hint {
+  margin: 14px 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Yellow warning box */
+.warn {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 8px;
+}
+
+
+/* ----- Mobile ----- */
+@media (max-width: 600px) {
+  .page-head h1 { font-size: 26px; }
+  .filters { flex-direction: column; align-items: stretch; }
+  .filters select, .filters input { width: 100%; }
+  .upload-grid { grid-template-columns: 1fr; }          /* one field per row */
+  .view-heading h2,
+  .upload-heading h2 { font-size: 21px; }
+}
+
+
+/* =========================================================
+   2. PAGE: PAST PAPERS  (pastpapers.html)
+   Headings and upload box come from section 1.
+   ========================================================= */
+
+/* Results area keeps a minimum height so the page does not jump; it can grow with the cards */
+.pastpapers-page .papers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+  min-height: 180px;
+  align-content: start;
+}
+
+.paper-card {
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  border-top: 4px solid var(--blue);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.paper-card h3 { margin: 12px 0 4px; color: var(--navy); }
+.paper-card p  { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+
+/* Midterm / Final label on each card */
+.badge { padding: 3px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; color: white; }
+.badge.mid { background: #2563eb; }
+.badge.fin { background: #7c3aed; }
+
+/* Buttons row at the bottom of each card */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.report  { margin-left: auto; border: 0; background: none; color: #94a3b8; font-size: 12px; cursor: pointer; text-decoration: underline; }
+
+/* Past Papers page layout: footer stays at the bottom, full width */
+.pastpapers-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.pastpapers-page .page-body {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  margin: -55px auto 40px;
+  padding: 0 16px;
+}
+
+.pastpapers-page .footer {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  margin-top: auto;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+/* =========================================================
+   3. PAGE: LECTURES  (uni-lecs.html)
+   The upload box, upload grid and headings come from
+   section 1. Add lectures-only CSS below this comment.
+   ========================================================= */
+
+/* Page lock: on phones the page must not slide sideways, bounce or
+   pull-to-refresh when dragged past the edge. Up/down scrolling and
+   pinch-zoom still work. lecture.html puts .lectures-root on <html>. */
+.lectures-root,
+.lectures-page {
+  overflow-x: hidden;            /* fallback for browsers without clip */
+  overflow-x: clip;              /* nothing wider than the screen can be scrolled to */
+  overscroll-behavior: none;     /* no rubber-band bounce, no pull-to-refresh */
+}
+
+.lectures-page {
+  min-height: 100vh;
+  min-height: 100dvh;            /* phones: does not jump when the address bar hides */
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Grid and flex children may shrink below their content width,
+   so a long option or title cannot widen the page. */
+.lectures-page .filters label,
+.lectures-page .filters select,
+.lectures-page .filters input,
+.lectures-page .paper-card {
+  min-width: 0;
+}
+
+/* Long titles or file names wrap instead of pushing the card wider */
+.lectures-page .paper-card h3,
+.lectures-page .paper-card p {
+  overflow-wrap: anywhere;
+}
+
+.lectures-page .page-body {
+  flex: 1;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: -55px auto 40px;
+  padding: 0 16px;
+}
+
+.lectures-page .filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.lectures-page .filters label {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.lectures-page .filters select,
+.lectures-page .filters input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.lectures-page .upload-heading,
+.lectures-page .upload-box {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.lectures-page .papers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.lectures-page .footer {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  margin-top: auto;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .lectures-page .page-body {
+    padding: 0 12px;
+  }
+
+  .lectures-page .papers-grid,
+  .lectures-page .upload-grid {
+    grid-template-columns: minmax(0, 1fr);   /* one column that never grows past the screen */
+    width: 100%;
+  }
+
+  .lectures-page .filters,
+  .lectures-page .upload-box {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* iPhone zooms in when a field under 16px is tapped; 16px stops that */
+  .lectures-page .filters select,
+  .lectures-page .filters input,
+  .lectures-page .upload-box select,
+  .lectures-page .upload-box input {
+    font-size: 16px;
+  }
+}
+
+/* =========================================================
+   4. PAGE: RESOURCES & TOOLS  (tools-resources.html)
+
+   Body class : <body class="res-page">
+   From master: --blue, --navy, --muted, --bg, --ink
+   From sec. 1: .empty (small overrides below)
+   Every rule starts with .res-page, so nothing here can
+   change any other page.
+   ========================================================= */
+
+/* ----- Page setup: page-only colors and spacing ----- */
+body.res-page {
+  --res-border: #e5e7eb;
+  --res-blue-dark: #154a96;
+  --res-tag-bg: #eff6ff;
+  --res-radius: 12px;
+
+  padding-top: 0;
+  background: #fff;
+  line-height: 1.6;
+}
+
+.res-page main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px 48px;
+}
+
+/* ----- Page header (small label, title, subtitle) ----- */
+.res-page .page-header {
+  text-align: center;
+  padding: 32px 0 24px;
+}
+
+.res-page .eyebrow {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--blue);
+}
+
+.res-page .page-header h1 {
+  margin: 8px 0;
+  font-size: 2.2rem;
+  color: var(--navy);
+}
+
+.res-page .subtitle {
+  margin: 0;
+  color: var(--muted);
+}
+
+
+/* ----- Filter box (search + dropdowns) ----- */
+.res-page .filter-box {
+  position: relative;
+  margin-top: -50px;
+  margin-bottom: 24px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--res-border);
+  border-radius: var(--res-radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.res-page .filter-box h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+  color: var(--navy);
+}
+
+/* Section 1 styles .filters as a white flex box.
+   Here the box is .filter-box, so .filters becomes a plain grid:
+   search takes 2 parts, each dropdown takes 1 part. */
+.res-page .filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Fields: reset the section 1 spacing, then apply this page's look */
+.res-page .filters input,
+.res-page .filters select {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--res-border);
+  border-radius: 8px;
+}
+
+.res-page .filters input:focus,
+.res-page .filters select:focus {
+  outline: 2px solid var(--blue);
+  border-color: transparent;
+  background: white;
+}
+
+
+/* ----- Results header ("Results" on the left, count on the right) ----- */
+.res-page .results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.res-page .results-header h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--navy);
+}
+
+.res-page .results-header p {
+  margin: 0;
+  color: var(--muted);
+}
+
+
+/* ----- Cards grid (as many 280px+ columns as fit the screen) ----- */
+.res-page .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.res-page .card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--res-border);
+  border-radius: var(--res-radius);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+/* Card lifts up a little on hover */
+.res-page .card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+}
+
+.res-page .card h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--navy);
+}
+
+.res-page .card p { margin: 0; }
+
+/* Small grey helper text (version, size, etc.) */
+.res-page .small {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+
+/* ----- Operating system tags (Windows, Linux, Mac...) ----- */
+.res-page .os-label {
+  display: inline-block;
+  margin: 4px 6px 0 0;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  color: var(--res-blue-dark);
+  background: var(--res-tag-bg);
+  border-radius: 999px;
+}
+
+
+/* ----- Installation steps (click to open) ----- */
+.res-page details {
+  padding-top: 10px;
+  border-top: 1px solid var(--res-border);
+}
+
+.res-page summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.res-page details ol {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: 0.92rem;
+}
+
+
+/* ----- Download button (margin-top:auto pushes it to the card bottom) ----- */
+.res-page .button {
+  margin-top: auto;
+  padding: 10px 16px;
+  text-align: center;
+  font-weight: 600;
+  color: white;
+  background: var(--blue);
+  border-radius: 8px;
+}
+
+.res-page .button:hover { background: var(--res-blue-dark); }
+
+
+/* ----- "Nothing found" message ----- */
+/* Extends the section 1 .empty: spans the full grid width */
+.res-page .empty {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  padding: 40px 0;
+}
+
+
+/* ----- Mobile ----- */
+@media (max-width: 800px) {
+  .res-page .filters { grid-template-columns: 1fr 1fr; }
+  .res-page .filters input { grid-column: 1 / -1; }   /* search on its own row */
+}
+
+@media (max-width: 480px) {
+  .res-page .filters { grid-template-columns: 1fr; }  /* one field per row */
+  .res-page .page-header h1 { font-size: 1.7rem; }
+}
+
+
+/* =========================================================
+   5. PAGE: GPA CALCULATOR  (gpa-calculator.html)
+
+   Body class : <body class="gpa-page">
+   From master: --blue, --navy, --muted, --ink
+   Every rule starts with .gpa-page, so nothing here can
+   change any other page.
+   ========================================================= */
+
+/* ----- Page setup: page-only colors and background ----- */
+body.gpa-page {
+  --gpa-blue-dark: #154a96;       /* hover color for buttons */
+  --gpa-light: #eaf2ff;           /* light blue backgrounds */
+  --gpa-border: #d7e5fb;          /* light blue lines around boxes */
+  --gpa-danger: #d72f48;          /* red for the remove button */
+
+  min-height: 100vh;
+  padding-top: 0;                 /* banner sits at the top, no fixed navbar */
+  background: #fff;               /* white, same as lecture page */
+}
+
+/* Centered content column */
+.gpa-page .page {
+  width: min(1200px, 92%);
+  margin: 0 auto 30px;            /* no top margin so tabs can overlap the banner */
+}
+
+/* JavaScript adds/removes this class to show or hide things.
+   !important makes sure it always wins over display:flex etc. */
+.gpa-page .hidden { display: none !important; }
+.gpa-page [hidden] { display: none !important; }   /* the attribute wins over .button and friends */
+
+
+/* ----- Headings ----- */
+.gpa-page h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  color: var(--navy);
+}
+
+/* Grey description text under each panel heading */
+.gpa-page .section-heading p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+
+/* ----- Tabs (Semester GPA / CGPA), overlap the banner ----- */
+.gpa-page .tabs {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  margin: -30px 0 16px;
+  padding: 5px;
+  background: white;
+  border: 1px solid var(--gpa-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.gpa-page .tab {
+  flex: 1;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* The tab that is currently selected */
+.gpa-page .tab.active {
+  color: white;
+  background: var(--blue);
+  box-shadow: 0 4px 10px rgba(30, 95, 191, 0.25);
+}
+
+
+/* ----- Panel (white box that holds each part of the page) ----- */
+.gpa-page .panel {
+  margin-bottom: 18px;
+  padding: 22px;
+  background: white;
+  border: 1px solid var(--gpa-border);
+  border-radius: 15px;
+  box-shadow: 0 8px 24px rgba(24, 61, 117, 0.06);
+}
+
+/* Panel heading row: title on the left, small tag on the right */
+.gpa-page .section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.gpa-page .tag {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--gpa-blue-dark);
+  background: var(--gpa-light);
+  border-radius: 20px;
+}
+
+
+/* ----- Tables (courses table and grading table) ----- */
+/* .table-wrap lets the table scroll sideways on small screens */
+.gpa-page .table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--gpa-border);
+  border-radius: 9px;
+}
+
+.gpa-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.gpa-page th,
+.gpa-page td {
+  padding: 11px 12px;
+  text-align: left;
+  font-size: 13px;
+  border-bottom: 1px solid #e9f0fc;
+}
+
+.gpa-page thead th {
+  font-weight: 700;
+  color: #536b95;
+  background: #f0f5fd;
+}
+
+/* No line under the last row */
+.gpa-page tbody tr:last-child th,
+.gpa-page tbody tr:last-child td { border-bottom: 0; }
+
+/* Courses table: first column (number) and last column (remove button) are narrow */
+.gpa-page .course-table { min-width: 700px; }
+
+.gpa-page .course-table th:first-child,
+.gpa-page .course-table td:first-child,
+.gpa-page .course-table th:last-child,
+.gpa-page .course-table td:last-child { text-align: center; }
+
+.gpa-page .course-table th:first-child,
+.gpa-page .course-table td:first-child { width: 42px; }
+
+.gpa-page .course-table th:last-child,
+.gpa-page .course-table td:last-child { width: 55px; }
+
+
+/* ----- Input fields ----- */
+.gpa-page input,
+.gpa-page select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  font: inherit;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #cbdcf6;
+  border-radius: 7px;
+  outline: none;
+}
+
+.gpa-page input:focus,
+.gpa-page select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(30, 95, 191, 0.12);   /* soft blue glow */
+}
+
+/* Minimum widths so the fields do not get too narrow in the table */
+.gpa-page .course-name  { min-width: 190px; }
+.gpa-page .grade-select { min-width: 135px; }
+.gpa-page .credit-input { min-width: 95px; }
+
+/* Red "x" button that deletes a course row */
+.gpa-page .remove-course {
+  padding: 7px 9px;
+  font-size: 18px;
+  color: var(--gpa-danger);
+  background: #fff1f3;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.gpa-page .remove-course:hover { background: #ffe0e5; }
+
+
+/* ----- Buttons (Add course, Calculate...) ----- */
+.gpa-page .actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.gpa-page .button {
+  padding: 12px 17px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.gpa-page .button:hover { transform: translateY(-1px); }
+
+/* Main button: solid blue */
+.gpa-page .primary { color: white; background: var(--blue); }
+.gpa-page .primary:hover { background: var(--gpa-blue-dark); }
+
+/* Second button: light blue */
+.gpa-page .secondary { color: var(--gpa-blue-dark); background: var(--gpa-light); }
+
+/* Pushes the main button to the right side of the row */
+.gpa-page .actions .primary { margin-left: auto; }
+
+
+/* ----- Semester result (3 cards: GPA, credits, grade points) ----- */
+.gpa-page .result-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1.2fr;     /* first card is a bit wider */
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.gpa-page .result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 105px;
+  padding: 17px;
+  background: #f8fbff;
+  border: 1px solid var(--gpa-border);
+  border-radius: 10px;
+}
+
+/* The big GPA card gets a soft blue gradient */
+.gpa-page .main-result { background: linear-gradient(135deg, #eaf2ff, #f8fbff); }
+
+.gpa-page .result-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.gpa-page .result-card strong {
+  font-size: 29px;
+  color: var(--navy);
+}
+
+.gpa-page .main-result strong {
+  font-size: 35px;
+  color: var(--blue);
+}
+
+
+/* ----- Error message (hidden automatically when empty) ----- */
+.gpa-page .error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #c62842;
+}
+
+.gpa-page .error:empty { display: none; }
+
+
+/* ----- CGPA tab: form and result ----- */
+.gpa-page .cgpa-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));   /* two fields per row */
+  gap: 18px;
+}
+
+.gpa-page .cgpa-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Buttons row takes the full width under the fields */
+.gpa-page .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+
+.gpa-page .cgpa-result {
+  margin-top: 22px;
+  padding: 22px;
+  text-align: center;
+  background: linear-gradient(135deg, #eaf2ff, #f8fbff);
+  border: 1px solid var(--gpa-border);
+  border-radius: 12px;
+}
+
+.gpa-page .cgpa-result strong {
+  display: block;
+  margin: 9px 0;
+  font-size: 42px;
+  color: var(--blue);
+}
+
+.gpa-page .cgpa-result p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+
+/* ----- Grading scale table (A+, A, B+ ... with points) ----- */
+.gpa-page .grading-panel .section-heading { margin-bottom: 15px; }
+
+.gpa-page .grading-table {
+  min-width: 780px;
+  text-align: center;
+}
+
+.gpa-page .grading-table th,
+.gpa-page .grading-table td {
+  padding: 12px 10px;
+  text-align: center;
+  white-space: nowrap;            /* keep each cell on one line */
+}
+
+.gpa-page .grading-table thead th {
+  color: white;
+  background: #174b86;
+}
+
+.gpa-page .grading-table tbody th {
+  color: var(--navy);
+  background: #edf4ff;
+}
+
+/* Small note under the grading table. */
+.gpa-page .note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+
+/* ----- Mobile ----- */
+@media (max-width: 760px) {
+  .gpa-page .page { width: 94%; }
+  .gpa-page .panel { padding: 15px; }
+  .gpa-page .section-heading { flex-direction: column; }
+  .gpa-page .result-grid { grid-template-columns: 1fr; }     /* cards stack */
+  .gpa-page .actions { flex-direction: column; }
+  .gpa-page .actions .primary { margin-left: 0; }
+  .gpa-page .cgpa-form { grid-template-columns: 1fr; }
+  .gpa-page .form-actions { flex-direction: column; }
+  .gpa-page .form-actions .button { width: 100%; }
+}
+
+/* =========================================================
+   6. PAGE: DASHBOARD  (dashboard.html)
+
+   Body class : <body class="dash-page">
+   Same look as the landing page and the timetable login:
+   the NUML campus photo under a navy overlay, a side menu,
+   blue accents. From master: --navy, --blue, --ink, --muted,
+   .navbar, .logo, .nl, .footer.
+   Every rule is scoped by the dash-page body class, so nothing
+   here can change another page.
+   ========================================================= */
+
+/* ----- Page setup: campus photo under a navy overlay ----- */
+body.dash-page {
+  --dash-line: #e3e9f5;
+
+  /* At least one screen tall; scrolls down (never sideways) if the
+     content does not fit, e.g. a phone held sideways or 200% zoom */
+  min-height: 100vh;
+  min-height: 100dvh;           /* mobile: ignore the browser's URL bar */
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+  background:
+    linear-gradient(rgba(8, 24, 70, 0.78), rgba(8, 24, 70, 0.9)),
+    url("../images/numl.webp");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.dash-page [hidden] { display: none !important; }
+
+
+/* ----- Top bar: master .navbar (glass navy), plus links and profile ----- */
+.dash-page .dash-bar { gap: 20px; }
+
+.dash-page .dash-links {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* The logo and the link names never shrink or wrap; when they don't fit,
+   the links are hidden instead (see the media queries at the end) */
+.dash-page .dash-bar .logo { flex: none; white-space: nowrap; }
+
+.dash-page .dash-links .nl {
+  white-space: nowrap;
+  padding: 8px 14px;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+
+.dash-page .dash-links .nl:hover { background: rgba(255, 255, 255, 0.12); }
+
+/* The page you are on */
+.dash-page .dash-links .nl.active {
+  color: var(--navy);
+  font-weight: 700;
+  background: white;
+}
+
+
+/* ----- Profile button and its dropdown ----- */
+.dash-page .profile-wrap { position: relative; }
+
+.dash-page .profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 5px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 30px;
+  cursor: pointer;
+}
+
+.dash-page .profile:hover { background: rgba(255, 255, 255, 0.2); }
+.dash-page .chev { font-size: 11px; opacity: 0.8; }
+
+/* Round circle with the user's initials */
+.dash-page .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 700;
+  color: white;
+  background: var(--blue);
+  border-radius: 50%;
+}
+
+.dash-page .avatar.lg { width: 54px; height: 54px; font-size: 19px; }
+
+.dash-page .profile-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 60;
+  min-width: 220px;
+  padding: 8px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.3);
+}
+
+.dash-page .profile-menu-who {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 6px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--dash-line);
+}
+
+.dash-page .profile-menu-who strong { color: var(--navy); font-size: 14px; }
+.dash-page .profile-menu-who small  { color: var(--muted); font-size: 12px; }
+
+.dash-page .profile-menu .dash-logout {
+  display: block;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #d9381e;
+  border-radius: 10px;
+}
+
+.dash-page .profile-menu .dash-logout:hover { background: #fff1ee; }
+
+
+/* ----- Below the fixed top bar: side menu (left) + greeting ----- */
+.dash-page .dash-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;                 /* a long word can never widen the page */
+  min-height: 0;                /* lets it shrink to fit the screen */
+  padding-top: 72px;            /* height of the fixed .navbar */
+}
+
+
+/* ----- Side menu: icon + name, no boxes (like the NUML site's links) ----- */
+.dash-page .dash-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 230px;
+  padding: 24px 16px;
+  background: rgba(4, 14, 42, 0.45);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.dash-page .dash-side a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: white;
+  border-radius: 10px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.dash-page .dash-side a:hover,
+.dash-page .dash-side a:focus-visible {
+  color: #7cc4ff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dash-page .dash-side a:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 2px; }
+
+.dash-page .dash-side svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+
+/* ----- Hero: greeting over the photo, centred in the space that is left ----- */
+.dash-page .dash-hero {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 24px;
+  color: white;
+  text-align: center;
+}
+
+/* .pill is the landing page's small rounded label */
+.dash-page .pill {
+  padding: 7px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 30px;
+}
+
+.dash-page .dash-hero h1 {
+  max-width: 900px;
+  margin: 22px 0 14px;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -1px;
+  overflow-wrap: break-word;
+}
+
+.dash-page .dash-hero h1 span { color: #7cc4ff; }   /* same light blue as the logo */
+
+.dash-page .dash-hero p {
+  max-width: 560px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+
+/* ----- Footer sits at the bottom (master .footer) ----- */
+.dash-page .footer { background: rgba(4, 14, 42, 0.85); }
+
+
+/* =========================================================
+   6b. PAGE: ADMIN DASHBOARD  (admin-dashboard.html)
+   Body class: <body class="dash-page admin-page">, so it is the
+   dashboard above plus an "Admin" tag and a Review uploads item.
+   ========================================================= */
+
+.dash-page .admin-tag {
+  margin-left: 6px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  vertical-align: middle;
+  color: var(--navy);
+  background: #7cc4ff;
+  border-radius: 20px;
+}
+
+
+/* ----- Top links only where the whole bar fits on one line (measured with
+   the inner-page names); below that the side menu is the menu. The admin bar
+   has one more link and the "Admin" tag, so it needs more room. ----- */
+@media (max-width: 1400px) {
+  .dash-page.admin-page .dash-links { display: none; }
+  .dash-page.admin-page .dash-bar { justify-content: space-between; }
+}
+@media (max-width: 1200px) {
+  .dash-page .dash-links { display: none; }
+  .dash-page .dash-bar { justify-content: space-between; }
+}
+
+/* ----- Tablet ----- */
+@media (max-width: 980px) {
+  .dash-page .dash-hero h1 { font-size: 34px; }
+}
+
+/* ----- Phone: the side menu turns into a grid of icons, 3 per row, names under them -----
+   Each item gets exactly a third of the width, whatever its label says, so a
+   long name (or a bigger font setting) wraps inside its own cell instead of
+   pushing the page wider than the screen. A short last row is centred. */
+@media (max-width: 640px) {
+  body.dash-page { background-attachment: scroll; }   /* fixed backgrounds jank on mobile */
+  .dash-page .profile-name { display: none; }         /* avatar + arrow only */
+  .dash-page .dash-main { flex-direction: column; padding-top: 68px; }
+  .dash-page .dash-side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    padding: 8px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .dash-page .dash-side a {
+    flex: 0 0 calc((100% - 8px) / 3);                 /* 3 per row, minus the 2 gaps */
+    min-width: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 10px 4px;
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .dash-page .dash-hero { padding: 16px; }
+  .dash-page .dash-hero h1 { font-size: 26px; }
+  .dash-page .dash-hero p { font-size: 15px; }
+  .dash-page .footer { padding: 14px 16px; font-size: 12px; }
+}
+
+/* =========================================================
+   7. TIMETABLE AUTOMATION  (html/timetable/*.html)
+
+   Body class : <body class="tt-page">
+   From master: --blue, --navy, --muted, --bg, --ink
+   From sec. 1: .page-head, .page-body, .filters, .upload-box,
+                .upload-grid, .papers-grid, .paper-card,
+                .btn.solid, .btn.dark, .form-msg, .empty, .hint
+   Every rule starts with .tt-page, so nothing here can change
+   an Archive page. The nav is a navy rounded bar in the same
+   blue/white look as the Archive dashboard: every link is an
+   outlined pill, the current page is a solid white pill, and
+   Log out is a white button at the far right.
+   ========================================================= */
+
+body.tt-page {
+  --tt-line: #dddddd;             /* nav bottom border, dividers */
+  --tt-pill: #222222;             /* active nav item (Archive look) */
+  --tt-hover: #f0f0f0;            /* nav hover */
+  --tt-soft-ink: #666666;         /* name and role next to Log out */
+  --tt-makeup: #7c3aed;           /* makeup classes (same purple as .badge.fin) */
+  --tt-error: #dc2626;            /* same red as .form-msg.error */
+  --tt-ok: #16a34a;               /* same green as .form-msg.ok */
+  --tt-pending: #b45309;
+  --tt-pending-bg: #fef3c7;
+  --tt-tint: #f5f8fe;             /* same field tint as section 1 inputs */
+  --tt-field-line: #d6e0f3;
+  --tt-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+
+  margin: 0;
+  background: white;
+}
+
+/* The [hidden] attribute must win over any display rule below. */
+.tt-page [hidden] { display: none !important; }
+
+/* Wider content column for the 7-day grid. */
+.tt-page .page-body.tt-wide { max-width: 1240px; }
+
+
+/* ----- Top nav: navy rounded bar fixed at the top of the screen -----
+   Text logo (the way back to the Archive), links as pills, and the bell
+   and Log out at the far right.
+   The photo header starts at the very top of the page and gets extra top
+   padding as tall as the bar (--tt-nav-h, measured by tt-layout.js), so the
+   photo shows around the bar instead of the white page background. */
+.tt-page .page-head { padding-top: calc(var(--tt-nav-h, 56px) + 32px); }
+
+.tt-page .tt-nav {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: var(--navy);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(11, 42, 111, 0.25);
+  font: 500 14px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif;
+}
+
+/* "← NUML Archive" in the same text-logo style as the Archive's .logo */
+.tt-page .tt-logo {
+  flex: none;
+  padding: 0 10px 0 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: white;
+  white-space: nowrap;
+}
+.tt-page .tt-logo-arrow { margin-right: 2px; font-weight: 600; opacity: 0.75; }
+.tt-page .tt-logo-accent { color: #7cc4ff; }
+.tt-page .tt-logo:hover .tt-logo-arrow { opacity: 1; }
+
+.tt-page .tt-nav-links {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Every link looks like a button: outlined pill, white text */
+.tt-page .tt-nav-links a {
+  padding: 9px 16px;
+  font-weight: 600;
+  color: white;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.tt-page .tt-nav-links a:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* The page you are on */
+.tt-page .tt-nav-links a.active {
+  color: var(--navy);
+  background: white;
+  border-color: white;
+}
+
+/* Right side: who is logged in, the bell, Log out */
+.tt-page .tt-nav-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.tt-page .tt-nav .who {
+  padding: 0 4px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+}
+
+.tt-page .tt-nav .tt-logout {
+  padding: 9px 18px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--navy);
+  background: white;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tt-page .tt-nav .tt-logout:hover { background: #eaf2ff; }
+
+.tt-page .tt-nav a:focus-visible,
+.tt-page .tt-nav button:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+
+
+/* ----- Notification bell ----- */
+/* Not positioned on purpose: the panel below is placed against the nav bar
+   itself, so it lines up with the bar's right edge and can never hang off
+   the screen, wherever the bell ends up (on a phone it is not at the edge). */
+.tt-page .tt-bell-wrap { position: static; }
+
+.tt-page .tt-nav .tt-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: white;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.tt-page .tt-nav .tt-bell:hover { background: rgba(255, 255, 255, 0.2); }
+
+.tt-page .tt-bell svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tt-page .tt-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  color: white;
+  background: var(--tt-error);
+  border-radius: 9px;
+}
+
+.tt-page .tt-bell-panel {
+  position: absolute;             /* against .tt-nav */
+  right: 8px;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: 340px;
+  max-width: calc(100vw - 40px);  /* 12px bar margin + 8px, on each side */
+  max-height: min(420px, calc(100vh - var(--tt-nav-h, 56px) - 40px));
+  overflow-y: auto;
+  padding: 10px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+}
+
+.tt-page .tt-bell-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 6px 10px;
+  border-bottom: 1px solid var(--tt-line);
+}
+
+.tt-page .tt-bell-head strong { color: var(--navy); }
+.tt-page .tt-nav .tt-link-btn {
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tt-page .tt-nav .tt-link-btn:hover { background: #eaf2ff; }
+
+.tt-page .tt-note {
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--tt-line);
+}
+
+.tt-page .tt-note:last-child { border-bottom: 0; }
+.tt-page .tt-note.unread { background: var(--tt-tint); border-radius: 8px; }
+.tt-page .tt-note p { margin: 0 0 4px; font-size: 14px; color: var(--ink); }
+.tt-page .tt-note small { color: var(--muted); }
+.tt-page .tt-bell-panel .empty { margin: 16px 0; }
+
+
+/* ----- Session check / refusal card ----- */
+.tt-page .tt-card {
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  box-shadow: var(--tt-shadow);
+  margin-bottom: 20px;
+}
+
+.tt-page .tt-card h2 { margin: 0 0 8px; font-size: 20px; color: var(--navy); }
+.tt-page .tt-card p { margin: 0 0 12px; color: var(--muted); }
+.tt-page .tt-card p:last-child { margin-bottom: 0; }
+
+.tt-page .form-msg { margin: 10px 0 0; }
+/* Higher specificity than ".tt-card p" (muted grey) so status colors always show. */
+.tt-page .form-msg.error { color: var(--tt-error); }
+.tt-page .form-msg.ok    { color: var(--tt-ok); }
+.tt-page .form-msg ul { margin: 6px 0 0; padding-left: 20px; font-weight: normal; }
+
+
+/* ----- Status labels (swap requests) ----- */
+.tt-page .tt-status {
+  display: inline-block;
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: bold;
+  border-radius: 12px;
+  text-transform: capitalize;
+}
+
+.tt-page .tt-status.pending   { color: var(--tt-pending); background: var(--tt-pending-bg); }
+.tt-page .tt-status.approved  { color: white; background: var(--tt-ok); }
+.tt-page .tt-status.rejected  { color: white; background: var(--tt-error); }
+.tt-page .tt-status.cancelled { color: white; background: var(--muted); }
+
+
+/* Smaller laptops: the name goes first, so logo, links, bell and Log out
+   still fit on one line. */
+@media (max-width: 1100px) {
+  .tt-page .tt-nav .who { display: none; }
+}
+
+/* Tablet and phone: two rows inside a rounded card. Top row: the logo on the
+   left, the bell and Log out on the right. Below: the page links share one
+   row equally (a long name wraps inside its pill), so the fixed bar stays
+   short and no link is ever cut off. */
+@media (max-width: 900px) {
+  .tt-page .tt-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "logo end" "links links";
+    gap: 10px;
+    padding: 10px;
+    border-radius: 22px;
+  }
+  .tt-page .tt-logo { grid-area: logo; align-self: center; }
+  .tt-page .tt-nav-end { grid-area: end; }
+  .tt-page .tt-nav-links {
+    grid-area: links;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .tt-page .tt-nav-links a {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    border-radius: 14px;
+  }
+}
+
+
+/* ----- Timetable page: 7-day week grid ----- */
+.tt-page .tt-summary { padding: 14px 18px; }
+
+.tt-page .tt-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tt-page .tt-day {
+  min-height: 160px;
+  padding: 12px 10px;
+  background: white;
+  border-top: 4px solid var(--blue);
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.tt-page .tt-day h2 { margin: 0 0 10px; font-size: 15px; color: var(--navy); }
+.tt-page .tt-free { margin: 0; font-size: 13px; color: var(--muted); }
+
+.tt-page .tt-class {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--tt-tint);
+  border-left: 4px solid var(--blue);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.tt-page .tt-class strong { color: var(--navy); }
+.tt-page .tt-class .tt-time { font-weight: 700; color: var(--blue); }
+.tt-page .tt-class small { color: var(--muted); }
+.tt-page .tt-class.makeup { border-left-color: var(--tt-makeup); }
+.tt-page .tt-class.makeup .tt-time { color: var(--tt-makeup); }
+
+.tt-page .tt-tag {
+  align-self: flex-start;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  background: var(--tt-makeup);
+  border-radius: 10px;
+}
+
+@media (max-width: 1100px) {
+  .tt-page .tt-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .tt-page .tt-week { grid-template-columns: 1fr; }
+  .tt-page .tt-day { min-height: 0; }
+}
+
+
+/* ----- Department Timetable page (dept-timetable.html) ----- */
+.dt-page .dt-bar { display: flex; flex-wrap: wrap; gap: 10px; }
+.dt-page .tt-class.editing { outline: 2px solid var(--blue); outline-offset: 1px; }
+.dt-page .tt-tag.dt-group { background: var(--blue); }
+.dt-page .dt-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.dt-page .btn.small { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
+.dt-page .upload-grid label[hidden] { display: none; }
+
+
+/* ----- Swap requests page ----- */
+.tt-page .upload-grid .tt-span { grid-column: 1 / -1; }
+.tt-page .tt-preview { min-height: 20px; margin: 0 0 14px; font-size: 14px; color: var(--navy); }
+.tt-page .paper-card .tt-status { margin-bottom: 4px; }
+.tt-page .paper-card .form-msg { margin: 0 0 8px; }
+.tt-page .paper-card .form-msg:empty { display: none; }
+
+/* ----- Swap approvals page ----- */
+.tt-page .tt-note-field { display: block; margin: 4px 0 6px; font-size: 13px; font-weight: bold; }
+
+.tt-page .paper-card input {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px;
+  font-size: 14px;
+  background: var(--tt-tint);
+  border: 2px solid var(--tt-field-line);
+  border-radius: 8px;
+}
+
+.tt-page .paper-card input:focus { outline: none; border-color: var(--blue); background: white; }
+
+/* ----- Makeup page: free slot rows ----- */
+.tt-page .tt-slots h2 { font-size: 17px; }
+
+.tt-page .tt-slot {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--tt-line);
+}
+
+.tt-page .tt-slot .tt-time { color: var(--blue); }
+.tt-page .tt-slot .form-msg,
+.tt-page .tt-slot .tt-soft { grid-column: 1 / -1; margin: 0; }
+.tt-page .tt-slot .form-msg:empty { display: none; }
+.tt-page .tt-soft { font-size: 13px; color: var(--tt-pending); }
+
+.tt-page .tt-slot select {
+  width: 100%;
+  padding: 9px;
+  font-size: 14px;
+  background: var(--tt-tint);
+  border: 2px solid var(--tt-field-line);
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .tt-page .tt-slot { grid-template-columns: 1fr; }
+}
+/* ---------- Student uploads and review (pastpapers, lecture, review-uploads) ---------- */
+.status-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.status-pending  { background: #fef3c7; color: #92400e; }
+.status-approved { background: #dcfce7; color: #166534; }
+.status-rejected { background: #fee2e2; color: #991b1b; }
+
+.mine { margin: 8px 0 28px; }
+.mine h2 { margin: 0 0 12px; color: var(--navy); }
+.paper-card .review-note { color: #991b1b; }
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.review-reason {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+.review-card.decided { opacity: 0.6; }
+.review-instructor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+.review-instructor input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+/* =========================================================
+   PAGE: MY TIMETABLE  (my-timetable.html)
+   A student's week, one column per day (scrolls sideways on
+   phones). Everything is scoped by .timetable-page.
+   ========================================================= */
+.timetable-page .page-body { max-width: 1200px; }
+
+.timetable-page .tt-today,
+.timetable-page .tt-day {
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  padding: 16px;
+}
+
+.timetable-page .tt-today { margin-bottom: 18px; border-top: 4px solid var(--blue); }
+.timetable-page .tt-today h2 { margin: 0 0 12px; font-size: 18px; color: var(--navy); }
+.timetable-page .tt-today-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.timetable-page .tt-week {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(190px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.timetable-page .tt-day h2 { margin: 0 0 10px; font-size: 15px; color: var(--navy); }
+.timetable-page .tt-day.today { outline: 2px solid var(--blue); }
+.timetable-page .tt-week:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 14px; }
+.timetable-page .tt-upcoming { margin: 18px 0 0; border-top-color: #b45309; }
+
+.timetable-page .tt-class {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+  border-left: 4px solid var(--blue);
+  border-radius: 8px;
+}
+.timetable-page .tt-class:last-child { margin-bottom: 0; }
+.timetable-page .tt-class strong { color: var(--navy); }
+.timetable-page .tt-class small { color: var(--muted); }
+.timetable-page .tt-time { font-weight: 700; color: var(--blue); }
+
+.timetable-page .tt-class.makeup { border-left-color: #b45309; background: #fff7ed; }
+.timetable-page .tt-tag {
+  width: fit-content;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  background: #b45309;   /* about 5:1 with white text (WCAG AA) */
+  border-radius: 10px;
+}
+
+.timetable-page .tt-free { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* ===== My Department (html/timetable/department.html) =====
+   Tabs over four panels; tables that scroll sideways on a phone. */
+.dept-page .dp-pick { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+.dept-page .dp-pick label { margin: 0; font-weight: bold; }
+.dept-page .dp-pick select { min-width: 260px; padding: 8px 10px; border: 1px solid var(--tt-field-line); border-radius: 8px; background: var(--tt-tint); font-family: inherit; }
+
+.dept-page .dp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.dept-page .dp-tab {
+  padding: 9px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--navy);
+  background: white;
+  border: 2px solid var(--tt-field-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.dept-page .dp-tab:hover { background: var(--tt-tint); }
+.dept-page .dp-tab.active { color: white; background: var(--blue); border-color: var(--blue); }
+.dept-page .dp-tab:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+
+.dept-page .dp-hint { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.dept-page .dp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dept-page .dp-check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
+.dept-page .dp-check input { width: auto; }
+.dept-page .dp-missing td:first-child strong { color: #b45309; }
+.dept-page #dpSectionsTable input { width: 110px; }
+.dept-page #dpSectionsTable { min-width: 0; }
+
+.dept-page .dp-table-wrap { overflow-x: auto; margin: 0 0 16px; border: 1px solid var(--tt-line); border-radius: 12px; }
+.dept-page .dp-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+.dept-page .dp-table th,
+.dept-page .dp-table td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--tt-line); }
+.dept-page .dp-table thead th { color: var(--navy); background: var(--tt-tint); font-size: 13px; }
+.dept-page .dp-table tbody tr:last-child td { border-bottom: 0; }
+.dept-page .dp-table strong { color: var(--navy); }
+.dept-page .dp-table select,
+.dept-page .dp-table input {
+  width: 100%;
+  min-width: 90px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid var(--tt-field-line);
+  border-radius: 8px;
+  background: var(--tt-tint);
+}
+.dept-page .dp-table input:focus,
+.dept-page .dp-table select:focus { outline: none; border-color: var(--blue); background: white; }
+.dept-page .dp-shared td { color: var(--muted); }
+.dept-page .dp-old { margin: 0 0 16px; }
+.dept-page .dp-rename { margin-left: 8px; }
+.dept-page .dp-old > .btn { margin-bottom: 10px; }
+.dept-page .dp-desc { display: block; color: var(--muted); }
+
+.dept-page .dp-row-actions { white-space: nowrap; }
+.dept-page .dp-row-actions .btn + .btn { margin-left: 6px; }
+.dept-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+.dept-page .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.dept-page .dp-you { font-size: 13px; color: var(--muted); }
+
+.dept-page .dp-role { padding: 2px 10px; font-size: 12px; font-weight: 700; border-radius: 10px; color: var(--navy); background: var(--tt-tint); }
+.dept-page .dp-role.hod { color: white; background: var(--blue); }
+.dept-page .dp-role.coordinator { color: white; background: var(--tt-makeup); }
+
+.dept-page .dp-report h3 { margin: 16px 0 8px; font-size: 16px; color: var(--navy); }
+
+/* ===== Students (html/admin-students.html, admins) ===== */
+.students-page .st-search .upload-grid { grid-template-columns: 2fr 1fr; }
+.students-page .st-hint { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.students-page .st-table-wrap { overflow-x: auto; margin: 0 0 32px; border: 1px solid #e2e8f0; border-radius: 12px; background: white; }
+.students-page .st-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 14px; }
+.students-page .st-table th,
+.students-page .st-table td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
+.students-page .st-table thead th { font-size: 13px; color: var(--navy); background: #f5f8fe; }
+.students-page .st-table tbody tr:last-child td { border-bottom: 0; }
+.students-page .st-table strong { display: block; color: var(--navy); }
+.students-page .st-login { display: block; color: var(--muted); }
+.students-page .st-flag { display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 11px; font-weight: 700; color: white; background: #dc2626; border-radius: 10px; }
+.students-page .st-roll,
+.students-page .st-pass { white-space: nowrap; }
+.students-page .st-table input,
+.students-page .st-table select {
+  width: 130px;
+  margin-right: 6px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid #d6e0f3;
+  border-radius: 8px;
+  background: #f5f8fe;
+}
+.students-page .st-table select { width: 190px; }
+.students-page .st-table input:focus,
+.students-page .st-table select:focus { outline: none; border-color: var(--blue); background: white; }
+.students-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+.students-page .btn.small + .btn.small { margin-left: 6px; }
+.students-page .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 700px) { .students-page .st-search .upload-grid { grid-template-columns: 1fr; } }
+
+/* ===== Empty Rooms (html/timetable/empty-rooms.html) ===== */
+.rooms-page .er-table-wrap { overflow-x: auto; margin: 0 0 32px; border: 1px solid var(--tt-line); border-radius: 12px; }
+.rooms-page .er-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px; }
+.rooms-page .er-table th,
+.rooms-page .er-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--tt-line); }
+.rooms-page .er-table thead th { font-size: 13px; color: var(--navy); background: var(--tt-tint); }
+.rooms-page .er-table tbody tr:last-child td { border-bottom: 0; }
+.rooms-page .er-table strong { color: var(--navy); }
+
+/* ===== Software page: the admins' add / edit form (tools-resources.html) ===== */
+.res-page .res-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.res-page .res-admin + .filter-box { margin-top: 0; }   /* both boxes float over the header otherwise */
+.res-page .res-admin summary { font-size: 20px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.res-page .res-admin details[open] summary { margin-bottom: 14px; }
+.res-page .res-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--navy); }
+.res-page .res-form input,
+.res-page .res-form textarea {
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  border: 1px solid #d6e0f3;
+  border-radius: 10px;
+  background: #f5f8fe;
+}
+.res-page .res-form input:focus,
+.res-page .res-form textarea:focus { outline: none; border-color: var(--blue); background: white; }
+.res-page .res-form .res-wide { grid-column: 1 / -1; }
+.res-page .res-form fieldset { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 8px 12px; border: 1px solid #d6e0f3; border-radius: 10px; }
+.res-page .res-form legend { padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--navy); }
+.res-page .res-form .res-check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; }
+.res-page .res-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.res-page .button.secondary { color: var(--blue); background: white; border: 2px solid var(--blue); }
+.res-page .button.secondary:hover { background: #eaf2ff; }
+.res-page button.button { font-family: inherit; font-size: 14px; cursor: pointer; }
+.res-page .res-card-admin { display: flex; gap: 8px; margin-top: 4px; }
+.res-page .res-card-admin .button { padding: 6px 12px; font-size: 13px; }
+@media (max-width: 700px) { .res-page .res-form { grid-template-columns: 1fr; } }
+
+/* ===== GPA page: save a semester, and the saved record (gpacal.html) ===== */
+.gpa-page .save-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.gpa-page .save-row label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; color: var(--navy); }
+.gpa-page .save-row input {
+  min-width: 220px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 15px;
+  border: 1px solid #d6e0f3;
+  border-radius: 10px;
+  background: #f5f8fe;
+}
+.gpa-page .save-row input:focus { outline: none; border-color: var(--blue); background: white; }
+.gpa-page .saved-note { margin: 10px 0 0; color: #16a34a; font-weight: 600; }
+.gpa-page .saved-note:empty { display: none; }
+.gpa-page .record-term { margin-top: 18px; }
+.gpa-page .record-term h3 { margin: 0 0 8px; font-size: 16px; color: var(--navy); }
+.gpa-page .course-table .course-code { width: 110px; }
+/* the course table's first column is the row number (42px); in the record it is the code */
+.gpa-page .record-table td:first-child,
+.gpa-page .record-table th:first-child { width: auto; white-space: nowrap; }
+
+
+/* ----- Coordinator dashboard (coordinator.html) -----
+   Big buttons for the four main jobs, smaller ones for rooms, sections and
+   events. Each is a link; the line at the bottom is the live number. */
+.co-page .co-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+.co-page .co-grid-small { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+.co-page .co-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  background: white;
+  color: var(--ink);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  box-shadow: var(--tt-shadow);
+  transition: transform .15s, border-color .15s;
+}
+.co-page .co-card:hover { transform: translateY(-3px); border-color: var(--blue); }
+.co-page .co-card:focus-visible { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+
+.co-page .co-icon { font-size: 30px; line-height: 1; }
+.co-page .co-title { font-size: 20px; font-weight: 700; color: var(--navy); }
+.co-page .co-desc { font-size: 14px; color: var(--muted); }
+.co-page .co-stat {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--tt-field-line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.co-page .co-stat:empty { display: none; }
+.co-page .co-stat.attention { color: #b45309; }   /* something needs doing */
+.co-page .co-small { padding: 16px 20px; }
+.co-page .co-small .co-title { font-size: 17px; }

@@ -1,0 +1,22 @@
+{
+  "name": "frontend-tests",
+  "private": true,
+  "description": "Runs the real frontend pages in jsdom against a local PHP backend (see README.md)",
+  "engines": {
+    "node": ">=20"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node archive-auth.mjs && node my-timetable.mjs && node timetable-auth.mjs && node department.mjs && node admin-students.mjs && node empty-rooms.mjs && node coordinator-dashboard.mjs",
+    "auth": "node archive-auth.mjs",
+    "timetable": "node my-timetable.mjs",
+    "tt-auth": "node timetable-auth.mjs",
+    "department": "node department.mjs",
+    "students": "node admin-students.mjs",
+    "rooms": "node empty-rooms.mjs",
+    "coordinator": "node coordinator-dashboard.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}
