@@ -117,6 +117,8 @@ Route::prefix('swap-requests')->controller(SwapController::class)->group(functio
     Route::post('/{swapId}/approve', 'approve')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::post('/{swapId}/reject', 'reject')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
+        Route::post('/{swapId}/accept', 'accept')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
+    Route::post('/{swapId}/decline', 'decline')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
 });
 
 // --- timetable (routers/timetable.py) ----------------------------------------

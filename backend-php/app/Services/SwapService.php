@@ -13,9 +13,18 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The swap workflow (backend/app/services/swap_service.py): create, approve,
- * reject, cancel, list. A swap EXCHANGES the day and times of two classes;
- * each keeps its own teacher, section and room.
+ * The swap workflow (backend/app/services/swap_service.py): create, accept,
+ * decline, approve, reject, cancel, list. A swap EXCHANGES the day and times
+ * of two classes; each keeps its own teacher, section and room.
+ *
+ * Flow (teacher consent, 16 Dec):
+ *   teacher A requests -> waiting_teacher -> teacher B accepts -> pending
+ *   -> HOD / coordinator / admin approves -> approved (timetable changes).
+ *   B may decline (declined); an approver may reject (rejected); A may cancel
+ *   while it is still open (cancelled). When the other class has no teacher
+ *   with a login, or is A's own class, there is nobody to ask: it starts at
+ *   pending; the same when that teacher is a HOD or coordinator (approving
+ *   is their agreement). Students hear only about an approved swap.
  *
  * Every change runs in one transaction that first locks the rows it reads
  * (FOR UPDATE: the swap, then the two entries in id order, then their rooms),
@@ -68,22 +77,28 @@ final class SwapService
             if ($entries->count() !== 2) {
                 abort(404, 'Timetable entry not found');
             }
-            $pending = SwapRequest::where('status', 'pending')
+            $open = SwapRequest::whereIn('status', SwapRequest::OPEN)
                 ->where(fn ($q) => $q->whereIn('entry_id', [$entryId, $targetEntryId])->orWhereIn('target_entry_id', [$entryId, $targetEntryId]))
                 ->exists();
-            if ($pending) {
+            if ($open) {
                 abort(409, 'A pending swap request already exists for one of these classes');
             }
 
             [$entry, $target] = [$entries[$entryId], $entries[$targetEntryId]];
             self::refuseSameClass($entry, $target);
             self::refuseSameSlot($entry, $target);
+            $otherUserId = self::otherTeacherUserId($entry, $target);
             $swap = SwapRequest::create([
                 'requester_teacher_id' => $entry->teacher_id,   // the requester owns `entry`
                 'entry_id' => $entryId, 'target_entry_id' => $targetEntryId,
-                'status' => 'pending', 'reason' => $reason,
+                'status' => $otherUserId === null ? 'pending' : 'waiting_teacher', 'reason' => $reason,
             ]);
-            self::notify($entry, $target, 'swap_requested', $swap->id, "Swap request #{$swap->id} has been submitted for approval.");
+            if ($otherUserId !== null) {
+                Notifier::notifyMany([$otherUserId], 'swap_requested',
+                    self::teacherName($entry)." asked to swap their class ".self::classText($entry)
+                    ." with your class ".self::classText($target)
+                    .". Accept or decline it on Swap Requests (request #{$swap->id}).", $swap->id);
+            }
 
             return $swap;
         });
@@ -129,13 +144,40 @@ final class SwapService
                 abort(403, 'You may not decide this swap request');
             }
             $swap->update(['status' => 'rejected', 'decided_by' => $decider->id, 'decided_at' => now('UTC'), 'decision_note' => $note]);
-            self::notify($swap->entry, $swap->targetEntry, 'swap_rejected', $swap->id, "Swap request #{$swap->id} was rejected.");
+            self::notifyTeachers($swap->entry, $swap->targetEntry, 'swap_rejected', $swap->id,
+                "Swap request #{$swap->id} was rejected: {$note}");
 
             return $swap;
         });
     }
 
-    /** The requester only, and only while it is still pending. */
+    /** Teacher B (the other class's teacher) agrees: the request goes to the approvers. */
+    public static function accept(int $swapId, User $user): SwapRequest
+    {
+        return DB::transaction(function () use ($swapId, $user) {
+            $swap = self::lockWaitingSwap($swapId, $user);
+            $swap->update(['status' => 'pending']);
+            Notifier::notifyMany(self::requesterUserIds($swap), 'swap_accepted',
+                self::teacherName($swap->targetEntry)." accepted swap request #{$swap->id}. It now waits for department approval.", $swap->id);
+
+            return $swap;
+        });
+    }
+
+    /** Teacher B refuses: the request ends here, nothing changes. */
+    public static function decline(int $swapId, User $user, ?string $note): SwapRequest
+    {
+        return DB::transaction(function () use ($swapId, $user, $note) {
+            $swap = self::lockWaitingSwap($swapId, $user);
+            $swap->update(['status' => 'declined', 'decided_by' => $user->id, 'decided_at' => now('UTC'), 'decision_note' => $note]);
+            Notifier::notifyMany(self::requesterUserIds($swap), 'swap_declined',
+                self::teacherName($swap->targetEntry)." declined swap request #{$swap->id}".($note ? ": {$note}" : '.'), $swap->id);
+
+            return $swap;
+        });
+    }
+
+    /** The requester only, while it is still open (waiting for the other teacher or for approval). */
     public static function cancel(int $swapId, User $user): SwapRequest
     {
         return DB::transaction(function () use ($swapId, $user) {
@@ -143,16 +185,27 @@ final class SwapService
             if ($swap->requester->user_id !== $user->id) {
                 abort(403, 'Only the requester can cancel this swap request');
             }
-            self::refuseDecided($swap);
+            if (! in_array($swap->status, SwapRequest::OPEN, true)) {
+                abort(409, "Swap request is already {$swap->status}");
+            }
+            $wasWaiting = $swap->status === 'waiting_teacher';
             $swap->update(['status' => 'cancelled']);
+            $other = self::otherTeacherUserId($swap->entry, $swap->targetEntry);
+            if ($other !== null) {
+                Notifier::notifyMany([$other], 'swap_cancelled',
+                    "Swap request #{$swap->id} was cancelled by ".self::teacherName($swap->entry).'.'
+                    .($wasWaiting ? ' You no longer need to answer it.' : ''), $swap->id);
+            }
 
             return $swap;
         });
     }
 
     /**
-     * Teachers: their own requests. HOD and coordinator: the pending requests of
-     * their department. Admin: every pending request (an admin has no department).
+     * Teachers: the requests they sent and the ones sent to them (their class is
+     * the other one). HOD and coordinator: the pending requests of their
+     * department. Admin: every pending request (an admin has no department).
+     * Requests still waiting for the other teacher are not shown to approvers.
      *
      * @return Collection<int, SwapRequest>
      */
@@ -162,7 +215,8 @@ final class SwapService
 
         return match ($user->role) {
             Roles::TEACHER => $user->teacher
-                ? $query->where('requester_teacher_id', $user->teacher->id)->get()
+                ? $query->where(fn ($q) => $q->where('requester_teacher_id', $user->teacher->id)
+                    ->orWhereHas('targetEntry', fn ($t) => $t->where('teacher_id', $user->teacher->id)))->get()
                 : collect(),
             Roles::HOD, Roles::COORDINATOR => $query->where('status', 'pending')
                 ->whereHas('requester', fn ($q) => $q->where('department_id', $user->department_id))->get(),
@@ -194,6 +248,9 @@ final class SwapService
 
     private static function refuseDecided(SwapRequest $swap): void
     {
+        if ($swap->status === 'waiting_teacher') {
+            abort(409, 'The other teacher has not accepted this swap request yet');
+        }
         if ($swap->status !== 'pending') {
             abort(409, "Swap request is already {$swap->status}");   // stops a double approval
         }
@@ -227,5 +284,65 @@ final class SwapService
     private static function notify(TimetableEntry $a, TimetableEntry $b, string $type, int $swapId, string $message): void
     {
         Notifier::notifyMany(Notifier::recipientsForSwap($a, $b), $type, $message, $swapId);
+    }
+
+    /** Both teachers, no students (nothing changed for the students). */
+    private static function notifyTeachers(TimetableEntry $a, TimetableEntry $b, string $type, int $swapId, string $message): void
+    {
+        Notifier::notifyMany(Notifier::recipientsForEntries([$a->teacher_id, $b->teacher_id], []), $type, $message, $swapId);
+    }
+
+    /** A request waiting for its other teacher, and $user is that teacher. */
+    private static function lockWaitingSwap(int $swapId, User $user): SwapRequest
+    {
+        $swap = self::lockSwap($swapId);
+        $target = $swap->targetEntry;
+        if ($target === null || $target->teacher === null || $target->teacher->user_id !== $user->id) {
+            abort(403, 'Only the teacher of the other class can answer this swap request');
+        }
+        if ($swap->status !== 'waiting_teacher') {
+            abort(409, "Swap request is already {$swap->status}");
+        }
+
+        return $swap;
+    }
+
+    /**
+     * The login of the other class's teacher, who must agree first; null when
+     * there is nobody to ask: no teacher, no login yet, the requester's own
+     * class, or a teacher who is a HOD / coordinator (they see the request on
+     * Swap Approvals, and approving it is their agreement).
+     */
+    private static function otherTeacherUserId(?TimetableEntry $entry, ?TimetableEntry $target): ?int
+    {
+        $other = $target?->teacher;
+        if ($other === null || $other->user_id === null || $other->id === $entry?->teacher_id) {
+            return null;
+        }
+        if (User::whereKey($other->user_id)->value('role') !== Roles::TEACHER) {
+            return null;
+        }
+
+        return (int) $other->user_id;
+    }
+
+    /** @return list<int> */
+    private static function requesterUserIds(SwapRequest $swap): array
+    {
+        $uid = $swap->requester?->user_id;
+
+        return $uid === null ? [] : [(int) $uid];
+    }
+
+    private static function teacherName(?TimetableEntry $e): string
+    {
+        return $e?->teacher?->name ?? 'A teacher';
+    }
+
+    /** "SE301 (Monday 08:30-10:00)" */
+    private static function classText(TimetableEntry $e): string
+    {
+        return ($e->course?->code ?? 'class #'.$e->id)
+            .' ('.$e->day_of_week.' '.substr(Fmt::time($e->start_time), 0, 5).'-'.substr(Fmt::time($e->end_time), 0, 5).')';
     }
 }
