@@ -106,6 +106,18 @@
     return out;
   }
 
+  /* Pairs the server refuses outright (400), whatever the clashes, so they
+     are left out of the list: two classes already at the same day and times
+     (the swap would change nothing), and two sessions of one class (the same
+     course for the same section and group). Mirrors SwapService::create. */
+  function unswappable(a, b) {
+    const sameSlot = a.day_of_week === b.day_of_week &&
+      TT.hhmm(a.start_time) === TT.hhmm(b.start_time) && TT.hhmm(a.end_time) === TT.hhmm(b.end_time);
+    const sameClass = a.section_id === b.section_id && a.course_id === b.course_id &&
+      (a.group_label || null) === (b.group_label || null);
+    return sameSlot || sameClass;
+  }
+
   function slotText(e) {
     return e.day_of_week.slice(0, 3) + " " + TT.hhmm(e.start_time) + "–" + TT.hhmm(e.end_time);
   }
@@ -135,7 +147,7 @@
     }
     const free = [];
     const clashing = [];
-    all.filter((e) => e.id !== chosen.id).forEach((e) => {
+    all.filter((e) => e.id !== chosen.id && !unswappable(chosen, e)).forEach((e) => {
       const n = clashesFor(chosen, e).length;
       const label = TT.entryLabel(e, names) + (e.teacher_id === me.teacher_id ? " (yours)" : "");
       (n ? clashing : free).push(option(e.id, n ? label + " — " + n + (n === 1 ? " clash" : " clashes") : label));
