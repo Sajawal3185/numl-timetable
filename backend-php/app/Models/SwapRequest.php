@@ -13,8 +13,15 @@ class SwapRequest extends Model
 
     public const UPDATED_AT = null;
 
-    /** The values of Python's SwapStatus enum. */
-    public const STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
+        /**
+     * waiting_teacher: sent, the other class's teacher hasn't answered yet.
+     * pending: that teacher accepted (or there was nobody to ask); an approver decides.
+     * declined: the other teacher said no. The rest as before.
+     */
+    public const STATUSES = ['waiting_teacher', 'pending', 'approved', 'rejected', 'declined', 'cancelled'];
+
+    /** Still open: blocks a second request for the same classes, and can be cancelled. */
+    public const OPEN = ['waiting_teacher', 'pending'];
 
     protected $fillable = [
         'requester_teacher_id', 'entry_id', 'target_entry_id', 'status', 'reason',
