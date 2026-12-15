@@ -27,11 +27,12 @@ console.log("1. A student sees their section's week, with the Archive login only
   const days = [...d.querySelectorAll("#ttWeek .tt-day h2")].map((h) => h.textContent.replace(" (today)", ""));
   check(days.slice(0, 5).join() === DAYS.slice(0, 5).join(), "Monday to Friday, in order: " + days.join(", "));
   if (!withMakeups) {   // BSSE-5A has no weekend classes
-    check(days.includes("Saturday") === (todayName === "Saturday") && days.includes("Sunday") === (todayName === "Sunday"),
-      "Saturday and Sunday only when one is today: " + days.join(", "));
+    check(days.includes("Saturday") === (todayName === "Saturday") && !days.includes("Sunday"),
+      "Saturday only when it is today, Sunday never: " + days.join(", "));
   }
   const todayCol = d.querySelector("#ttWeek .tt-day.today");
-  check(todayCol && todayCol.getAttribute("aria-label") === todayName, "today's column is marked: " + todayName);
+  check(todayName === "Sunday" ? !todayCol : todayCol && todayCol.getAttribute("aria-label") === todayName,
+    "today's column is marked (none on Sunday, which has no column): " + todayName);
 
   // The Today box holds exactly today's weekly classes (as cards), or says there are none.
   const todaysWeekly = todayCol ? todayCol.querySelectorAll(".tt-class:not(.makeup)").length : -1;
@@ -94,7 +95,7 @@ console.log("1b. This week's makeups from Monday on; weekend days only when need
   check(!!col("Monday") && /Makeup on Monday/.test(col("Monday").textContent), "this week's Monday makeup is in Monday's column, even after Monday");
   check(!/Makeup last Sunday/.test(d.body.textContent), "the Sunday before this week is left out");
   check(!!col("Saturday") && /Makeup on Saturday/.test(col("Saturday").textContent), "Saturday shows when it has a class");
-  check(!!col("Sunday") === (todayName === "Sunday"), "Sunday shows only when it is today");
+  check(!col("Sunday"), "Sunday never shows: there are no classes on Sunday");
   check(/and 4 makeup classes this week/.test($(d, "ttSummary").textContent), "summary: " + $(d, "ttSummary").textContent);
   const undated = [...col("Tuesday").querySelectorAll(".tt-class.makeup")].find((c) => /Makeup with no date/.test(c.textContent));
   check(!!undated && /Every Tuesday \(no date set\)/.test(undated.textContent), "an undated makeup is in Tuesday's column, 'Every Tuesday (no date set)'");

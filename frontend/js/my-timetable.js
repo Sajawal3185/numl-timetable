@@ -251,8 +251,10 @@
     return box;
   }
 
-  // Monday to Friday always; Saturday and Sunday only when they have classes or are today.
-  const shownDays = DAYS.filter((d) => d === todayName || all.some((x) => x.item.day_of_week === d) || dayIndex(d) < 5);
+  // Monday to Friday always; Saturday only when it has classes or is today. Never
+  // Sunday: there are no classes on Sunday. (DAYS keeps it for the date sums above.)
+  const shownDays = DAYS.filter((d) => d !== "Sunday" &&
+    (d === todayName || all.some((x) => x.item.day_of_week === d) || dayIndex(d) < 5));
   week.replaceChildren();
   shownDays.forEach((day) => {
     const col = el("section", "tt-day" + (day === todayName ? " today" : ""));
