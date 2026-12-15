@@ -24,7 +24,7 @@
   /* Today, from the next full hour to the hour after (within 08:00 to 21:00). */
   function setDefaults() {
     const now = new Date();
-    const day = TT.DAYS[(now.getDay() + 6) % 7];   // getDay(): 0 = Sunday
+    const day = TT.DAYS[(now.getDay() + 6) % 7] || TT.DAYS[0];   // getDay(): 0 = Sunday, no classes: show Monday
     const hour = Math.min(Math.max(now.getHours() + 1, 8), 20);
     $("erDay").value = day;
     $("erStart").value = two(hour) + ":00";

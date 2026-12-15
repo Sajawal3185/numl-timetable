@@ -255,7 +255,7 @@
     };
   }
 
-  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];   // no classes on Sunday
   const dayIndex = (d) => { const i = DAYS.indexOf(d); return i === -1 ? 99 : i; };
 
   /* Sort by real weekday order (the API sorts day names alphabetically). */

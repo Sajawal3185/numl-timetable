@@ -208,8 +208,10 @@
     const list = matching(2);
     const shifts = ["Morning", "Evening"].filter((s) => list.some((x) => x.shift === s));
     if (list.some((x) => !x.shift) && shifts.length) shifts.push(NOT_STATED);
-    // a department whose names never say a shift doesn't need the filter
-    $("dtShiftLabel").hidden = !sections.some((s) => s.shift);
+    // Only worth showing when there is a choice: a department whose sections are
+    // all one shift (only morning sections uploaded) would offer "Both shifts" and
+    // "Morning", which show the same classes and read like a broken filter.
+    $("dtShiftLabel").hidden = new Set(sections.map((s) => s.shift || NOT_STATED)).size < 2;
     fill($("dtShift"), [option(NONE, "Both shifts")].concat(shifts.map((s) =>
       option(s, s === NOT_STATED ? "Not stated" : s))), keep);
     buildSectionList(keep);

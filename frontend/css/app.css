@@ -1704,12 +1704,12 @@ body.tt-page {
 }
 
 
-/* ----- Timetable page: 7-day week grid ----- */
+/* ----- Timetable page: 6-day week grid (no classes on Sunday) ----- */
 .tt-page .tt-summary { padding: 14px 18px; }
 
 .tt-page .tt-week {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
 }
 
