@@ -65,8 +65,17 @@ class SwapController extends Controller
     }
 
     /** The requester, while it is still pending. */
-    public function cancel(Request $request, int $swapId): SwapRequestResource
+       /** The other class's teacher agrees; the request goes to the approvers. */
+    public function accept(Request $request, int $swapId): SwapRequestResource
     {
-        return new SwapRequestResource(SwapService::cancel($swapId, $request->user()));
+        return new SwapRequestResource(SwapService::accept($swapId, $request->user()));
     }
+
+    /** The other class's teacher says no; optional body {note}. */
+    public function decline(DecideSwapRequest $request, int $swapId): SwapRequestResource
+    {
+        return new SwapRequestResource(SwapService::decline($swapId, $request->user(), $request->note()));
+    }
+
+    /** The requester, while it is still open. */
 }
