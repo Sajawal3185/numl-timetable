@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../../css/app.css">
   <link rel="preload" as="image" href="../../images/numl.webp">
 </head>
-<body class="tt-page">
+<body class="tt-page admin-page">
 
   <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
 
@@ -30,6 +30,15 @@
       <p>On that page, click <strong>Authorize</strong> and paste your login token to call admin endpoints.</p>
       <div id="adminDocs"></div>
     </section>
+    <section class="tt-card">
+      <h2>Teachers without an account</h2>
+      <p>Teachers from the uploaded timetable or teachers list who can't log in yet.
+        "Create account" fills in the form below; the new account is linked to that teacher, so their classes show when they log in.</p>
+      <div class="dp-table-wrap"><table class="dp-table" id="adUnlinkedTable"></table></div>
+      <p class="empty" id="adUnlinkedEmpty" hidden>Every teacher has an account.</p>
+      <p class="form-msg" id="adUnlinkedMsg" role="status"></p>
+    </section>
+
     <section class="tt-card">
       <form id="adUserForm" novalidate>
         <h2>Create an account</h2>
