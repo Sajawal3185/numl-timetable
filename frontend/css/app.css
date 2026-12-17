@@ -2103,3 +2103,15 @@ body.tt-page {
 /* the course table's first column is the row number (42px); in the record it is the code */
 .gpa-page .record-table td:first-child,
 .gpa-page .record-table th:first-child { width: auto; white-space: nowrap; }
+
+/* ---- Admin page: Teachers without an account (same table look as My Department) ---- */
+.admin-page .dp-table-wrap { overflow-x: auto; margin: 0 0 12px; border: 1px solid var(--tt-line); border-radius: 12px; }
+.admin-page .dp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin-page .dp-table th,
+.admin-page .dp-table td { padding: 10px 12px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--tt-line); }
+.admin-page .dp-table thead th { color: var(--navy); background: var(--tt-tint); font-size: 13px; }
+.admin-page .dp-table tbody tr:last-child td { border-bottom: 0; }
+.admin-page .dp-table strong { color: var(--navy); }
+.admin-page .dp-table td:last-child { text-align: right; }
+.admin-page .dp-table-wrap[hidden] { display: none; }
+.admin-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }

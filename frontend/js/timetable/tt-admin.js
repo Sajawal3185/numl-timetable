@@ -8,6 +8,11 @@
       Roles here: teacher and coordinator (one per department: the backend
       refuses a second). Students sign up on the student page; admin accounts
       are made on the server (php artisan admin:create).
+   3. Teachers without an account:
+                          GET  /api/teachers?unlinked=true   teacher records with no login
+                          PUT  /api/admin/users/{id}  {teacher_id}   links the new account
+      "Create account" on a row fills the form; once the account is made it
+      is linked to that teacher, so their classes show when they log in.
    ========================================================================== */
 (async function () {
   "use strict";
@@ -39,14 +44,62 @@
     msg.className = "form-msg " + (kind || "");
   }
 
+  const deptName = {};
   try {
     const depts = await api.request("GET", "/api/departments");
     (depts || []).forEach((d) => {
-      $("adDept").appendChild(TT.el("option", { text: d.name + " (" + d.code + ")", attrs: { value: d.id } }));
+      deptName[d.id] = d.name + " (" + d.code + ")";
+      $("adDept").appendChild(TT.el("option", { text: deptName[d.id], attrs: { value: d.id } }));
     });
   } catch (err) {
     say("Could not load departments: " + err.message, "error");
   }
+
+  // 3. Teachers without an account
+  let linkTo = null;   // the teacher record the form is filled for, if any
+
+  function fillFor(t) {
+    linkTo = t;
+    $("adName").value = t.name;
+    $("adIdentifier").value = "";
+    $("adPassword").value = "";
+    $("adRole").value = "teacher";
+    if (t.department_id != null) $("adDept").value = String(t.department_id);
+    say("Creating an account for " + t.name + ". Choose a login ID and password, then Create account.");
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    $("adIdentifier").focus();
+  }
+
+  async function loadUnlinked() {
+    const table = $("adUnlinkedTable");
+    TT.clear(table);
+    let rows = [];
+    try {
+      rows = await api.request("GET", "/api/teachers", { query: { unlinked: "true" } });
+    } catch (err) {
+      $("adUnlinkedMsg").textContent = "Could not load the teachers: " + err.message;
+      $("adUnlinkedMsg").className = "form-msg error";
+      return;
+    }
+    $("adUnlinkedEmpty").hidden = rows.length > 0;
+    table.parentElement.hidden = rows.length === 0;
+    if (!rows.length) return;
+    table.appendChild(TT.el("thead", {}, [TT.el("tr", {}, [
+      TT.el("th", { text: "Teacher" }), TT.el("th", { text: "Department" }), TT.el("th", { text: "" })
+    ])]));
+    const body = TT.el("tbody");
+    rows.forEach((t) => {
+      const btn = TT.el("button", { className: "btn small solid", text: "Create account", attrs: { type: "button" } });
+      btn.addEventListener("click", () => fillFor(t));
+      body.appendChild(TT.el("tr", {}, [
+        TT.el("td", {}, [TT.el("strong", { text: t.name })]),
+        TT.el("td", { text: deptName[t.department_id] || "-" }),
+        TT.el("td", {}, [btn])
+      ]));
+    });
+    table.appendChild(body);
+  }
+  loadUnlinked();
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -66,7 +119,18 @@
     say("Creating…");
     try {
       const user = await api.request("POST", "/api/auth/users", { body });
-      say("Account created: " + user.name + " (" + user.role + "), login ID " + user.identifier + ".", "ok");
+      let text = "Account created: " + user.name + " (" + user.role + "), login ID " + user.identifier + ".";
+      if (linkTo) {
+        try {
+          await api.request("PUT", "/api/admin/users/" + user.id, { body: { teacher_id: linkTo.id } });
+          text += " Linked to " + linkTo.name + "'s classes.";
+        } catch (err) {
+          text += " Not linked to " + linkTo.name + ": " + err.message + " (link it on Department > Staff).";
+        }
+        linkTo = null;
+        loadUnlinked();
+      }
+      say(text, "ok");
       form.reset();
     } catch (err) {
       say("Not created: " + err.message, "error");
