@@ -31,6 +31,26 @@
       <div id="adminDocs"></div>
     </section>
     <section class="tt-card">
+      <form id="adUserForm" novalidate>
+        <h2>Create an account</h2>
+        <div class="upload-grid">
+          <label>Full name *<input type="text" id="adName" maxlength="100" placeholder="Dr. Ahmed Raza"></label>
+          <label>Login ID *<input type="text" id="adIdentifier" maxlength="100" placeholder="ahmed.raza"></label>
+          <label>Password (8+ characters) *<input type="password" id="adPassword" minlength="8"></label>
+          <label>Role *
+            <select id="adRole">
+              <option value="teacher">Teacher</option>
+              <option value="coordinator">Coordinator</option>
+            </select>
+          </label>
+          <label>Department *<select id="adDept"></select></label>
+        </div>
+        <button type="submit" class="btn solid" id="adCreate">Create account</button>
+        <p class="form-msg" id="adMsg" role="status"></p>
+      </form>
+    </section>
+
+    <section class="tt-card">
       <h2>Swap requests</h2>
       <p>Admins can approve or reject pending swaps from every department.</p>
       <a class="btn solid" href="swap-approvals.html">Open swap approvals</a>
