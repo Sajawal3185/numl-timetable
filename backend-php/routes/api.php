@@ -1,3 +1,4 @@
+
 <?php
 
 /*
@@ -50,18 +51,18 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
 });
 
 // --- department lists from a file (new in PHP) --------------------------------
-// The department's HOD or coordinator, or an admin (checked in the controller).
+// Coordinator of the department, or an admin (checked in the controller).
 Route::post('/departments/{departmentId}/import/{kind}', [DepartmentDataController::class, 'import'])
     ->whereNumber('departmentId')->whereIn('kind', DepartmentImport::KINDS)
-    ->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
+    ->middleware(['role:'.Roles::list(Roles::OPERATORS), 'throttle:imports']);
 
 // --- events (routers/events.py) -----------------------------------------------
 Route::prefix('events')->controller(EventController::class)->group(function () {
     Route::get('/', 'index')->middleware('jwt');
     Route::get('/{eventId}', 'show')->whereNumber('eventId')->middleware('jwt');
-    Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::put('/{eventId}', 'update')->whereNumber('eventId')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::delete('/{eventId}', 'destroy')->whereNumber('eventId')->middleware('role:'.Roles::list(Roles::ADMINS));
+    Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::OPERATORS));
+    Route::put('/{eventId}', 'update')->whereNumber('eventId')->middleware('role:'.Roles::list(Roles::OPERATORS));
+    Route::delete('/{eventId}', 'destroy')->whereNumber('eventId')->middleware('role:'.Roles::list(Roles::OPERATORS));
 });
 
 // --- signup and forgot password (#93's routers/signup.py), all public ------------
@@ -83,8 +84,9 @@ Route::get('/health', HealthController::class);
 
 // --- makeup classes (routers/makeup.py) --------------------------------------
 Route::prefix('makeup')->controller(MakeupController::class)->group(function () {
-    Route::post('/find-slots', 'findSlots')->middleware('role:'.Roles::list(Roles::STAFF));
-    Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::STAFF));
+    // Teachers can book for themselves; coordinators/admins can book for others.
+    Route::post('/find-slots', 'findSlots')->middleware('role:'.Roles::TEACHER.','.Roles::list(Roles::OPERATORS));
+    Route::post('/', 'store')->middleware('role:'.Roles::TEACHER.','.Roles::list(Roles::OPERATORS));
     Route::get('/', 'index')->middleware('jwt');
 });
 
@@ -101,12 +103,12 @@ Route::controller(RoomController::class)->group(function () {
     Route::get('/rooms', 'index')->middleware('jwt');
     Route::get('/rooms/empty', 'empty')->middleware('jwt');   // before /rooms/{roomId}
     Route::get('/rooms/{roomId}', 'show')->whereNumber('roomId')->middleware('jwt');
-    Route::post('/rooms', 'store')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::put('/rooms/{roomId}', 'update')->whereNumber('roomId')->middleware('role:'.Roles::list(Roles::ADMINS));
+    Route::post('/rooms', 'store')->middleware('role:'.Roles::list(Roles::OPERATORS));
+    Route::put('/rooms/{roomId}', 'update')->whereNumber('roomId')->middleware('role:'.Roles::list(Roles::OPERATORS));
     Route::get('/departments', 'departments')->middleware('jwt');
     Route::get('/courses', 'courses')->middleware('jwt');
     Route::get('/sections', 'sections')->middleware('jwt');   // new in PHP
-    Route::put('/sections/{sectionId}', 'updateSection')->whereNumber('sectionId')->middleware('role:'.Roles::list(Roles::ADMINS));   // new in PHP
+    Route::put('/sections/{sectionId}', 'updateSection')->whereNumber('sectionId')->middleware('role:'.Roles::list(Roles::OPERATORS));   // new in PHP
     Route::get('/teachers', 'teachers')->middleware('jwt');   // new in PHP
 });
 
@@ -114,6 +116,7 @@ Route::controller(RoomController::class)->group(function () {
 Route::prefix('swap-requests')->controller(SwapController::class)->group(function () {
     Route::post('/', 'store')->middleware('role:'.Roles::TEACHER);
     Route::get('/', 'index')->middleware('role:'.Roles::list(Roles::STAFF));
+    // HOD retains permission to approve/reject swap requests.
     Route::post('/{swapId}/approve', 'approve')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::post('/{swapId}/reject', 'reject')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
@@ -121,9 +124,10 @@ Route::prefix('swap-requests')->controller(SwapController::class)->group(functio
 
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
-Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
-// One class by hand (new in PHP): the department's HOD or coordinator, or an admin (checked in the controller).
-Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::list(Roles::ADMINS))->group(function () {
+Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::OPERATORS), 'throttle:imports']);
+
+// Manual timetable editing is restricted to coordinators and admins.
+Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::list(Roles::OPERATORS))->group(function () {
     Route::post('/timetable', 'store');
     Route::put('/timetable/{entryId}', 'update')->whereNumber('entryId');
     Route::delete('/timetable/{entryId}', 'destroy')->whereNumber('entryId');

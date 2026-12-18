@@ -23,16 +23,17 @@
 
   /* Which pages each role may open. The nav, the guard and the README all
      follow this one list. */
-  const NAV_ITEMS = [
-    { href: P.timetable, label: "My Timetable", roles: ["teacher", "hod", "coordinator"] },
-    { href: P.swaps, label: "Swap Requests", roles: ["teacher"] },
-    { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
-    { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
-    { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "hod", "coordinator", "admin"] },
-    { href: P.department, label: "Department", roles: ["hod", "coordinator", "admin"] },
-    { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
-    { href: P.admin, label: "Admin", roles: ["admin"] }
-  ];
+
+const NAV_ITEMS = [
+  { href: P.timetable, label: "My Timetable", roles: ["teacher", "hod", "coordinator"] },
+  { href: P.swaps, label: "Swap Requests", roles: ["teacher"] },
+  { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
+  { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "coordinator", "admin"] },
+  { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "coordinator", "admin"] },
+  { href: P.department, label: "Department", roles: ["coordinator", "admin"] },
+  { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
+  { href: P.admin, label: "Admin", roles: ["admin"] }
+];
 
   const ROLE_LABEL = { student: "Student", teacher: "Teacher", hod: "HOD", coordinator: "Coordinator", admin: "Admin" };
 
