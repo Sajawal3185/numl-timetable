@@ -35,6 +35,8 @@
     { href: P.department, label: "Department", roles: ["coordinator", "admin"] },
     { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
     // R23-R28 (web_hod.docx): the HOD appoints and removes the coordinator.
+    // R49 (web_hod.docx): the coordinator's drafts wait here; an admin may decide them too (Q5)
+    { href: P.review, label: "Timetable Review", roles: ["hod", "admin"] },
     { href: P.coordinators, label: "Coordinator Management", roles: ["hod"] },
     { href: P.admin, label: "Admin", roles: ["admin"] }
   ];

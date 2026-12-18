@@ -58,6 +58,7 @@ window.TT_CONFIG = Object.freeze({
         deptTimetable: "dept-timetable.html",
         emptyRooms: "empty-rooms.html",
         coordinators: "coordinator-management.html",
+        review: "timetable-review.html",
         admin: "admin.html"
     }),
 
