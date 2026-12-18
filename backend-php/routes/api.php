@@ -50,7 +50,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
 });
 
 // --- department lists from a file (new in PHP) --------------------------------
-// The department's HOD or coordinator, or an admin (checked in the controller).
+// The department's coordinator, or an admin (checked in the controller). Not the HOD (Roles::ADMINS).
 Route::post('/departments/{departmentId}/import/{kind}', [DepartmentDataController::class, 'import'])
     ->whereNumber('departmentId')->whereIn('kind', DepartmentImport::KINDS)
     ->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
@@ -122,7 +122,7 @@ Route::prefix('swap-requests')->controller(SwapController::class)->group(functio
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
 Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
-// One class by hand (new in PHP): the department's HOD or coordinator, or an admin (checked in the controller).
+// One class by hand (new in PHP): the department's coordinator, or an admin (checked in the controller). Not the HOD.
 Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::list(Roles::ADMINS))->group(function () {
     Route::post('/timetable', 'store');
     Route::put('/timetable/{entryId}', 'update')->whereNumber('entryId');

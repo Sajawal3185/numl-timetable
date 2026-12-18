@@ -84,7 +84,7 @@ class TimetableController extends Controller
 
     /**
      * Upload a department timetable (.xlsx, .xls, .csv or .pdf). An admin for any
-     * department; a HOD or coordinator for their own only.
+     * department; a coordinator for their own only. Never the HOD (R1).
      * dry_run=true (the default) only previews: nothing is saved. With
      * dry_run=false the classes are split into sections, courses, teachers and
      * rooms and saved in one transaction (all or nothing).
