@@ -64,7 +64,7 @@ class TimetableImportTest extends TestCase
 
     public function test_import_for_real_then_again(): void
     {
-        $this->asRole('coordinator', ['department_id' => $this->dept->id]);   // R1: was the HOD
+        $this->asRole('admin');   // R8/Q5: a live import is an admin's; a coordinator's saves to a draft (TimetableDraftTest)
         $send = fn () => $this->upload(['department_code' => 'SE', 'dry_run' => 'false'], 'se.xlsx', Workbooks::apiFlat())->assertOk()->json();
 
         $first = $send();
