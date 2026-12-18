@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Room;
 use App\Models\Section;
 use App\Models\Teacher;
+use App\Support\Roles;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -59,7 +60,10 @@ class SectionStudentCountTest extends TestCase
         }
         $this->assertNull($this->section->fresh()->student_count);
 
-        $this->asRole('hod', ['department_id' => $this->se->id]);
+        $this->asRole('hod', ['department_id' => $this->se->id]);   // Q7 (web_hod.docx): no sections for the HOD
+        $this->putJson("/api/sections/{$this->section->id}", ['student_count' => 40])->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
+        $this->assertNull($this->section->fresh()->student_count);
+        $this->asRole('coordinator', ['department_id' => $this->se->id]);
         $this->putJson("/api/sections/{$this->section->id}", ['student_count' => 40])->assertOk();
         $this->asRole('admin');
         $this->putJson("/api/sections/{$this->section->id}", ['student_count' => 41])->assertOk();

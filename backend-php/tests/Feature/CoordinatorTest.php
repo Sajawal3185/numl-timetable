@@ -8,6 +8,7 @@ use App\Models\Room;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Rules\PersonName;
+use App\Support\Roles;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -247,14 +248,20 @@ class CoordinatorTest extends TestCase
 
     // ------------------------------------------------------------ events
 
-    public function test_coordinator_and_hod_manage_their_departments_events(): void
+    public function test_coordinator_manages_their_departments_events_and_the_hod_does_not(): void
     {
         $theirs = Event::create(['title' => 'CS day', 'event_type' => 'department', 'start_date' => '2026-12-10', 'department_id' => $this->cs->id]);
         $everyone = Event::create(['title' => 'Winter break', 'event_type' => 'holiday', 'start_date' => '2026-12-20']);
         $event = ['title' => 'SE seminar', 'event_type' => 'department', 'start_date' => '2026-12-12'];
         $refused = ['detail' => "You can only manage your own department's events"];
 
-        foreach (['coordinator' => $this->coordinator, 'hod' => User::factory()->hod()->create(['department_id' => $this->se->id])] as $who) {
+        // Q7 (web_hod.docx, decided 18 Dec): the HOD has no events. Every write is the shared 403.
+        $this->asUser(User::factory()->hod()->create(['department_id' => $this->se->id]));
+        $this->postJson('/api/events', [...$event, 'department_id' => $this->se->id])->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
+        $this->putJson("/api/events/{$theirs->id}", ['title' => 'x'])->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
+        $this->deleteJson("/api/events/{$everyone->id}")->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
+
+        foreach (['coordinator' => $this->coordinator] as $who) {
             $this->asUser($who);
             $id = $this->postJson('/api/events', [...$event, 'department_id' => $this->se->id])->assertCreated()->json('id');
             $this->putJson("/api/events/$id", ['title' => 'SE seminar (moved)'])->assertOk();

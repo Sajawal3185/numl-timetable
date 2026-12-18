@@ -176,11 +176,20 @@ console.log("1. The coordinator's department page");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
-console.log("2. A HOD: uploads, rooms and events, no staff");
+console.log("2. A HOD: no Department page (Q7, web_hod.docx: no rooms, events, sections or uploads)");
 {
   const hod = await login("new.teacher@numl.edu.pk", "teacher-pass-1");
-  const { d } = await open("timetable/department.html", hod, { side: "timetable", wait: 2000 });
-  check($(d, "dpTabStaff").hidden && !$(d, "dpUploads").hidden, "no Staff tab; Uploads opens");
+  const { d, errors } = await open("timetable/department.html", hod, { side: "timetable", wait: 2000 });
+  check(/not available for your role/.test(text(d, "ttGate")) && $(d, "ttMain").hidden, "a HOD gets the refusal card");
+  check(![...d.querySelectorAll(".tt-nav-links a")].some((a) => a.textContent === "Department"), "and no Department link");
+  check(errors.length === 0, "no page errors " + errors.join("; "));
+  // and the API refuses every write the page used to offer the HOD
+  const writes = await Promise.all([
+    api("POST", "/api/rooms", hod.token, { name: "HOD-ROOM", capacity: 30 }),
+    api("POST", "/api/events", hod.token, { title: "HOD event", event_type: "deadline", start_date: "2026-12-30", department_id: se.id }),
+    api("PUT", "/api/sections/" + (await api("GET", "/api/sections?department_id=" + se.id, hod.token)).data[0].id, hod.token, { student_count: 50 })
+  ]);
+  check(writes.every((r) => r.status === 403), "rooms, events, sections: 403 for the HOD: " + writes.map((r) => r.status).join());
 
   // The API refuses a HOD the staff endpoints too, not only the hidden tab.
   const teachers = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data;
