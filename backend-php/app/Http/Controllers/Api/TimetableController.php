@@ -15,6 +15,7 @@ use App\Services\TimetableImport\SheetReader;
 use App\Services\TimetableImport\TimetableLoader;
 use App\Services\TimetableImport\TimetableParser;
 use App\Services\TimetableImport\TimetableRow;
+use App\Services\UploadCategory;
 use App\Support\DayTime;
 use App\Support\DryRun;
 use App\Support\OwnSection;
@@ -133,6 +134,8 @@ class TimetableController extends Controller
         }
 
         $parsed = TimetableParser::parse($sheets, $code);
+        // A teachers, courses, sections or rooms list is not a timetable, whatever the request says.
+        UploadCategory::assertMatches('timetable', $sheets, $code, $parsed->rows !== []);
         [$good, $validationIssues] = TimetableParser::validate($parsed->rows);
         $issues = [...$parsed->issues, ...$validationIssues];
 
