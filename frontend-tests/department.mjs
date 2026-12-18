@@ -147,13 +147,14 @@ console.log("1. The coordinator's department page");
   submit(w, $(d, "dpRoomForm"));
   await until(() => !!rowOf(d, "dpRoomsTable", "SE-LAB-9"));
   const lab = rowOf(d, "dpRoomsTable", "SE-LAB-9");
-  check(!!lab && lab.cells[4].textContent === "SE", "the new room is SE's");
+  check(!!lab && lab.cells.length === 5 && ![...$(d, "dpRoomsTable").querySelectorAll("th")].some((th) => th.textContent.trim() === "Belongs to"),
+    "the Rooms table has no Belongs to column");
   lab.querySelector("input[type=number]").value = "35";
   buttonIn(lab, "Save").click();
   await until(() => /SE-LAB-9 saved/.test(text(d, "dpRoomsMsg")));
   const rooms = (await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data;
   check(rooms.find((r) => r.name === "SE-LAB-9").capacity === 35, "capacity saved: 35");
-  const shared = rows(d, "dpRoomsTable").find((tr) => tr.cells[4].textContent === "Shared");
+  const shared = rows(d, "dpRoomsTable").find((tr) => tr.classList.contains("dp-shared"));
   check(!shared || !shared.querySelector("input"), "shared rooms are read-only for a coordinator");
 
   // events: add, then delete

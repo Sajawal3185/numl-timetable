@@ -584,7 +584,7 @@
     $("dpRoomsEmpty").hidden = rooms.length > 0;
     const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
     const fill = (t, rows) => {
-      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
+      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", ""]));
       t.appendChild(el("tbody", {}, rows.map(roomRow)));
     };
     if (current.length) fill(tableEl, current);
@@ -593,11 +593,10 @@
 
   function roomRow(r) {
     const own = r.department_id === dept.id;
-    const belongs = own ? dept.code : "Shared";
     if (!own && !isAdmin) {   // shared: every department may use it, an admin changes it
       return el("tr", { className: "dp-shared" }, [
         el("td", {}, [el("strong", { text: r.name })]),
-        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell(belongs), cell("")
+        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell("")
       ]);
     }
     const cap = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Unknown",
@@ -622,7 +621,7 @@
     }
     return el("tr", {}, [
       el("td", {}, [el("strong", { text: r.name })]),
-      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), cell(belongs), actions
+      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), actions
     ]);
   }
 
