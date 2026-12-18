@@ -40,7 +40,7 @@ class AdminUserController extends Controller
     private const STAFF_ROLES = Roles::DEPARTMENT_STAFF;
 
     /** Roles that teach, so they need a teacher record. A coordinator may not teach. */
-    private const TEACHING_ROLES = [Roles::TEACHER, Roles::HOD];
+    private const TEACHING_ROLES = Roles::TEACHING;   // coordinators teach too (Q6, 18 Dec)
 
     private const ROLL_TAKEN = 'That roll number belongs to another account';
 

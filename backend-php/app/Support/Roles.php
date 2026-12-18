@@ -62,6 +62,14 @@ final class Roles
     /** Roles a HOD or coordinator account can be moved between (never student or admin). */
     public const DEPARTMENT_STAFF = [self::TEACHER, self::HOD, self::COORDINATOR];
 
+    /**
+     * Roles that teach classes (a teacher record of their own): they request
+     * swaps and makeups, and accept or decline a swap of their class. The HOD
+     * "works exactly as a normal teacher" there (web_hod.docx R33, R40) and
+     * coordinators teach too (Q6, 18 Dec).
+     */
+    public const TEACHING = [self::TEACHER, self::HOD, self::COORDINATOR];
+
     /** The one 403 message every role check uses (test_role_checks.py). */
     public const DENIED = 'You do not have permission for this action';
 
