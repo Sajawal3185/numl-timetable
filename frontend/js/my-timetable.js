@@ -38,10 +38,20 @@
   const msg = $("ttMsg");
   const week = $("ttWeek");
 
-  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  const WEEKDAYS = DAYS.slice(0, 5);   // the week shown: no Saturday or Sunday
-  const dayIndex = (d) => { const i = DAYS.indexOf(d); return i === -1 ? 99 : i; };
-  const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]; // Sunday removed
+const WEEKDAYS = DAYS.slice(0, 5);
+
+// known: accept Saturday again
+const known = (x) => DAYS.includes(x.day_of_week);
+
+// later makeups: don't filter by WEEKDAYS
+const later = shown.filter((m) => dateOf(m) > weekEnd)
+  .sort(/* same as before */);
+
+// columns: Mon–Fri always, Saturday only if it has a class
+const shownDays = DAYS.filter((d) =>
+  WEEKDAYS.includes(d) || all.some((x) => x.item.day_of_week === d));
+shownDays.forEach((day) => { ... });
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
