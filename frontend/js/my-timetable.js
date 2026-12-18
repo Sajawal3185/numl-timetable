@@ -38,26 +38,10 @@
   const msg = $("ttMsg");
   const week = $("ttWeek");
 
-<<<<<<< Updated upstream
-const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]; // Sunday removed
-const WEEKDAYS = DAYS.slice(0, 5);
-
-// known: accept Saturday again
-const known = (x) => DAYS.includes(x.day_of_week);
-
-// later makeups: don't filter by WEEKDAYS
-const later = shown.filter((m) => dateOf(m) > weekEnd)
-  .sort(/* same as before */);
-
-// columns: Mon–Fri always, Saturday only if it has a class
-const shownDays = DAYS.filter((d) =>
-  WEEKDAYS.includes(d) || all.some((x) => x.item.day_of_week === d));
-shownDays.forEach((day) => { ... });
-=======
-  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; // Sunday is never shown
-const dayIndex = (d) => { const i = DAYS.indexOf(d); return i === -1 ? 99 : i; };
-const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
->>>>>>> Stashed changes
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const WEEKDAYS = DAYS.slice(0, 5);   // the week shown: no Saturday or Sunday
+  const dayIndex = (d) => { const i = DAYS.indexOf(d); return i === -1 ? 99 : i; };
+  const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -242,20 +226,12 @@ const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
     // a status would be a broken answer: left out, not guessed at.
     .filter((m) => m.status === "scheduled")
     .map((m) => (dateOf(m) ? { ...m, day_of_week: weekdayOf(dateOf(m)) } : m));   // the date decides the column
-<<<<<<< Updated upstream
   const thisWeek = shown.filter((m) => !dateOf(m) || (dateOf(m) >= weekStart && dateOf(m) <= weekEnd));
   const later = shown.filter((m) => WEEKDAYS.includes(m.day_of_week) && dateOf(m) > weekEnd)
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.start_time).localeCompare(String(b.start_time)));
 
   // A day name the grid doesn't know would be dropped from it; it isn't counted either.
   const known = (x) => WEEKDAYS.includes(x.day_of_week);
-=======
- const later = shown.filter((m) => dateOf(m) > weekEnd)
-  .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.start_time).localeCompare(String(b.start_time)));
-
-// A day name the grid doesn't know (Sunday, or a typo) is dropped from it and isn't counted.
-const known = (x) => DAYS.includes(x.day_of_week);
->>>>>>> Stashed changes
   const weekly = entries.filter(known);
   const all = weekly.map((e) => ({ item: e, makeup: false }))
     .concat(thisWeek.filter(known).map((m) => ({ item: m, makeup: true })))
@@ -276,16 +252,8 @@ const known = (x) => DAYS.includes(x.day_of_week);
     return box;
   }
 
-<<<<<<< Updated upstream
   week.replaceChildren();
   WEEKDAYS.forEach((day) => {
-=======
-  // Monday to Friday always; Saturday and Sunday only when they have classes or are today.
-  const shownDays = DAYS.filter((d) => d === todayName || all.some((x) => x.item.day_of_week === d) || dayIndex(d) < 5);
-
-week.replaceChildren();
-shownDays.forEach((day) => {
->>>>>>> Stashed changes
     const col = el("section", "tt-day" + (day === todayName ? " today" : ""));
     col.setAttribute("aria-label", day);
     col.appendChild(el("h2", null, day === todayName ? day + " (today)" : day));

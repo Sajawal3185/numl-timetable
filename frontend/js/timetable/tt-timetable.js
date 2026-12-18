@@ -81,34 +81,18 @@
     return TT.el("article", { className: "tt-class" + (isMakeup ? " makeup" : "") }, lines);
   }
 
-<<<<<<< Updated upstream
   // Monday to Friday only: weekend classes are neither shown nor counted.
   const weekdays = TT.DAYS.slice(0, 5);
   const onWeekday = (x) => weekdays.includes(x.day_of_week);
   entries = entries.filter(onWeekday);
   makeups = makeups.filter(onWeekday);
-=======
-  // Monday to Saturday are known; Sunday is dropped. Saturday shows only when it has a class.
-  const knownDays = TT.DAYS.slice(0, 6);
-  const onKnownDay = (x) => knownDays.includes(x.day_of_week);
-  entries = entries.filter(onKnownDay);
-  makeups = makeups.filter(onKnownDay);
->>>>>>> Stashed changes
 
   const all = entries.map((e) => ({ item: e, makeup: false }))
     .concat(makeups.map((m) => ({ item: m, makeup: true })))
     .sort((a, b) => TT.byDayTime(a.item, b.item));
 
-  const shownDays = knownDays.filter((d, i) =>
-    i < 5 || all.some((x) => x.item.day_of_week === d));
-
   TT.clear(week);
-<<<<<<< Updated upstream
   weekdays.forEach((day) => {
-=======
-  week.classList.toggle("weekdays", !shownDays.includes("Saturday"));
-  shownDays.forEach((day) => {
->>>>>>> Stashed changes
     const today = all.filter((x) => x.item.day_of_week === day);
     const col = TT.el("section", { className: "tt-day", attrs: { "aria-label": day } }, [
       TT.el("h2", { text: day })
