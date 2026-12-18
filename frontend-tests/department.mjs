@@ -110,12 +110,18 @@ console.log("1. The coordinator's department page");
   // Another file or kind after the check: the check no longer applies.
   chooseFile(w, d, "other.csv", "Section,Semester,Students\nBSSE-9Z,9,10\n");
   check($(d, "dpSave").disabled && !$(d, "dpReportCard"), "a new file closes Save and clears the report");
+  check(/Check file again/.test(text(d, "dpUploadMsg")), "a new file asks for Check file again: " + text(d, "dpUploadMsg"));
   chooseFile(w, d, "sections.csv", "Section,Semester,Students\nBSSE-9A,9,41\nBSSE-9B,9,0\n");
   submit(w, $(d, "dpUploadForm"));
   await until(() => !$(d, "dpSave").disabled);
   $(d, "dpKind").value = "courses";
   $(d, "dpKind").dispatchEvent(new w.Event("change"));
   check($(d, "dpSave").disabled && !$(d, "dpReportCard"), "another kind closes Save too");
+  check(/category changed.*Check file again/.test(text(d, "dpUploadMsg")), "a new category asks for Check file again: " + text(d, "dpUploadMsg"));
+  $(d, "dpSave").disabled = false;   // even if Save were switched on by hand, an unchecked choice is not sent
+  $(d, "dpSave").click();
+  await sleep(300);
+  check(/Check file again/.test(text(d, "dpUploadMsg")) && $(d, "dpSave").disabled, "Save does nothing for a choice that was not checked");
   $(d, "dpKind").value = "sections";
   $(d, "dpKind").dispatchEvent(new w.Event("change"));
   submit(w, $(d, "dpUploadForm"));
