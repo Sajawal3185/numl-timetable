@@ -46,7 +46,7 @@ final class SwapService
     }
 
     /**
-     * An admin, or the HOD or coordinator of the requester's department; never the
+     * An admin, or the coordinator of the requester's department; never the
      * requester themselves.
      */
     public static function canDecide(User $user, SwapRequest $swap): bool

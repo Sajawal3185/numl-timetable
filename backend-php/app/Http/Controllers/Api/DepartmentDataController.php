@@ -20,8 +20,8 @@ use Throwable;
  *   POST /api/departments/{id}/import/{kind}   kind: teachers, courses, sections or rooms
  *
  * Multipart form: file (.xlsx, .xls, .csv or .pdf, at most 10 MB) and dry_run
- * (default true: only a report, nothing saved). The department's HOD or
- * coordinator, or an admin. What each kind reads: DepartmentImport.
+ * (default true: only a report, nothing saved). The department's coordinator,
+ * or an admin (not the HOD since 18 Dec: two of the kinds are rooms and sections). What each kind reads: DepartmentImport.
  */
 class DepartmentDataController extends Controller
 {

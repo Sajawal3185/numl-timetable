@@ -27,8 +27,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /**
  * Rooms and reference data (backend/app/routers/rooms.py). Every endpoint needs
  * a login. A room belongs to one department or is shared (department_id null):
- * a HOD or coordinator creates and changes their own department's rooms, an
- * admin every room, shared ones included.
+ * the coordinator creates and changes their own department's rooms, an admin
+ * every room, shared ones included. Not the HOD (web_hod.docx, 18 Dec).
  */
 class RoomController extends Controller
 {
@@ -126,7 +126,7 @@ class RoomController extends Controller
         return new RoomResource($this->find($roomId));
     }
 
-    /** A HOD's or coordinator's room is their department's unless they say otherwise (and they can't). */
+    /** A coordinator's room is their department's unless they say otherwise (and they can't). */
     public function store(StoreRoomRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -217,8 +217,8 @@ class RoomController extends Controller
 
     /**
      * A section's student count (new in PHP): makeup classes pick rooms by it, and a
-     * section made by a timetable upload has none. The department's HOD or
-     * coordinator, or an admin. The sections list upload sets it for many at once.
+     * section made by a timetable upload has none. The department's coordinator,
+     * or an admin (not the HOD since 18 Dec). The sections list upload sets it for many at once.
      */
     public function updateSection(Request $request, int $sectionId): JsonResponse
     {

@@ -29,7 +29,7 @@ use InvalidArgumentException;
 
 /**
  * Makeup classes (backend/app/routers/makeup.py): find free slots, book one, list them.
- * Staff may search and book: a teacher for themselves, a HOD or coordinator for
+ * Staff may search and book: a teacher (or HOD) for themselves, a coordinator for
  * their department's teachers, an admin for anyone.
  */
 class MakeupController extends Controller
@@ -149,7 +149,7 @@ class MakeupController extends Controller
 
     /**
      * 403 unless the user may act for this teacher: themselves, their department's
-     * HOD or coordinator, or an admin.
+     * coordinator, or an admin. Not the HOD for others (R39, web_hod.docx).
      */
     private static function checkBooksFor(User $user, Teacher $teacher): void
     {

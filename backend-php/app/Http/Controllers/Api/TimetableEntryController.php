@@ -33,7 +33,8 @@ use Illuminate\Support\Facades\Log;
  *   PUT    /api/timetable/{id}       change any of its fields
  *   DELETE /api/timetable/{id}       remove it (and the swap requests about it)
  *
- * The department's HOD or coordinator, or an admin (any department). Every save
+ * The department's coordinator, or an admin (any department); never the HOD
+ * (R2-R4, web_hod.docx). Every save
  * is checked like a makeup booking (SchedulerRules::hardClashes against every
  * class and scheduled makeup): a teacher, room or section in two places at once
  * is refused with 409. The class's teacher and the section's students are told
