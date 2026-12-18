@@ -164,6 +164,7 @@ final class DepartmentImport
         foreach ($sheets as $sheet) {
             [$found, $headerRow] = $this->findHeader($sheet->cells);
             if ($found !== null) {
+                $this->refuseOtherKind($sheet->cells[$headerRow]);
                 $header = $found;
             } elseif ($header === null || ! $this->wideEnough($sheet->cells, $header)) {
                 $skipped[] = $sheet->name;
@@ -199,27 +200,60 @@ final class DepartmentImport
      * the top that have the needed columns, the one that names the most columns:
      * a title row like "Faculty" can name one column, the real header names more.
      */
-    private function findHeader(array $cells): array
+    private function findHeader(array $cells, ?string $kind = null): array
     {
+        $kind ??= $this->kind;
         $best = [null, null];
         foreach (array_slice($cells, 0, self::HEADER_SEARCH_ROWS) as $r => $row) {
             $map = [];
             foreach ($row as $c => $text) {
                 $name = trim(preg_replace('/[\s._:]+/', ' ', mb_strtolower((string) $text)));
-                foreach (self::COLUMNS[$this->kind] as $column => $aliases) {
+                foreach (self::COLUMNS[$kind] as $column => $aliases) {
                     if (! isset($map[$column]) && in_array($name, $aliases, true)) {
                         $map[$column] = $c;
                         break;
                     }
                 }
             }
-            if (array_diff(self::REQUIRED[$this->kind], array_keys($map)) === []
+            if (array_diff(self::REQUIRED[$kind], array_keys($map)) === []
                 && ($best[0] === null || count($map) > count($best[0]))) {
                 $best = [$map, $r];
             }
         }
 
         return $best;
+    }
+
+    /** What each kind is called in the message to the uploader. */
+    private const LABELS = ['teachers' => 'teachers', 'courses' => 'courses', 'sections' => 'sections', 'rooms' => 'rooms'];
+
+    /**
+     * "Name" alone fits teachers, sections and rooms, so a teachers file picked as
+     * "Sections list" would find its header and import every teacher as a section.
+     * Look at the header row that was found: if another kind recognises more of its
+     * columns (and has all of its own required ones), this is that kind's file.
+     * A tie is accepted, so a file that suits the picked kind never gets refused.
+     *
+     * @param  list<mixed>  $headerCells
+     */
+    private function refuseOtherKind(array $headerCells): void
+    {
+        $mine = count($this->findHeader([$headerCells])[0] ?? []);
+        $best = null;
+        $bestCount = $mine;
+        foreach (self::KINDS as $other) {
+            if ($other === $this->kind) {
+                continue;
+            }
+            $count = count($this->findHeader([$headerCells], $other)[0] ?? []);
+            if ($count > $bestCount) {
+                [$best, $bestCount] = [$other, $count];
+            }
+        }
+        if ($best !== null) {
+            abort(422, 'This file looks like a '.self::LABELS[$best].' list, not a '.self::LABELS[$this->kind]
+                .' list. Pick "'.ucfirst(self::LABELS[$best]).' list" in the dropdown, or choose the right file.');
+        }
     }
 
     private function wideEnough(array $cells, array $header): bool
