@@ -77,6 +77,23 @@ class DepartmentImportTest extends TestCase
             ->assertJsonPath('issues.0.message', 'No header row found: near the top, a row needs a column called "room"');
     }
 
+    public function test_upload_rejects_a_file_that_identifies_as_another_list_category(): void
+    {
+        $this->asCoordinator();
+
+        $this->send('courses', "Teacher Name,Email\nDr. Ali,ali@numl.edu.pk\n")
+            ->assertStatus(422)
+            ->assertExactJson(['detail' => 'This file appears to contain a teachers list, but you selected courses. Choose the matching file category.']);
+
+        $this->send('rooms', "Code,Title,Credit Hours\nSE101,Software Design,3\n")
+            ->assertStatus(422)
+            ->assertExactJson(['detail' => 'This file appears to contain a courses list, but you selected rooms. Choose the matching file category.']);
+
+        $this->send('teachers', "Section,Semester,Students\nBSSE-5A,5,45\n")
+            ->assertStatus(422)
+            ->assertExactJson(['detail' => 'This file appears to contain a sections list, but you selected teachers. Choose the matching file category.']);
+    }
+
     // ------------------------------------------------------------ dry run
 
     public function test_a_dry_run_reports_and_saves_nothing(): void

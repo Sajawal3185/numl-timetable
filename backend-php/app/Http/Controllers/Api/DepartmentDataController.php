@@ -6,6 +6,7 @@ use App\Exceptions\UnreadableFile;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Services\DepartmentImport;
+use App\Services\UploadCategoryDetector;
 use App\Services\TimetableImport\SheetReader;
 use App\Support\DryRun;
 use App\Support\Roles;
@@ -60,6 +61,11 @@ class DepartmentDataController extends Controller
             // The library's own message can hold server paths: it goes to the log only.
             Log::warning('Import: file not readable', ['file' => $originalName, 'error' => $e->getMessage()]);
             abort(400, SheetReader::UNREADABLE);
+        }
+
+        $detected = UploadCategoryDetector::detect($sheets);
+        if ($detected !== null && $detected !== $kind) {
+            abort(422, "This file appears to contain a $detected list, but you selected $kind. Choose the matching file category.");
         }
 
         return response()->json(DepartmentImport::run($kind, $department, $sheets, $request->user(), $dryRun));
