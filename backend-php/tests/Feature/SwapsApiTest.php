@@ -175,7 +175,10 @@ class SwapsApiTest extends TestCase
         // owners, sections and rooms stay put: only the time moved
         $this->assertNotSame($a->teacher_id, $b->teacher_id);
         $this->assertNotSame($a->room_id, $b->room_id);
-        $this->assertSame(3, Notification::where('type', 'swap_approved')->count());
+        // both teachers and the student, and R41 (web_hod.docx): the department's HOD, once
+        $this->assertSame(4, Notification::where('type', 'swap_approved')->count());
+        $this->assertSame(1, Notification::where('type', 'swap_approved')->where('user_id', $this->users['hod']->id)->count());
+        $this->assertSame(0, Notification::where('user_id', $this->users['hod_cs']->id)->count());
         // cannot be decided twice
         $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409)
             ->assertExactJson(['detail' => 'Swap request is already approved']);
