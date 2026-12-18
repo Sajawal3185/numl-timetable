@@ -351,7 +351,13 @@
       return;
     }
     const replace = kind === "timetable" && $("dpReplace").checked;
-    if (!dryRun && replace && !window.confirm("Replace " + dept.code + "'s timetable? The " + checkedRemoves +
+    // R8, Q2 (web_hod.docx): a coordinator's timetable upload goes to the department's draft
+    const toDraft = kind === "timetable" && !isAdmin;
+    if (!dryRun && replace && toDraft && !window.confirm("Replace the classes in " + dept.code + "'s draft with the " +
+      "classes in " + file.name + "? The live timetable stays as it is until the HOD approves the draft.")) {
+      return;
+    }
+    if (!dryRun && replace && !toDraft && !window.confirm("Replace " + dept.code + "'s timetable? The " + checkedRemoves +
       " classes now in it are removed (and the swap requests about them), then the " +
       "classes in " + file.name + " are loaded. Teachers and students see the new timetable at once.")) {
       return;
@@ -418,7 +424,9 @@
         savable ? "" : "error");
     } else {
       checkedFile = null;
-      msg("dpUploadMsg", "Saved " + what + ".", "ok");
+      msg("dpUploadMsg", report.draft_id
+        ? "Saved " + what + " to draft #" + report.draft_id + ". Nothing is live yet: check it on Department Timetable and send it to the HOD."
+        : "Saved " + what + ".", "ok");
       if (kind === "timetable") useCache = null;   // the classes changed: work out again what they use
       if (kind === "rooms" || kind === "timetable") loadRooms();
       if (kind === "sections" || kind === "timetable") loadSections();
@@ -433,9 +441,14 @@
     if (kind === "timetable") {
       lines.push(r.rows_valid + " of " + r.rows_parsed + " classes can be loaded" +
         (r.sheets_read && r.sheets_read.length ? ", from " + r.sheets_read.length + " sheet" + (r.sheets_read.length === 1 ? "" : "s") : "") + ".");
-      if (r.replace && r.dry_run) {
-        lines.push("Replace: saving first removes the " + r.entries_to_remove + " classes now in " + dept.code +
-          "'s timetable, and the swap requests about them. Classes this file doesn't have are gone after that.");
+      if (r.replace && !r.dry_run && !isAdmin) {   // a coordinator's: into the draft (R8)
+        lines.push("Replaced in the draft: " + r.entries_removed + " classes dropped from it. Live is unchanged until the HOD approves.");
+      } else if (r.replace && r.dry_run) {
+        lines.push(isAdmin
+          ? "Replace: saving first removes the " + r.entries_to_remove + " classes now in " + dept.code +
+            "'s timetable, and the swap requests about them. Classes this file doesn't have are gone after that."
+          : "Replace: the draft keeps only this file's classes (the " + r.entries_to_remove + " in it now are dropped from it). " +
+            "Live changes only when the HOD approves the draft; then, as below:");
         // A server that cleans up after a replace lists the sections that go (an older one sends nothing).
         const gone = r.sections_to_remove || [];
         if (gone.length) {
@@ -460,7 +473,8 @@
       }
       if (!r.dry_run) {
         const rooms = r.rooms_created || [];
-        lines.push(r.entries_created + " classes added, " + r.entries_skipped_existing + " were already there. New: " +
+        lines.push(r.entries_created + " classes added" + (r.draft_id ? " to draft #" + r.draft_id : "") + ", " +
+          r.entries_skipped_existing + " were already there. New: " +
           r.sections_created + " sections, " + r.courses_created + " courses, " + r.teachers_created + " teachers, " +
           rooms.length + " rooms" + (rooms.length ? " (" + rooms.join(", ") + ": set their capacity under Rooms)" : "") + ".");
       }

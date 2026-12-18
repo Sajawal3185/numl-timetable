@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\SignupController;
 use App\Http\Controllers\Api\SwapController;
 use App\Http\Controllers\Api\TimetableController;
+use App\Http\Controllers\Api\TimetableDraftController;
 use App\Http\Controllers\Api\TimetableEntryController;
 use App\Services\DepartmentImport;
 use App\Support\Roles;
@@ -134,9 +135,27 @@ Route::prefix('swap-requests')->controller(SwapController::class)->group(functio
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
 Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
-// One class by hand (new in PHP): the department's coordinator, or an admin (checked in the controller). Not the HOD.
+// One class by hand, live (new in PHP): an admin. A coordinator gets 403 naming the draft (R8, Q2;
+// checked in the controller, so the message is that one). Not the HOD.
 Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::list(Roles::ADMINS))->group(function () {
     Route::post('/timetable', 'store');
     Route::put('/timetable/{entryId}', 'update')->whereNumber('entryId');
     Route::delete('/timetable/{entryId}', 'destroy')->whereNumber('entryId');
+});
+// Timetable drafts (web_hod.docx R5, R8-R22; Q2, Q3, Q5): the coordinator changes and sends,
+// the department's HOD (or an admin) approves or rejects. Teachers and students: none (R22).
+Route::prefix('timetable-drafts')->controller(TimetableDraftController::class)->group(function () {
+    $readers = 'role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]);
+    $editors = 'role:'.Roles::list([Roles::COORDINATOR, Roles::ADMIN]);   // R5: not the HOD
+    $deciders = 'role:'.Roles::list([Roles::HOD, Roles::ADMIN]);          // R19: not the coordinator
+    Route::get('/', 'index')->middleware($readers);
+    Route::get('/{draftId}', 'show')->whereNumber('draftId')->middleware($readers);
+    Route::post('/', 'store')->middleware($editors);
+    Route::post('/{draftId}/entries', 'addEntry')->whereNumber('draftId')->middleware($editors);
+    Route::put('/{draftId}/entries/{entryId}', 'updateEntry')->whereNumber(['draftId', 'entryId'])->middleware($editors);
+    Route::delete('/{draftId}/entries/{entryId}', 'removeEntry')->whereNumber(['draftId', 'entryId'])->middleware($editors);
+    Route::post('/{draftId}/submit', 'submit')->whereNumber('draftId')->middleware($editors);
+    Route::post('/{draftId}/discard', 'discard')->whereNumber('draftId')->middleware($editors);
+    Route::post('/{draftId}/approve', 'approve')->whereNumber('draftId')->middleware($deciders);
+    Route::post('/{draftId}/reject', 'reject')->whereNumber('draftId')->middleware($deciders);
 });
