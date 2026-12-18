@@ -132,7 +132,11 @@ class DemoSeedTest extends TestCase
         $sid = $this->postJson('/api/swap-requests', ['entry_id' => $entry('BSSE-5A', 'Wednesday', '10:00'), 'target_entry_id' => $entry('BSSE-5B', 'Wednesday', '08:30')])
             ->assertCreated()->json('id');
         $this->asUser($this->user('hod-100301'));
-        $this->postJson("/api/swap-requests/$sid/approve")->assertOk()->assertJsonPath('status', 'approved');
+$this->postJson("/api/swap-requests/$sid/approve")->assertForbidden();
+$this->assertDatabaseHas('swap_requests', [
+    'id' => $sid,
+    'status' => 'pending',
+]);
     }
 
     // ------------------------------------------------------------ the commands
