@@ -20,7 +20,11 @@ class MakeupClass extends Model
     protected $fillable = [
         'course_id', 'section_id', 'teacher_id', 'room_id', 'class_date', 'day_of_week',
         'start_time', 'end_time', 'reason', 'status', 'created_by',
+        'decided_by', 'decided_at', 'decision_note',
     ];
+
+    /** requested -> scheduled | rejected | cancelled; scheduled -> cancelled (R38, Q11). */
+    public const STATUSES = ['requested', 'scheduled', 'rejected', 'cancelled'];
 
     protected function casts(): array
     {
@@ -32,6 +36,8 @@ class MakeupClass extends Model
             'class_date' => 'date',
             'active_slot' => 'integer',
             'created_by' => 'integer',
+            'decided_by' => 'integer',
+            'decided_at' => 'datetime',
             'created_at' => 'datetime',
         ];
     }
