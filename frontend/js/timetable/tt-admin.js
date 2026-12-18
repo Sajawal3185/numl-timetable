@@ -13,6 +13,12 @@
                           PUT  /api/admin/users/{id}  {teacher_id}   links the new account
       "Create account" on a row fills the form; once the account is made it
       is linked to that teacher, so their classes show when they log in.
+   4. Accounts linked to a different teacher:
+                          GET  /api/teachers           every teacher record (+ user_id for an admin)
+                          GET  /api/admin/users?role=  the teacher, HOD and coordinator accounts
+      Lists every account whose name differs from its linked teacher record's
+      name (titles like Dr. / Mr. and dots ignored), with a link to fix it on
+      Department > Staff.
    ========================================================================== */
 (async function () {
   "use strict";
@@ -101,6 +107,64 @@
   }
   loadUnlinked();
 
+  // 4. Accounts linked to a different teacher
+  const TITLES = /^(dr|mr|mrs|ms|miss|prof|engr|sir|madam)\b\.?\s*/;
+  function plainName(n) {
+    let s = String(n || "").toLowerCase().replace(/[.,]/g, " ").replace(/\s+/g, " ").trim();
+    while (TITLES.test(s)) s = s.replace(TITLES, "").trim();
+    return s;
+  }
+
+  async function staffAccounts() {
+    const all = [];
+    for (const role of ["teacher", "hod", "coordinator"]) {
+      for (let skip = 0; ; skip += 200) {
+        const page = await api.request("GET", "/api/admin/users", { query: { role, skip, limit: 200 } });
+        all.push(...page);
+        if (page.length < 200) break;
+      }
+    }
+    return all;
+  }
+
+  async function loadMismatches() {
+    const table = $("adMismatchTable");
+    TT.clear(table);
+    let teachers, users;
+    try {
+      [teachers, users] = await Promise.all([api.request("GET", "/api/teachers"), staffAccounts()]);
+    } catch (err) {
+      $("adMismatchMsg").textContent = "Could not check the links: " + err.message;
+      $("adMismatchMsg").className = "form-msg error";
+      return;
+    }
+    const teacherById = {};
+    teachers.forEach((t) => { teacherById[t.id] = t; });
+    const rows = users.filter((u) => u.teacher_id != null && teacherById[u.teacher_id]
+      && plainName(u.name) !== plainName(teacherById[u.teacher_id].name));
+
+    $("adMismatchEmpty").hidden = rows.length > 0;
+    table.parentElement.hidden = rows.length === 0;
+    if (!rows.length) return;
+    table.appendChild(TT.el("thead", {}, [TT.el("tr", {}, [
+      TT.el("th", { text: "Account" }), TT.el("th", { text: "Login ID" }), TT.el("th", { text: "Linked to teacher" }),
+      TT.el("th", { text: "Department" }), TT.el("th", { text: "" })
+    ])]));
+    const body = TT.el("tbody");
+    rows.forEach((u) => {
+      const t = teacherById[u.teacher_id];
+      body.appendChild(TT.el("tr", {}, [
+        TT.el("td", {}, [TT.el("strong", { text: "\u26a0 " + u.name })]),
+        TT.el("td", { text: u.identifier }),
+        TT.el("td", { text: t.name }),
+        TT.el("td", { text: deptName[u.department_id] || "-" }),
+        TT.el("td", {}, [TT.el("a", { className: "btn small solid", text: "Fix on Department", attrs: { href: "department.html" } })])
+      ]));
+    });
+    table.appendChild(body);
+  }
+  loadMismatches();
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = {
@@ -129,6 +193,7 @@
         }
         linkTo = null;
         loadUnlinked();
+        loadMismatches();
       }
       say(text, "ok");
       form.reset();
