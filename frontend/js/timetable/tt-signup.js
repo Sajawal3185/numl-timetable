@@ -246,6 +246,7 @@
       const res = await post("/api/auth/verify-email", { email, code });
       stopResendWait();
       window.TTApi.setToken(res.token);   // the token only, never the user object
+      window.TTApi.flagFreshLogin(res.user);
       if (res.user.role === "student") {  // can't happen from this page; just in case
         window.TTApi.studentToArchive(res.user);
         return;
