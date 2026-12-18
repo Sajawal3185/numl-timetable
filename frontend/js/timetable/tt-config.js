@@ -1,4 +1,3 @@
-
 /* ==========================================================================
    tt-config.js - The ONE place that decides mock data vs the real backend.
 
@@ -27,6 +26,13 @@ window.TT_CONFIG = Object.freeze({
     MAX_PASSWORD: 72,   // bytes: bcrypt's limit, which the backend enforces
     POLL_MS: 15000,
     TERM: "Fall 2026",
+
+    // The hours the university works (Empty Rooms only offers times inside them).
+    // "HH:MM", 24-hour. Change them here, nowhere else.
+    // Keep in step with the backend: it works out shift hours from the timetable
+    // (MakeupSolver::shiftHours), not from this value. If the server's working
+    // time changes, change this too, or the page and the server will disagree.
+    WORKING_HOURS: Object.freeze({ start: "08:00", end: "21:00" }),
 
     // Teachers sign up with name@<this> (backend signup.staff_domains).
     STAFF_EMAIL_DOMAIN: "numl.edu.pk",
