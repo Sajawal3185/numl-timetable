@@ -15,6 +15,7 @@ use App\Services\TimetableImport\SheetReader;
 use App\Services\TimetableImport\TimetableLoader;
 use App\Services\TimetableImport\TimetableParser;
 use App\Services\TimetableImport\TimetableRow;
+use App\Services\UploadCategoryDetector;
 use App\Support\DayTime;
 use App\Support\DryRun;
 use App\Support\OwnSection;
@@ -130,6 +131,11 @@ class TimetableController extends Controller
             // The library's own message can hold server paths: it goes to the log only.
             Log::warning('Import: file not readable', ['file' => $originalName, 'error' => $e->getMessage()]);
             abort(400, SheetReader::UNREADABLE);
+        }
+
+        $detected = UploadCategoryDetector::detect($sheets);
+        if ($detected !== null && $detected !== 'timetable') {
+            abort(422, "This file appears to contain a $detected list, but you selected timetable. Choose the matching file category.");
         }
 
         $parsed = TimetableParser::parse($sheets, $code);

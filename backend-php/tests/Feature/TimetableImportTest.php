@@ -113,6 +113,15 @@ class TimetableImportTest extends TestCase
         $this->upload(['department_code' => 'SE'], 'big.csv', str_repeat('a', 10 * 1024 * 1024 + 1))->assertStatus(413);
     }
 
+    public function test_timetable_upload_rejects_a_teacher_list_file(): void
+    {
+        $this->asRole('admin');
+
+        $this->upload(['department_code' => 'SE'], 'anything.csv', "Teacher Name,Email\nDr. Ali,ali@numl.edu.pk\n")
+            ->assertStatus(422)
+            ->assertExactJson(['detail' => 'This file appears to contain a teachers list, but you selected timetable. Choose the matching file category.']);
+    }
+
     public function test_list_timetable_after_an_import(): void
     {
         $this->asRole('admin');
