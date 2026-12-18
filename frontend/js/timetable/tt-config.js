@@ -28,6 +28,10 @@ window.TT_CONFIG = Object.freeze({
     POLL_MS: 15000,
     TERM: "Fall 2026",
 
+    // The hours the university works (Empty Rooms only offers times inside them).
+    // "HH:MM", 24-hour. Change them here, nowhere else.
+    WORKING_HOURS: Object.freeze({ start: "08:00", end: "21:00" }),
+
     // Teachers sign up with name@<this> (backend signup.staff_domains).
     STAFF_EMAIL_DOMAIN: "numl.edu.pk",
 
