@@ -409,7 +409,7 @@ class TimetableDraftTest extends TestCase
         $this->as('admin')->putJson("/api/timetable/{$this->tuesday->id}", ['day_of_week' => 'Thursday'])->assertOk();
 
         $this->as('sara')->postJson("/api/timetable-drafts/$draft/approve")->assertStatus(409)->assertExactJson(['detail' =>
-            "The live SE timetable changed after this draft was started (a swap, a makeup or an admin's change). Discard this draft and start a new one."]);
+            "The live SE timetable changed after this draft was started (for example an approved swap or an admin's change). Discard this draft and start a new one."]);
         $this->assertSame(['Monday', 'Thursday'], [$this->monday->fresh()->day_of_week, $this->tuesday->fresh()->day_of_week]);
         $this->assertSame('pending', $this->as('sara')->getJson("/api/timetable-drafts/$draft")->json('status'));
 
@@ -436,6 +436,69 @@ class TimetableDraftTest extends TestCase
     }
 
     // ------------------------------------------------------------ helpers
+
+    // ------------------------------------------------------------ attacks (Phase 3 review)
+
+    /** R20: a draft the coordinator withdrew while it waited is decided by nobody, changed by nobody. */
+    public function test_a_withdrawn_draft_is_decided_or_changed_by_nobody(): void
+    {
+        $draft = $this->start();
+        $this->as('kamran')->postJson("/api/timetable-drafts/$draft/submit")->assertOk();
+        $this->as('kamran')->postJson("/api/timetable-drafts/$draft/submit")->assertStatus(409)
+            ->assertExactJson(['detail' => "This draft is waiting for the HOD's decision"]);
+        $this->as('kamran')->postJson("/api/timetable-drafts/$draft/discard")->assertOk()->assertJsonPath('status', 'discarded');
+        $before = $this->liveRows();
+
+        $gone = ['detail' => 'This draft is already discarded'];
+        foreach (['sara', 'admin'] as $who) {
+            $this->as($who)->postJson("/api/timetable-drafts/$draft/approve")->assertStatus(409)->assertExactJson($gone);
+            $this->as($who)->postJson("/api/timetable-drafts/$draft/reject", ['note' => 'late'])->assertStatus(409)->assertExactJson($gone);
+        }
+        $this->as('kamran')->postJson("/api/timetable-drafts/$draft/submit")->assertStatus(409)->assertExactJson($gone);
+        $this->as('kamran')->postJson("/api/timetable-drafts/$draft/entries", ['section_id' => $this->a->id, 'course_id' => $this->dld->id,
+            'day_of_week' => 'Friday', 'start_time' => '08:00', 'end_time' => '08:50'])->assertStatus(409)->assertExactJson($gone);
+        $this->assertSame($before, $this->liveRows());
+        $this->assertSame('discarded', $this->as('sara')->getJson("/api/timetable-drafts/$draft")->json('status'));
+    }
+
+    /** R26, R27: the HOD removes the coordinator; their old token changes nothing in the draft, the new coordinator carries on. */
+    public function test_a_removed_coordinators_old_token_changes_no_draft(): void
+    {
+        $draft = $this->start();
+        $token = $this->tokenFor($this->u['kamran']);
+        $this->as('sara')->putJson("/api/admin/users/{$this->u['kamran']->id}", ['role' => Roles::TEACHER])->assertOk();
+        $this->as('sara')->putJson("/api/admin/users/{$this->u['qazi']->id}", ['role' => Roles::COORDINATOR])->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $denied = ['detail' => Roles::DENIED];
+        $this->withToken($token)->postJson("/api/timetable-drafts/$draft/entries", ['section_id' => $this->a->id, 'course_id' => $this->dld->id,
+            'day_of_week' => 'Friday', 'start_time' => '08:00', 'end_time' => '08:50'])->assertForbidden()->assertExactJson($denied);
+        $this->withToken($token)->postJson("/api/timetable-drafts/$draft/submit")->assertForbidden()->assertExactJson($denied);
+        $this->withToken($token)->postJson("/api/timetable-drafts/$draft/discard")->assertForbidden()->assertExactJson($denied);
+        $this->withToken($token)->getJson("/api/timetable-drafts/$draft")->assertForbidden()->assertExactJson($denied);
+        $this->withToken($token)->postJson('/api/timetable-drafts', ['department_id' => $this->se->id])->assertForbidden()->assertExactJson($denied);
+
+        // the department's draft is the new coordinator's to finish
+        $this->as('qazi')->postJson("/api/timetable-drafts/$draft/submit")->assertOk()->assertJsonPath('status', 'pending');
+        $this->as('sara')->postJson("/api/timetable-drafts/$draft/approve")->assertOk();
+    }
+
+    /** R18, Q5: the HOD and an admin deciding the same draft: the second gets 409, and live is published once. */
+    public function test_the_second_decision_on_a_draft_is_refused_and_publishes_nothing(): void
+    {
+        $draft = $this->start();
+        $copy = $this->copyOf($draft, $this->monday);
+        $this->as('kamran')->putJson("/api/timetable-drafts/$draft/entries/$copy", ['day_of_week' => 'Thursday'])->assertOk();
+        $this->as('kamran')->postJson("/api/timetable-drafts/$draft/submit")->assertOk();
+
+        $this->as('sara')->postJson("/api/timetable-drafts/$draft/approve")->assertOk();
+        $after = $this->liveRows();
+        $this->as('admin')->postJson("/api/timetable-drafts/$draft/approve")->assertStatus(409)
+            ->assertExactJson(['detail' => 'This draft is already approved']);
+        $this->assertSame($after, $this->liveRows());
+        $this->assertSame('Thursday', $this->monday->fresh()->day_of_week);
+        $this->assertSame(1, Notification::where('type', 'timetable_approved')->count());
+    }
 
     private function as(string $who): static
     {

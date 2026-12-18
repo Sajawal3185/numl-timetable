@@ -37,7 +37,7 @@ use Illuminate\Support\Facades\Log;
  */
 final class TimetableDrafts
 {
-    public const STALE = 'The live %s timetable changed after this draft was started (a swap, a makeup or an admin\'s change). Discard this draft and start a new one.';
+    public const STALE = 'The live %s timetable changed after this draft was started (for example an approved swap or an admin\'s change). Discard this draft and start a new one.';
 
     /** The department's live classes, locked in id order. */
     public static function liveClasses(int $departmentId, bool $lock = false): Collection
