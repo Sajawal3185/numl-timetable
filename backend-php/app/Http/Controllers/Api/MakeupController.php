@@ -310,11 +310,18 @@ class MakeupController extends Controller
         return $m->class_date ? CarbonImmutable::parse($m->class_date)->format('d M Y').", $when" : $when;
     }
 
-    /** The teacher and the section's students: a booking, or an approved request. */
+    /**
+     * The teacher and the section's students: a booking, or an approved request.
+     * The HOD of the section's department too (R42), unless they are the teacher.
+     */
     private static function notifyBooked(MakeupClass $makeup, Course $course, Room $room): void
     {
         Notifier::notifyMany(Notifier::recipientsForMakeup($makeup->teacher_id, $makeup->section_id),
             'makeup_added', "Makeup class added: {$course->code} on ".self::when($makeup)." in {$room->name}.", $makeup->id);
+        $teacher = Teacher::find($makeup->teacher_id);
+        $section = Section::find($makeup->section_id);
+        Notifier::notifyMany(Notifier::hodUserIds([$section?->department_id], Notifier::teacherUserIds([$makeup->teacher_id])),
+            'makeup_added', ($teacher?->name ?? 'A teacher')." has a makeup class: {$course->code} for {$section?->name} on ".self::when($makeup).'.', $makeup->id);
     }
 
     /**

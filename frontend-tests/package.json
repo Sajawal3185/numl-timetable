@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "test": "node archive-auth.mjs && node my-timetable.mjs && node timetable-auth.mjs && node department.mjs && node admin-students.mjs && node empty-rooms.mjs && node coordinator-management.mjs && node swap-flow.mjs && node makeup-requests.mjs",
+    "test": "node archive-auth.mjs && node my-timetable.mjs && node timetable-auth.mjs && node department.mjs && node admin-students.mjs && node empty-rooms.mjs && node coordinator-management.mjs && node swap-flow.mjs && node makeup-requests.mjs && node hod-notifications.mjs",
     "auth": "node archive-auth.mjs",
     "timetable": "node my-timetable.mjs",
     "tt-auth": "node timetable-auth.mjs",
@@ -16,7 +16,8 @@
     "rooms": "node empty-rooms.mjs",
     "coordinators": "node coordinator-management.mjs",
     "swaps": "node swap-flow.mjs",
-    "makeups": "node makeup-requests.mjs"
+    "makeups": "node makeup-requests.mjs",
+    "notifications": "node hod-notifications.mjs"
   },
   "devDependencies": {
     "jsdom": "^24.1.3"
