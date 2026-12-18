@@ -25,8 +25,7 @@
               load; the check says how many (entries_to_remove), and Save asks
               first. One class is changed on the Department Timetable page.
      Rooms    GET /api/rooms?department_id=   the department's rooms + shared ones
-              PUT /api/rooms/{id}   own rooms (an admin: all). The page has no
-              "Add a room" form: rooms come from a rooms or timetable upload.
+              POST /api/rooms, PUT /api/rooms/{id}   own rooms (an admin: all)
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
@@ -585,7 +584,7 @@
     $("dpRoomsEmpty").hidden = rooms.length > 0;
     const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
     const fill = (t, rows) => {
-      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
+      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", ""]));
       t.appendChild(el("tbody", {}, rows.map(roomRow)));
     };
     if (current.length) fill(tableEl, current);
@@ -594,11 +593,10 @@
 
   function roomRow(r) {
     const own = r.department_id === dept.id;
-    const belongs = own ? dept.code : "Shared";
     if (!own && !isAdmin) {   // shared: every department may use it, an admin changes it
       return el("tr", { className: "dp-shared" }, [
         el("td", {}, [el("strong", { text: r.name })]),
-        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell(belongs), cell("")
+        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell("")
       ]);
     }
     const cap = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Unknown",
@@ -623,7 +621,7 @@
     }
     return el("tr", {}, [
       el("td", {}, [el("strong", { text: r.name })]),
-      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), cell(belongs), actions
+      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), actions
     ]);
   }
 
@@ -724,6 +722,35 @@
   }
 
   $("dpSectionsSaveAll").addEventListener("click", () => saveSections(sectionRows));
+
+  $("dpRoomForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = $("dpRoomName").value.trim();
+    const seats = $("dpRoomCap").value.trim();
+    if (!name) { msg("dpRoomMsg", "Enter the room's name.", "error"); $("dpRoomName").focus(); return; }
+    if (!/^\d+$/.test(seats) || Number(seats) < 1 || Number(seats) > 1000) {
+      msg("dpRoomMsg", "Capacity is the number of seats, 1 to 1000.", "error");
+      $("dpRoomCap").focus();
+      return;
+    }
+    const body = { name, capacity: Number(seats), room_type: $("dpRoomType").value, department_id: dept.id };
+    const building = $("dpRoomBuilding").value.trim();
+    if (building) body.building = building;
+
+    const btn = $("dpRoomAdd");
+    btn.disabled = true;
+    msg("dpRoomMsg", "Adding…");
+    try {
+      await api.request("POST", "/api/rooms", { body });
+      $("dpRoomForm").reset();
+      msg("dpRoomMsg", name + " added to " + dept.code + ".", "ok");
+      loadRooms();
+    } catch (err) {
+      fail("dpRoomMsg", err);   // 409: a room with this name exists
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   /* ---- Events ------------------------------------------------------------- */
   const dates = (ev) => (ev.end_date && ev.end_date !== ev.start_date ? ev.start_date + " to " + ev.end_date : ev.start_date);

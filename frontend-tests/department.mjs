@@ -141,18 +141,20 @@ console.log("1. The coordinator's department page");
   const newRoom = (await api("GET", "/api/rooms?search=R-950", admin.token)).data[0];
   check(newRoom && newRoom.department_id === se.id && newRoom.capacity === null, "its new room is SE's, capacity unknown");
 
-  // rooms: there is no Add a room form; change the capacity of the room the upload just made (R-950)
+  // rooms: add one, then change its capacity in the table
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  check(!$(d, "dpRoomForm") && !/Add a room/.test($(d, "dpRooms").textContent), "no Add a room form for a coordinator");
-  await until(() => !!rowOf(d, "dpRoomsTable", "R-950"));
-  const lab = rowOf(d, "dpRoomsTable", "R-950");
-  check(!!lab && lab.cells[4].textContent === "SE", "the uploaded room is SE's");
+  $(d, "dpRoomName").value = "SE-LAB-9"; $(d, "dpRoomCap").value = "30"; $(d, "dpRoomType").value = "lab";
+  submit(w, $(d, "dpRoomForm"));
+  await until(() => !!rowOf(d, "dpRoomsTable", "SE-LAB-9"));
+  const lab = rowOf(d, "dpRoomsTable", "SE-LAB-9");
+  check(!!lab && lab.cells.length === 5 && ![...$(d, "dpRoomsTable").querySelectorAll("th")].some((th) => th.textContent.trim() === "Belongs to"),
+    "the Rooms table has no Belongs to column");
   lab.querySelector("input[type=number]").value = "35";
   buttonIn(lab, "Save").click();
-  await until(() => /R-950 saved/.test(text(d, "dpRoomsMsg")));
+  await until(() => /SE-LAB-9 saved/.test(text(d, "dpRoomsMsg")));
   const rooms = (await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data;
-  check(rooms.find((r) => r.name === "R-950").capacity === 35, "capacity saved: 35");
-  const shared = rows(d, "dpRoomsTable").find((tr) => tr.cells[4].textContent === "Shared");
+  check(rooms.find((r) => r.name === "SE-LAB-9").capacity === 35, "capacity saved: 35");
+  const shared = rows(d, "dpRoomsTable").find((tr) => tr.classList.contains("dp-shared"));
   check(!shared || !shared.querySelector("input"), "shared rooms are read-only for a coordinator");
 
   // events: add, then delete
