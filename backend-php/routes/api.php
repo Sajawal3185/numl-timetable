@@ -27,8 +27,9 @@ use App\Support\Roles;
 use Illuminate\Support\Facades\Route;
 
 // --- admin: the users screen (new in PHP, not in FastAPI) ---------------------
-// Admins; coordinators for their own department's staff (RoleChange).
-Route::prefix('admin')->controller(AdminUserController::class)->middleware('role:'.Roles::ADMIN.','.Roles::COORDINATOR)->group(function () {
+// Admins; coordinators for their own department's staff (names, teacher records);
+// the HOD for their own department's coordinator (teacher <-> coordinator). RoleChange.
+Route::prefix('admin')->controller(AdminUserController::class)->middleware('role:'.Roles::list([Roles::ADMIN, Roles::COORDINATOR, Roles::HOD]))->group(function () {
     Route::get('/users', 'index');
     Route::put('/users/{userId}', 'update')->whereNumber('userId');
 });

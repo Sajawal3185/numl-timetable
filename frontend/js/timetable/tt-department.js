@@ -6,14 +6,15 @@
               GET /api/admin/users?role=&department_id=   the department's staff
               GET /api/teachers?department_id=            its teacher records
               PUT /api/admin/users/{id}  {teacher_id}     link a record (their classes)
-                                         {role: "hod"}    one HOD per department
-                                         {role: "teacher"}
                                          {name}  a corrected name (someone
                                                      signed up as "-1"); the
                                                      server checks it
-                                         {role: "coordinator"}  a coordinator hands
-                                                     over (and is a teacher after);
-                                                     an admin appoints one
+                                         {role}  admins only: one HOD and one
+                                                     coordinator per department.
+                                                     A coordinator sets no role
+                                                     (Q8, web_hod.docx): the HOD
+                                                     appoints the coordinator on
+                                                     Coordinator Management.
      Uploads  POST /api/timetable/import                  the week's classes
               POST /api/departments/{id}/import/{kind}    teachers, courses,
                                                           sections, rooms lists
@@ -222,7 +223,8 @@
     msg("dpStaffMsg", "HOD: " + (hod ? hod.name : "none yet") + " · Coordinator: " + (coordinator ? coordinator.name : "none yet") +
       " · " + (unlinked === 1 ? "1 teacher record is" : unlinked + " teacher records are") + " not linked to an account." +
       // Said here too, not only in the disabled buttons' tooltips, which phones never show.
-      (hod || (isAdmin && coordinator) ? " One HOD and one coordinator per department: to give the role to someone else, " +
+      (!isAdmin ? " The HOD appoints the coordinator and an admin sets the HOD." :
+        hod || coordinator ? " One HOD and one coordinator per department: to give the role to someone else, " +
         "change the current one back to teacher first." : ""));
     $("dpStaffEmpty").hidden = users.length > 0;
     if (!users.length) return;
@@ -245,6 +247,8 @@
     const actions = el("td", { className: "dp-row-actions" });
     if (u.id === me.id) {
       actions.appendChild(el("span", { className: "dp-you", text: "You" }));
+    } else if (!isAdmin) {
+      // a coordinator sets no role (Q8, web_hod.docx); the server refuses it too
     } else if (u.role === "teacher") {
       const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
       if (hod) {
@@ -252,18 +256,14 @@
         makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
       }
       actions.appendChild(makeHod);
-      if (me.role === "coordinator") {
-        actions.appendChild(button("Hand over coordinator", () => handOver(u)));
-      } else if (isAdmin) {
-        const make = button("Make coordinator", () => changeUser(u, { role: "coordinator" }, u.name + " is now the coordinator of " + dept.code + "."));
-        if (coordinator) {
-          make.disabled = true;
-          make.title = dept.code + " already has a coordinator (" + coordinator.name + "). Change them back to teacher first.";
-        }
-        actions.appendChild(make);
+      const make = button("Make coordinator", () => changeUser(u, { role: "coordinator" }, u.name + " is now the coordinator of " + dept.code + "."));
+      if (coordinator) {
+        make.disabled = true;
+        make.title = dept.code + " already has a coordinator (" + coordinator.name + "). Change them back to teacher first.";
       }
+      actions.appendChild(make);
     } else {
-      // the HOD (for a coordinator or an admin), or the coordinator (for an admin)
+      // the HOD or the coordinator, for an admin
       actions.appendChild(button("Back to teacher", () => changeUser(u, { role: "teacher" }, u.name + " is a teacher again.")));
     }
 
@@ -310,23 +310,6 @@
       return;
     }
     msg("dpStaffMsg", done, "ok");
-  }
-
-  /* A coordinator who makes someone else coordinator is a teacher from then on
-     (one step on the server), so this page is no longer theirs. */
-  async function handOver(u) {
-    if (!window.confirm("Make " + u.name + " the coordinator of " + dept.code + "?\n\n" +
-      "You will become a teacher straight away and can no longer open this page. Only the new " +
-      "coordinator or an admin can make you coordinator again.")) return;
-    msg("dpStaffMsg", "Handing over…");
-    try {
-      await api.request("PUT", "/api/admin/users/" + u.id, { body: { role: "coordinator" } });
-    } catch (err) {
-      fail("dpStaffMsg", err);
-      return;
-    }
-    stop("Done: " + u.name + " is the coordinator of " + dept.code + " now, and you are a teacher. Opening your timetable…");
-    setTimeout(() => window.location.replace(C.START_PAGE.teacher), 2500);
   }
 
   /* ---- Uploads ------------------------------------------------------------- */
