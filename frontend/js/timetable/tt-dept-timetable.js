@@ -50,6 +50,7 @@
   let names = null;           // TT.loadNames(): labels for anything outside the department
   let editing = null;         // the class in the form, or null when adding
   let loadRun = 0;            // a late answer for another department is dropped
+  let isSeCoordinator = false; // SE coordinators are limited to the BSSE program
 
   function stop(text) {
     $("dtNotice").hidden = false;
@@ -155,6 +156,7 @@
     let rawSections;
     [rawSections, courses, teachers, rooms, entries, names] = got;
     sections = rawSections.map((s) => Object.assign({}, s, parseSection(s.name)));
+    if (isSeCoordinator) sections = sections.filter((s) => s.program === "BSSE");
     sectionById = new Map(sections.map((s) => [s.id, s]));
     msg("");
     buildFilters(false);
@@ -175,7 +177,8 @@
      no classes yet lists them all. The Add form still offers every section. */
   function taught() {
     const used = new Set(entries.map((e) => e.section_id));
-    return used.size ? sections.filter((s) => used.has(s.id)) : sections;
+    const available = isSeCoordinator ? sections.filter((s) => s.program === "BSSE") : sections;
+    return used.size ? available.filter((s) => used.has(s.id)) : available;
   }
 
   function matching(level) {
@@ -262,12 +265,9 @@
       e.group_label ? el("span", { className: "tt-tag dt-group", text: e.group_label }) : null,
       el("span", { text: teacherName(e.teacher_id) }),
       el("span", { text: "Room: " + names.roomLabel(e.room_id) }),
-      el("div", { className: "dt-actions" }, [
-        button("Change", () => openForm(e)),
-        button("Remove", () => remove(e))
-      ])
+
     ];
-    const node = el("article", { className: "tt-class" + (editing && editing.id === e.id ? " editing" : ""),
+    const node = el("article", { className: "tt-class",
       attrs: { "data-entry": String(e.id) } }, lines);
     return node;
   }
@@ -294,35 +294,20 @@
     fill($("dtfRoom"), roomOpts);
   }
 
-  function openForm(e) {
+  function openForm() {
     if (!sections.length) { msg("Add the department's sections first (upload its timetable or sections list).", "error"); return; }
-    editing = e || null;
-    formOptions(e);
-    $("dtFormTitle").textContent = e ? "Change " + describe(e) : "Add a class";
-    $("dtSave").textContent = e ? "Save changes" : "Add class";
-    if (e) {
-      $("dtfSection").value = String(e.section_id);
-      $("dtfCourse").value = String(e.course_id);
-      $("dtfTeacher").value = e.teacher_id == null ? NONE : String(e.teacher_id);
-      $("dtfRoom").value = e.room_id == null ? NONE : String(e.room_id);
-      $("dtfDay").value = e.day_of_week;
-      $("dtfStart").value = TT.hhmm(e.start_time);
-      $("dtfEnd").value = TT.hhmm(e.end_time);
-      $("dtfGroup").value = e.group_label || "";
-    } else {
-      const one = $("dtSection").value;
-      const first = shownSections()[0];
-      $("dtfSection").value = one !== NONE ? one : (first ? String(first.id) : $("dtfSection").value);
-      $("dtfTeacher").value = NONE;
-      $("dtfRoom").value = NONE;
-      $("dtfDay").value = "Monday";
-      $("dtfStart").value = "";
-      $("dtfEnd").value = "";
-      $("dtfGroup").value = "";
-    }
+    formOptions();
+    const one = $("dtSection").value;
+    const first = shownSections()[0];
+    $("dtfSection").value = one !== NONE ? one : (first ? String(first.id) : $("dtfSection").value);
+    $("dtfTeacher").value = NONE;
+    $("dtfRoom").value = NONE;
+    $("dtfDay").value = "Monday";
+    $("dtfStart").value = "";
+    $("dtfEnd").value = "";
+    $("dtfGroup").value = "";
     formMsg("");
     $("dtForm").hidden = false;
-    render();   // marks the class being changed
     $("dtForm").scrollIntoView({ block: "nearest" });
     $("dtfSection").focus();
   }
@@ -376,29 +361,11 @@
     try {
       await reloadEntries();
     } catch (err) {
-      entries = entries.filter((e) => !was || e.id !== was.id).concat([saved]);   // show it anyway
+      entries = entries.concat([saved]);   // show it anyway
       render();
     }
-    msg((was ? "Changed: " : "Added: ") + describe(saved) + (saved.teacher_id == null ? ". Its students are told." : ". Its teacher and students are told."), "ok");
+    msg("Added: " + describe(saved) + (saved.teacher_id == null ? ". Its students are told." : ". Its teacher and students are told."), "ok");
   });
-
-  async function remove(e) {
-    if (!window.confirm("Remove " + describe(e) + "? Its teacher and students are told, and swap requests " +
-      "about this class are deleted.")) return;
-    const run = loadRun;
-    msg("Removing…");
-    try {
-      await api.request("DELETE", "/api/timetable/" + e.id);
-    } catch (err) {
-      TT.showError($("dtMsg"), err);
-      return;
-    }
-    if (run !== loadRun) return;
-    if (editing && editing.id === e.id) closeForm();
-    entries = entries.filter((x) => x.id !== e.id);
-    render();
-    msg("Removed: " + describe(e) + ".", "ok");
-  }
 
   /* ---- Which department ---------------------------------------------------- */
   try {
@@ -422,6 +389,7 @@
     dept = depts.find((d) => d.id === me.department_id);
     if (!dept) { stop("Your department could not be found. Ask an admin to check your account."); return; }
   }
+  isSeCoordinator = me.role === "coordinator" && String(dept.code || "").toUpperCase() === "SE";
   $("dtTitle").textContent = isAdmin ? "Department Timetable" : dept.name + " Timetable";
   loadDepartment();
 })();
