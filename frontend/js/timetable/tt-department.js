@@ -538,28 +538,6 @@
     return promise;
   }
 
-  /* The folded "not in the current timetable" part under the Rooms table. */
-  function showOld(prefix, rows, noun, fill) {
-    const box = $(prefix + "Old");
-    const wrap = $(prefix + "OldWrap");
-    const toggle = $(prefix + "OldToggle");
-    TT.clear($(prefix + "OldTable"));
-    box.hidden = rows.length === 0;
-    wrap.hidden = true;
-    if (!rows.length) return;
-    const label = (open) => (open ? "Hide " : "Show ") + rows.length + " " + noun + (rows.length === 1 ? "" : "s") +
-      " not in the current timetable";
-    toggle.textContent = label(false);
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.onclick = () => {
-      const open = wrap.hidden;
-      wrap.hidden = !open;
-      toggle.textContent = label(open);
-      toggle.setAttribute("aria-expanded", String(open));
-    };
-    fill($(prefix + "OldTable"), rows);
-  }
-
   /* ---- Rooms --------------------------------------------------------------- */
   const typeLabel = (t) => (t === "lab" ? "Lab" : "Lecture room");
 
@@ -568,12 +546,8 @@
     const forDept = dept;
     TT.clear(tableEl);
     let rooms;
-    let use;
     try {
-      [rooms, use] = await Promise.all([
-        api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } }),
-        timetableUse(forDept)
-      ]);
+      rooms = await api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } });
     } catch (err) {
       if (forDept === dept) fail("dpRoomsMsg", err);
       return;
@@ -582,13 +556,10 @@
     const ownFirst = (r) => (r.department_id === dept.id ? 0 : 1);
     rooms.sort((a, b) => (ownFirst(a) - ownFirst(b)) || a.name.localeCompare(b.name));
     $("dpRoomsEmpty").hidden = rooms.length > 0;
-    const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
-    const fill = (t, rows) => {
-      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
-      t.appendChild(el("tbody", {}, rows.map(roomRow)));
-    };
-    if (current.length) fill(tableEl, current);
-    showOld("dpRooms", use ? rooms.filter((r) => !use.rooms.has(r.id)) : [], "room", fill);
+    if (rooms.length) {
+      tableEl.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
+      tableEl.appendChild(el("tbody", {}, rooms.map(roomRow)));
+    }
   }
 
   function roomRow(r) {
