@@ -60,6 +60,21 @@ class TimetableController extends Controller
         ]);
 
         $query = TimetableEntry::query();
+
+        // HODs and coordinators may read only their own department's timetable.
+        // Apply this on the server even when department_id is omitted, so a
+        // direct API request cannot expose another department's classes.
+        if (in_array(Roles::of($request->user()), [Roles::HOD, Roles::COORDINATOR], true)) {
+            $ownDepartmentId = $request->user()->department_id;
+            if ($ownDepartmentId === null) {
+                abort(403, 'Your account is not assigned to a department');
+            }
+            if (isset($q['department_id']) && (int) $q['department_id'] !== (int) $ownDepartmentId) {
+                abort(403, "You can only view your own department's timetable");
+            }
+            $q['department_id'] = (int) $ownDepartmentId;
+        }
+
         OwnSection::limit($query, $request->user(), $q['section_id'] ?? null);
         foreach (['section_id', 'teacher_id', 'room_id', 'course_id'] as $column) {
             if ($q[$column] ?? null) {   // 0 means "no filter", as in Python

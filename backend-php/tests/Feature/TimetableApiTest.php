@@ -48,6 +48,36 @@ class TimetableApiTest extends TestCase
         $this->getJson('/api/timetable?day=xyz')->assertStatus(422)->assertExactJson(['detail' => "Unrecognised day: 'xyz'"]);
     }
 
+    public function test_coordinator_can_only_view_their_own_department_timetable(): void
+    {
+        $otherDepartment = Department::factory()->create(['code' => 'CS']);
+        $otherSection = Section::factory()->create(['department_id' => $otherDepartment->id]);
+        $otherEntry = TimetableEntry::factory()->create([
+            'section_id' => $otherSection->id,
+            'day_of_week' => 'Tuesday',
+        ]);
+
+        $this->asRole('coordinator', ['department_id' => $this->dept->id]);
+
+        // Omitting department_id still limits the coordinator to their own department.
+        $rows = $this->getJson('/api/timetable')->assertOk()->json();
+        $this->assertCount(2, $rows);
+        $this->assertSame(
+            [$this->section->id],
+            array_values(array_unique(array_column($rows, 'section_id')))
+        );
+
+        // A coordinator cannot request another department by changing the query.
+        $this->getJson('/api/timetable?department_id='.$otherDepartment->id)->assertForbidden();
+
+        // Explicitly requesting their own department remains supported.
+        $this->getJson('/api/timetable?department_id='.$this->dept->id)
+            ->assertOk()
+            ->assertJsonCount(2);
+
+        $this->assertNotContains($otherEntry->id, array_column($rows, 'id'));
+    }
+
     public function test_teacher_and_section_filters_for_the_personal_timetable(): void
     {
         TimetableEntry::factory()->create(['day_of_week' => 'Friday']);   // someone else's class
