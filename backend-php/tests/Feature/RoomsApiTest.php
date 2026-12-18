@@ -81,10 +81,12 @@ class RoomsApiTest extends TestCase
         $shared = $created->json('id');
 
         $dept = Department::factory()->create();
-        $this->asRole('hod', ['department_id' => $dept->id]);
+        $this->asRole('coordinator', ['department_id' => $dept->id]);
         $this->postJson('/api/rooms', $body)->assertStatus(409)
             ->assertExactJson(['detail' => 'A room with this name already exists']);
-        $this->putJson("/api/rooms/$shared", ['capacity' => 80])->assertForbidden()   // shared: admins only
+        $this->putJson("/api/rooms/$shared", ['capacity' => 80])->assertOk()
+            ->assertJsonPath('capacity', 80)->assertJsonPath('department_id', null);
+        $this->putJson("/api/rooms/$shared", ['department_id' => $dept->id])->assertForbidden()
             ->assertExactJson(['detail' => "You can only manage your own department's rooms. Shared rooms and other departments' rooms are changed by an admin: ask one."]);
         $rid = $this->postJson('/api/rooms', ['name' => 'R-10', 'capacity' => 45])->assertCreated()
             ->assertJsonPath('department_id', $dept->id)->json('id');   // a HOD's room is their department's
