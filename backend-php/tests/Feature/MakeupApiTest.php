@@ -77,8 +77,10 @@ class MakeupApiTest extends TestCase
         $this->assertSame(['room_id', 'room_name', 'capacity', 'room_type', 'building', 'is_preferred'], array_keys($at('09:00:00')['recommended_room']));
 
         $payload = $this->booking(['room_id' => $this->rPref->id, 'day_of_week' => 'Monday', 'start_time' => '09:00', 'end_time' => '10:00']);
-        $this->postJson('/api/makeup', $payload)->assertCreated();
-        $this->postJson('/api/makeup', $payload)->assertStatus(409);
+        // Q11 (web_hod.docx, 18 Dec): the teacher's own makeup is a request the coordinator approves
+        $id = $this->postJson('/api/makeup', $payload)->assertCreated()->assertJsonPath('status', 'requested')->json('id');
+        $this->asUser($this->coordinator())->postJson("/api/makeup/$id/approve")->assertOk()->assertJsonPath('status', 'scheduled');
+        $this->asUser($this->uTeacher)->postJson('/api/makeup', $payload)->assertStatus(409);
     }
 
     public function test_slots_respect_campus_hours_and_the_teachers_own_classes(): void
@@ -199,7 +201,7 @@ class MakeupApiTest extends TestCase
 
     public function test_second_booking_of_same_slot_refused(): void
     {
-        $this->asUser($this->uTeacher);
+        $this->asUser($this->coordinator());   // Q11: a booking that holds the slot is the coordinator's
 
         $this->postJson('/api/makeup', $this->booking())->assertCreated();
         $this->postJson('/api/makeup', $this->booking())->assertStatus(409)
@@ -218,7 +220,7 @@ class MakeupApiTest extends TestCase
             }
         });
         $other = Section::factory()->create(['department_id' => $this->dept->id, 'student_count' => 40]);
-        $this->asUser($this->uTeacher);
+        $this->asUser($this->coordinator());   // Q11: a booking that holds the room is the coordinator's
 
         $this->postJson('/api/makeup', $this->booking())->assertCreated();
         // same room, day and start time, different section: only the database can catch it now
@@ -243,7 +245,7 @@ class MakeupApiTest extends TestCase
 
     public function test_booked_class_fields_and_list(): void
     {
-        $this->asUser($this->uTeacher);
+        $this->asUser($this->coordinator());   // Q11: booked straight away by the coordinator
         $id = $this->postJson('/api/makeup', $this->booking(['class_date' => '2026-12-01', 'reason' => 'Missed Monday']))->json('id');
         MakeupClass::create(['course_id' => $this->cLec->id, 'section_id' => $this->sec->id, 'teacher_id' => $this->t1->id,
             'room_id' => $this->rPref->id, 'day_of_week' => 'Friday', 'start_time' => '09:00:00', 'end_time' => '10:00:00', 'status' => 'cancelled']);
@@ -253,6 +255,7 @@ class MakeupApiTest extends TestCase
             'id' => $id, 'course_id' => $this->cLec->id, 'section_id' => $this->sec->id, 'teacher_id' => $this->t1->id,
             'room_id' => $this->rPref->id, 'class_date' => '2026-12-01', 'day_of_week' => 'Tuesday',
             'start_time' => '11:00:00', 'end_time' => '12:00:00', 'reason' => 'Missed Monday', 'status' => 'scheduled',
+            'decided_by' => null, 'decided_at' => null, 'decision_note' => null,   // R38: a request's decision
         ]]);   // the cancelled one isn't listed
         $this->assertCount(1, $this->getJson("/api/makeup?teacher_id={$this->t1->id}")->json());
         $this->assertSame([], $this->getJson('/api/makeup?section_id=999')->json());
@@ -265,7 +268,7 @@ class MakeupApiTest extends TestCase
     {
         $student = User::factory()->role('student')->create(['section_id' => $this->sec->id]);
         User::factory()->role('student')->create();   // no section: not told
-        $this->asUser($this->uTeacher);
+        $this->asUser($this->coordinator());   // Q11: a teacher's own is a request, told on approval (MakeupRequestTest)
 
         $id = $this->postJson('/api/makeup', $this->booking(['class_date' => '2026-12-01']))->assertCreated()->json('id');
 
@@ -337,6 +340,13 @@ class MakeupApiTest extends TestCase
         }
         $this->postJson('/api/makeup', $this->booking(['class_date' => '2026-12-05', 'day_of_week' => 'Saturday']))->assertStatus(422);
         $this->assertSame(0, MakeupClass::count());
+    }
+
+    /** The department's coordinator (one per department), made on first use. */
+    private function coordinator(): User
+    {
+        return User::where('role', 'coordinator')->where('department_id', $this->dept->id)->first()
+            ?? User::factory()->coordinator()->create(['department_id' => $this->dept->id]);
     }
 
     private function booking(array $changes = []): array
