@@ -61,6 +61,16 @@ class TimetableController extends Controller
 
         $query = TimetableEntry::query();
         OwnSection::limit($query, $request->user(), $q['section_id'] ?? null);
+
+        // The SE coordinator may view only BSSE sections, even when a request
+        // supplies another section_id or department_id directly.
+        $user = $request->user();
+        if ($user && Roles::of($user) === Roles::COORDINATOR
+            && strtoupper((string) $user->department?->code) === 'SE') {
+            $query->whereIn('section_id', Section::query()
+                ->select('id')
+                ->whereRaw('UPPER(LTRIM(name)) LIKE ?', ['BSSE%']));
+        }
         foreach (['section_id', 'teacher_id', 'room_id', 'course_id'] as $column) {
             if ($q[$column] ?? null) {   // 0 means "no filter", as in Python
                 $query->where($column, $q[$column]);

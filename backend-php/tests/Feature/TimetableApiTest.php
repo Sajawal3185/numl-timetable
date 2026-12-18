@@ -83,4 +83,33 @@ class TimetableApiTest extends TestCase
         $this->getJson('/api/timetable?skip=-1')->assertStatus(422);
         $this->assertCount(1, $this->getJson('/api/timetable?limit=1&skip=1')->json());
     }
+    public function test_se_coordinator_can_only_view_bsse_program_timetable(): void
+    {
+        $otherProgram = Section::factory()->create([
+            'department_id' => $this->dept->id,
+            'name' => 'BSCS - B35 - V-A',
+        ]);
+        $otherEntry = TimetableEntry::factory()->create([
+            'section_id' => $otherProgram->id,
+            'teacher_id' => $this->teacher->id,
+            'day_of_week' => 'Tuesday',
+            'start_time' => '08:30:00',
+            'end_time' => '10:00:00',
+        ]);
+
+        $this->asRole('coordinator', ['department_id' => $this->dept->id]);
+
+        // The coordinator sees BSSE only, including when trying to request
+        // another program's section explicitly.
+        $this->assertCount(2, $this->getJson('/api/timetable')->assertOk()->json());
+        $this->assertSame([], $this->getJson("/api/timetable?section_id={$otherProgram->id}")
+            ->assertOk()->json());
+        $this->assertSame([], $this->getJson("/api/timetable?department_id={$this->dept->id}&section_id={$otherProgram->id}")
+            ->assertOk()->json());
+
+        // Admin access across programs remains unchanged.
+        $this->asRole('admin');
+        $this->assertCount(3, $this->getJson('/api/timetable')->assertOk()->json());
+    }
+
 }
