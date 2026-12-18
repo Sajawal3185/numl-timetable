@@ -44,18 +44,19 @@ window.TT_CONFIG = Object.freeze({
     PAGES: Object.freeze({
         archive: "../index.html",
         // A student's timetable lives in the Archive (same login, no second one).
-        archiveTimetable: "../my-timetable.html",
-        login: "timetable-login.html",
-        signup: "signup.html",
-        forgot: "forgot-password.html",
-        timetable: "timetable.html",
-        swaps: "swaps.html",
-        approvals: "swap-approvals.html",
-        makeup: "makeup.html",
-        department: "department.html",
-        deptTimetable: "dept-timetable.html",
-        emptyRooms: "empty-rooms.html",
-        admin: "admin.html"
+    archiveTimetable: "../my-timetable.html",
+    login: "timetable-login.html",
+    signup: "signup.html",
+    forgot: "forgot-password.html",
+    timetable: "timetable.html",
+    swaps: "swaps.html",
+    exemptions: "teacher-exemptions.html",
+    approvals: "swap-approvals.html",
+    makeup: "makeup.html",
+    department: "department.html",
+    deptTimetable: "dept-timetable.html",
+    emptyRooms: "empty-rooms.html",
+    admin: "admin.html"
     }),
 
     // Where each role lands after login. No student: they go to the Archive.
