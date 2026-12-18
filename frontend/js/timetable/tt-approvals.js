@@ -1,17 +1,16 @@
 
 /* ==========================================================================
-   tt-approvals.js - swap-approvals.html (hod, admin).
+   tt-approvals.js - swap-approvals.html (coordinator, admin).
 
-   GET /api/swap-requests already scopes the list on the server:
-     hod   -> pending requests whose requester is in the HOD's department
-     admin -> all pending requests
+   GET /api/swap-requests scopes the list on the server:
+     coordinator -> pending requests in their department
+     admin       -> all pending requests
 
    The pending count is calculated directly from the cards currently shown.
    It updates immediately after each successful approve/reject decision.
 
-   Reject needs a note (SwapReject.note is required and non-blank), so the
-   Reject button asks for one before calling the API. Approve's note is
-   optional.
+   Reject needs a note (SwapReject.note is required and non-blank).
+   Approve's note is optional.
 
    Decided cards stay on screen with their new status until Reload list is
    clicked. The summary count reflects only cards still marked as pending.
@@ -19,7 +18,7 @@
 (async function () {
   "use strict";
 
-  const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
+  const me = await TT.init({ allowed: ["coordinator", "admin"] });
   if (!me) return;
 
   const summary = document.getElementById("apprSummary");
@@ -45,7 +44,7 @@
     summary.textContent =
       pendingCount + " pending request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod" || me.role === "coordinator"
+      (me.role === "coordinator"
         ? " in your department."
         : " across all departments.");
 
@@ -87,7 +86,7 @@
           fresh.querySelector(".form-msg"),
           approve
             ? "Approved. Both classes now have their new times."
-            : "Rejected. The teacher has been notified.",
+            : "Rejected. The requester has been notified.",
           "ok"
         );
 
@@ -108,8 +107,6 @@
         );
       }
     } catch (err) {
-      // A plain-string 409 detail means another user already decided
-      // this request. A clash 409 has an object detail, so it stays here.
       if (err.status === 409 && typeof err.detail === "string") {
         const loaded = await load();
 
@@ -212,8 +209,6 @@
         })
       ]);
 
-      // If a decision completed while this reload was running,
-      // fetch the latest list again instead of displaying stale data.
       if (versionAtStart !== decisionVersion) {
         return await load();
       }
