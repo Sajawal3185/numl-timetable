@@ -22,8 +22,8 @@
      "BSSE-5A"             program BSSE, semester 5
    A name that says no semester or shift is under "Not stated".
 
-   HODs and coordinators see their own department; admins pick one. The
-   backend checks the department on every change (403).
+   Coordinators see their own department; admins pick one, and so does the
+   HOD, read-only (R7, Q10). The backend checks the department on every change (403).
 
    Drafts (web_hod.docx R8-R17, R50; answers of 18 Dec Q2, Q3): a coordinator
    never changes live. They start a draft (a copy of live), change it here
@@ -453,10 +453,14 @@
   }
 
   $("dtAdd").addEventListener("click", () => openForm(null));
-  if (!canEdit) {
-    $("dtAdd").hidden = true;
+  if (!canEdit) $("dtAdd").hidden = true;
+  /* The HOD's notice says whose week it is: theirs, or another department's (Q10). */
+  function showViewNotice() {
+    if (canEdit) return;
     $("dtNotice").hidden = false;
-    $("dtNotice").textContent = "As HOD you only view this timetable (read-only). The coordinator makes changes and sends them to you for review.";
+    $("dtNotice").textContent = dept.id === me.department_id
+      ? "As HOD you only view this timetable (read-only). The coordinator makes changes and sends them to you for review."
+      : "You are viewing " + dept.name + "'s timetable (read-only). Only its coordinator changes it.";
   }
   $("dtCancel").addEventListener("click", () => { closeForm(); render(); });
 
@@ -535,22 +539,29 @@
     stop("The departments could not be loaded: " + err.message);
     return;
   }
-  if (isAdmin) {
+  // An admin picks any department; so does the HOD, to read it (R7, Q10: other
+  // departments read-only, like their own). A coordinator sees their own only.
+  const picks = isAdmin || me.role === "hod";
+  const title = () => { $("dtTitle").textContent = isAdmin ? "Department Timetable" : dept.name + " Timetable"; };
+  if (picks) {
     if (!depts.length) { stop("There are no departments yet."); return; }
     $("dtDeptLabel").hidden = false;
     fill($("dtDept"), depts.map((d) => option(d.id, d.code + " · " + d.name)));
     $("dtDept").addEventListener("change", () => {
       dept = depts.find((d) => String(d.id) === $("dtDept").value);
+      title();
+      showViewNotice();
       loadDepartment();
     });
     const asked = new URLSearchParams(window.location.search).get("department");
-    dept = depts.find((d) => String(d.id) === asked) || depts[0];
+    dept = depts.find((d) => String(d.id) === asked) || depts.find((d) => d.id === me.department_id) || depts[0];
     $("dtDept").value = String(dept.id);
   } else {
     dept = depts.find((d) => d.id === me.department_id);
     if (!dept) { stop("Your department could not be found. Ask an admin to check your account."); return; }
   }
-  $("dtTitle").textContent = isAdmin ? "Department Timetable" : dept.name + " Timetable";
+  title();
+  showViewNotice();
   if (usesDrafts) {
     $("dtIntro").textContent = "Your department's whole week in one place. Your changes go into a draft that the HOD " +
       "approves: teachers and students see them only then.";
