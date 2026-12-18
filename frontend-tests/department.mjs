@@ -1,6 +1,6 @@
 // My Department (html/timetable/department.html): a coordinator's staff, uploads,
-// rooms and events; a HOD without the staff tab; an admin with a department
-// picker; handing over. Needs the demo seed (SE coordinator crd-100302, HOD
+// rooms and events, and no role buttons (Q8); a HOD refused the page; an admin
+// with a department picker who sets the HOD. Needs the demo seed (SE coordinator crd-100302, HOD
 // hod-100301, teacher tr-100201, record "Mr. Bilal Ahmed" with no account)
 // against a fresh database, and a backend with the coordinator role (#136),
 // department lists (#137) and teacher signup (#138).
@@ -69,10 +69,13 @@ console.log("1. The coordinator's department page");
     "staff, coordinator first: " + names.join(", "));
   check(rowOf(d, "dpStaffTable", "Mr. Kamran Shah").textContent.includes("You"), "your own row can't be changed");
   const fresh = rowOf(d, "dpStaffTable", "Ms. New Teacher");
-  check(buttonIn(fresh, "Make HOD").disabled && /already has a HOD \(Ms. Sara Khan\)/.test(buttonIn(fresh, "Make HOD").title),
-    "Make HOD is closed while SE has one");
+  // Q8 (web_hod.docx, 18 Dec): a coordinator sets no role. The HOD appoints the
+  // coordinator (Coordinator Management), an admin sets the HOD.
+  const roleButtons = ["Make HOD", "Make coordinator", "Back to teacher", "Hand over coordinator"];
+  check(rows(d, "dpStaffTable").every((tr) => roleButtons.every((b) => !buttonIn(tr, b))),
+    "no role buttons for the coordinator (Q8)");
   check(/HOD: Ms. Sara Khan · Coordinator: Mr. Kamran Shah/.test(text(d, "dpStaffMsg")), "summary: " + text(d, "dpStaffMsg"));
-  check(/change the current one back to teacher first/.test(text(d, "dpStaffMsg")), "why Make HOD is closed, without a tooltip");
+  check(/The HOD appoints the coordinator and an admin sets the HOD\./.test(text(d, "dpStaffMsg")), "and who changes roles, without a tooltip");
 
   // link the new teacher to the record that had no account
   const select = fresh.querySelector("select");
@@ -85,15 +88,6 @@ console.log("1. The coordinator's department page");
   check(/is linked to the record Mr. Bilal Ahmed/.test(text(d, "dpStaffMsg")), "linked: " + text(d, "dpStaffMsg"));
   const records = (await api("GET", "/api/teachers?department_id=" + se.id, admin.token)).data;
   check(records.find((r) => r.name === "Mr. Bilal Ahmed").user_id === made.data.id, "the record points at the account");
-
-  // a new HOD: the old one back to teacher first
-  buttonIn(rowOf(d, "dpStaffTable", "Ms. Sara Khan"), "Back to teacher").click();
-  await until(() => /Ms. Sara Khan is a teacher again/.test(text(d, "dpStaffMsg")));
-  const makeHod = buttonIn(rowOf(d, "dpStaffTable", "Ms. New Teacher"), "Make HOD");
-  check(!makeHod.disabled, "Make HOD opens once SE has no HOD");
-  makeHod.click();
-  await until(() => /now the HOD of SE/.test(text(d, "dpStaffMsg")));
-  check(/Ms. New Teacher is now the HOD of SE/.test(text(d, "dpStaffMsg")), "HOD set: " + text(d, "dpStaffMsg"));
 
   // uploads: check first, then save
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Uploads").click();
@@ -178,7 +172,7 @@ console.log("1. The coordinator's department page");
 
 console.log("2. A HOD: no Department page (Q7, web_hod.docx: no rooms, events, sections or uploads)");
 {
-  const hod = await login("new.teacher@numl.edu.pk", "teacher-pass-1");
+  const hod = await login("hod-100301");
   const { d, errors } = await open("timetable/department.html", hod, { side: "timetable", wait: 2000 });
   check(/not available for your role/.test(text(d, "ttGate")) && $(d, "ttMain").hidden, "a HOD gets the refusal card");
   check(![...d.querySelectorAll(".tt-nav-links a")].some((a) => a.textContent === "Department"), "and no Department link");
@@ -191,16 +185,19 @@ console.log("2. A HOD: no Department page (Q7, web_hod.docx: no rooms, events, s
   ]);
   check(writes.every((r) => r.status === 403), "rooms, events, sections: 403 for the HOD: " + writes.map((r) => r.status).join());
 
-  // The API refuses a HOD the staff endpoints too, not only the hidden tab.
+  // R23-R28: the HOD sees the department's teachers and coordinator (Coordinator
+  // Management) and changes only who is coordinator; the rest stays refused.
   const teachers = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data;
   const raza = teachers.find((u) => u.name === "Dr. Ahmed Raza");
   const bilal = (await api("GET", "/api/teachers?department_id=" + se.id, admin.token)).data.find((r) => r.name === "Mr. Bilal Ahmed");
+  const list = await api("GET", "/api/admin/users?department_id=" + se.id, hod.token);
+  check(list.status === 200 && list.data.length > 0 && list.data.every((u) => u.role === "teacher" || u.role === "coordinator"),
+    "a HOD lists SE's teachers and coordinator only: " + list.status + " " + [...new Set((list.data || []).map((u) => u.role))].join());
   const asHod = await Promise.all([
-    api("GET", "/api/admin/users?department_id=" + se.id, hod.token),
     api("PUT", "/api/admin/users/" + raza.id, hod.token, { role: "hod" }),
     api("PUT", "/api/admin/users/" + raza.id, hod.token, { teacher_id: bilal.id })
   ]);
-  check(asHod.every((r) => r.status === 403), "a HOD's token gets 403 on list, make HOD and link: " + asHod.map((r) => r.status).join());
+  check(asHod.every((r) => r.status === 403), "a HOD's token gets 403 on make HOD and link: " + asHod.map((r) => r.status).join());
 }
 
 console.log("3. An admin picks the department");
@@ -213,6 +210,19 @@ console.log("3. An admin picks the department");
   const raza = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data.find((u) => u.name === "Dr. Ahmed Raza");
   const twice = await api("PUT", "/api/admin/users/" + raza.id, admin.token, { role: "coordinator" });
   check(twice.status === 409 && /already has a coordinator/.test(twice.data.detail), "the API refuses a second coordinator: " + twice.status + " " + twice.data.detail);
+
+  // a new HOD, set by the admin (a coordinator did this before Q8): the old one back to teacher first
+  const fresh = rowOf(d, "dpStaffTable", "Ms. New Teacher");
+  check(buttonIn(fresh, "Make HOD").disabled && /already has a HOD \(Ms. Sara Khan\)/.test(buttonIn(fresh, "Make HOD").title),
+    "Make HOD is closed while SE has one");
+  check(/change the current one back to teacher first/.test(text(d, "dpStaffMsg")), "why Make HOD is closed, without a tooltip");
+  buttonIn(rowOf(d, "dpStaffTable", "Ms. Sara Khan"), "Back to teacher").click();
+  await until(() => /Ms. Sara Khan is a teacher again/.test(text(d, "dpStaffMsg")));
+  const makeHod = buttonIn(rowOf(d, "dpStaffTable", "Ms. New Teacher"), "Make HOD");
+  check(!makeHod.disabled, "Make HOD opens once SE has no HOD");
+  makeHod.click();
+  await until(() => /now the HOD of SE/.test(text(d, "dpStaffMsg")));
+  check(/Ms. New Teacher is now the HOD of SE/.test(text(d, "dpStaffMsg")), "HOD set: " + text(d, "dpStaffMsg"));
 
   // A check made for SE must not be saved into CS.
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Uploads").click();
@@ -369,29 +379,19 @@ console.log("3c. An admin moves rooms between shared and a department, and runs 
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
-console.log("4. The coordinator hands over and becomes a teacher");
+console.log("4. The coordinator can't hand over (Q8, web_hod.docx: the HOD appoints the coordinator)");
 {
   const coordinator = await login("crd-100302");
-  const { w, d } = await open("timetable/department.html", coordinator, { side: "timetable", wait: 2000 });
+  const { d, errors } = await open("timetable/department.html", coordinator, { side: "timetable", wait: 2000 });
   await until(() => !!rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"));
-  // Cancel first: nothing changes.
-  let asked = "";
-  w.confirm = (m) => { asked = m; return false; };
-  buttonIn(rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"), "Hand over coordinator").click();
-  await sleep(800);
-  check(/Make Dr\. Ahmed Raza the coordinator of SE\?/.test(asked) && /You will become a teacher/.test(asked), "the confirm names them and says you become a teacher");
-  check(/Only the new coordinator or an admin can make you coordinator again\./.test(asked), "and who can undo it (review of #141)");
-  const still = await (await fetch(API + "/api/auth/me", { headers: { Authorization: "Bearer " + coordinator.token } })).json();
-  check(still.role === "coordinator" && $(d, "dpNotice").hidden && !!rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"), "Cancel changes nothing");
-  w.confirm = () => true;
-  buttonIn(rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"), "Hand over coordinator").click();
-  await until(() => !$(d, "dpNotice").hidden);
-  check(/Dr. Ahmed Raza is the coordinator of SE now, and you are a teacher/.test(text(d, "dpNotice")), "notice: " + text(d, "dpNotice"));
+  check(!buttonIn(rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"), "Hand over coordinator"), "no Hand over button");
+  const raza = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data.find((u) => u.name === "Dr. Ahmed Raza");
+  const tried = await api("PUT", "/api/admin/users/" + raza.id, coordinator.token, { role: "coordinator" });
+  check(tried.status === 403 && tried.data.detail === "A coordinator can change only name and teacher_id", "the API refuses it: " + tried.status + " " + tried.data.detail);
   const me = await (await fetch(API + "/api/auth/me", { headers: { Authorization: "Bearer " + coordinator.token } })).json();
-  check(me.role === "teacher", "the old coordinator is a teacher now");
-
-  const again = await open("timetable/department.html", coordinator, { side: "timetable", wait: 2000 });
-  check(!again.d.getElementById("ttGate").hidden && again.d.getElementById("ttMain").hidden, "a teacher gets the refusal card");
+  const after = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data.find((u) => u.id === raza.id);
+  check(me.role === "coordinator" && after && after.role === "teacher", "nobody's role changed");
+  check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
 done();
