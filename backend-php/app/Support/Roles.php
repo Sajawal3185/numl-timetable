@@ -11,8 +11,7 @@ use App\Models\User;
  * Who is who:
  *   admin        manages every department.
  *   coordinator  manages operational work in their department.
- *   hod          supervisory role: views department timetable and handles
- *                swap approvals.
+ *   hod          manages their department and handles swap approvals.
  *   teacher      views own timetable and requests swaps/makeup classes.
  *   student      views their own section's timetable.
  */
@@ -46,9 +45,8 @@ final class Roles
     ];
 
     /**
-     * Roles allowed to perform timetable management actions that may also
-     * include supervisory permissions such as swap approvals.
-     * Do not use this group for all operational write actions.
+     * Roles allowed to perform timetable management actions
+     * that may include supervisory permissions such as swap approvals.
      */
     public const ADMINS = [
         self::HOD,
@@ -57,10 +55,10 @@ final class Roles
     ];
 
     /**
-     * Operational department management:
-     * only coordinators and admins may perform operational changes.
+     * Roles allowed to perform department operational changes.
      */
     public const OPERATORS = [
+        self::HOD,
         self::COORDINATOR,
         self::ADMIN,
     ];
@@ -115,8 +113,8 @@ final class Roles
     }
 
     /**
-     * Only the department's coordinator or a university admin may perform
-     * operational changes. HODs have supervisory/read access only.
+     * HOD and coordinator can perform operational changes
+     * in their own department. Admin can manage every department.
      */
     public static function canOperateDepartment(
         User $user,
@@ -128,7 +126,7 @@ final class Roles
             return true;
         }
 
-        return $role === self::COORDINATOR
+        return in_array($role, self::DEPARTMENT_LEADS, true)
             && $departmentId !== null
             && $user->department_id !== null
             && (int) $user->department_id === (int) $departmentId;
