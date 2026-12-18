@@ -22,8 +22,13 @@ final class TimetableParser
     /** The departments that can import (DEPARTMENT_CONFIG in Python). */
     public const DEPARTMENTS = ['AI', 'CS', 'IT', 'SE'];
 
-    /** Sheets that never hold classes (the same for every department in Python). */
-    public const SKIP_SHEETS = ['instructions', 'summary', 'rooms', 'legend'];
+    /** Sheets that never hold classes but are still reported as skipped. */
+    public const SKIP_SHEETS = ['instructions', 'summary', 'legend'];
+
+    /** Other upload categories are outside a timetable import and stay invisible. */
+    public const IGNORE_NON_TIMETABLE_SHEETS = [
+        'teachers', 'teacher', 'courses', 'course', 'sections', 'section', 'rooms', 'room', 'notes',
+    ];
 
     public const HEADER_ALIASES = [
         'section' => ['section', 'class', 'batch', 'group', 'semester section'],
@@ -60,7 +65,13 @@ final class TimetableParser
 
         foreach ($sheets as $sheet) {
             $name = $sheet->name;
-            if (in_array(mb_strtolower(trim($name)), self::SKIP_SHEETS, true) || ! self::hasText($sheet->cells)) {
+            $normalisedName = mb_strtolower(trim($name));
+            if (in_array($normalisedName, self::IGNORE_NON_TIMETABLE_SHEETS, true)) {
+                // A workbook can contain separate lists; they are not part of this
+                // upload and must not appear in the timetable report at all.
+                continue;
+            }
+            if (in_array($normalisedName, self::SKIP_SHEETS, true) || ! self::hasText($sheet->cells)) {
                 $result->sheetsSkipped[] = $name;
 
                 continue;
