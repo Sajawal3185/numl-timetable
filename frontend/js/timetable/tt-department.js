@@ -25,7 +25,8 @@
               load; the check says how many (entries_to_remove), and Save asks
               first. One class is changed on the Department Timetable page.
      Rooms    GET /api/rooms?department_id=   the department's rooms + shared ones
-              POST /api/rooms, PUT /api/rooms/{id}   own rooms (an admin: all)
+              PUT /api/rooms/{id}   own rooms (an admin: all). The page has no
+              "Add a room" form: rooms come from a rooms or timetable upload.
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
@@ -723,35 +724,6 @@
   }
 
   $("dpSectionsSaveAll").addEventListener("click", () => saveSections(sectionRows));
-
-  $("dpRoomForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const name = $("dpRoomName").value.trim();
-    const seats = $("dpRoomCap").value.trim();
-    if (!name) { msg("dpRoomMsg", "Enter the room's name.", "error"); $("dpRoomName").focus(); return; }
-    if (!/^\d+$/.test(seats) || Number(seats) < 1 || Number(seats) > 1000) {
-      msg("dpRoomMsg", "Capacity is the number of seats, 1 to 1000.", "error");
-      $("dpRoomCap").focus();
-      return;
-    }
-    const body = { name, capacity: Number(seats), room_type: $("dpRoomType").value, department_id: dept.id };
-    const building = $("dpRoomBuilding").value.trim();
-    if (building) body.building = building;
-
-    const btn = $("dpRoomAdd");
-    btn.disabled = true;
-    msg("dpRoomMsg", "Adding…");
-    try {
-      await api.request("POST", "/api/rooms", { body });
-      $("dpRoomForm").reset();
-      msg("dpRoomMsg", name + " added to " + dept.code + ".", "ok");
-      loadRooms();
-    } catch (err) {
-      fail("dpRoomMsg", err);   // 409: a room with this name exists
-    } finally {
-      btn.disabled = false;
-    }
-  });
 
   /* ---- Events ------------------------------------------------------------- */
   const dates = (ev) => (ev.end_date && ev.end_date !== ev.start_date ? ev.start_date + " to " + ev.end_date : ev.start_date);
