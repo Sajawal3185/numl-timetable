@@ -95,8 +95,9 @@ Timetable** with the same token (`TTApi.studentToArchive`): no second login.
 | `swap-approvals.html` (approve/reject, own department) | no | no | start | yes | yes |
 | `makeup.html` (find slots, book) | no | yes | yes | yes | no |
 | `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | no (Q7, 18 Dec) | yes | yes |
-| `department.html` (My Department: staff, uploads, rooms, sections' student counts, events) | no | no | no (Q7, 18 Dec: the HOD writes no department data) | start | yes, any department |
+| `department.html` (My Department: staff, uploads, rooms, sections' student counts, events; role buttons for admins only, Q8) | no | no | no (Q7, 18 Dec: the HOD writes no department data) | start | yes, any department |
 | `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | view only (R2-R4) | yes | yes, any department |
+| `coordinator-management.html` (the department's teachers and coordinator; appoint or remove the coordinator; PHP backend) | no | no | yes (R23-R28) | no | no (My Department's Staff tab) |
 | `admin.html` (link to backend `/docs`) | no | no | no | no | start |
 
 Every page calls `TT.init({ allowed: [...] })` (`js/timetable/tt-layout.js`):
