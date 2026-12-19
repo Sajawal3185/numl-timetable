@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coordinator Management | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+<body class="tt-page dept-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="../index.html" class="back-link">← Back to the home page</a>   <!-- the nav replaces it -->
+    <h1 id="cmTitle">Coordinator Management</h1>
+    <p>Your department's coordinator prepares its timetable and sends it to you for review. One coordinator per department.</p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card"><p>Checking your session…</p></section>
+  </div>
+
+  <main class="page-body" id="ttMain" hidden>
+    <p class="warn" id="cmNotice" hidden></p>
+    <p class="form-msg" id="cmMsg" role="status"></p>
+    <div class="dp-table-wrap"><table class="dp-table" id="cmTable"></table></div>
+    <p class="empty" id="cmEmpty" hidden>No teacher of your department has an account yet.</p>
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-coordinators.js"></script>
+</body>
+</html>
