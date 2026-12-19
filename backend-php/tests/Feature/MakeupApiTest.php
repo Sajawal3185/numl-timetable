@@ -173,19 +173,26 @@ class MakeupApiTest extends TestCase
         $this->postJson('/api/makeup', $this->booking())->assertForbidden();
     }
 
-    public function test_hod_books_only_within_own_department_admin_anywhere(): void
+    public function test_coordinator_books_only_within_own_department_admin_anywhere(): void
     {
         $other = Department::factory()->create(['code' => 'CS']);
 
-        $this->asRole('hod', ['department_id' => $other->id]);
+        // R39 (web_hod.docx): a HOD books for nobody else, in any department.
+        foreach ([$other, $this->dept] as $dept) {
+            $this->asRole('hod', ['department_id' => $dept->id]);
+            $this->postJson('/api/makeup', $this->booking(['teacher_id' => $this->t2->id]))->assertForbidden()
+                ->assertExactJson(['detail' => 'You can only book makeup classes for yourself']);
+            $this->findSlots()->assertForbidden();
+        }
+        // one coordinator per department (a unique index): make each once, then switch between them
+        $theirs = User::factory()->coordinator()->create(['department_id' => $other->id]);
+        $ours = User::factory()->coordinator()->create(['department_id' => $this->dept->id]);
+        $this->asUser($theirs);
         $this->postJson('/api/makeup', $this->booking(['teacher_id' => $this->t2->id]))->assertForbidden();
-        $this->asRole('hod', ['department_id' => $this->dept->id]);
-        $this->postJson('/api/makeup', $this->booking(['teacher_id' => $this->t2->id]))->assertCreated();
-        // the coordinator likewise
-        $this->asRole('coordinator', ['department_id' => $other->id]);
         $this->findSlots()->assertForbidden();
-        $this->asRole('coordinator', ['department_id' => $this->dept->id]);
+        $this->asUser($ours);
         $this->findSlots()->assertOk();
+        $this->postJson('/api/makeup', $this->booking(['teacher_id' => $this->t2->id]))->assertCreated();
         $this->asRole('admin');
         $this->postJson('/api/makeup', $this->booking(['day_of_week' => 'Wednesday']))->assertCreated();
     }

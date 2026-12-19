@@ -115,7 +115,7 @@ class TimetableEditTest extends TestCase
         $other = $this->entry(['section_id' => $this->b->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->abbas->id,
             'day_of_week' => 'Tuesday', 'start_time' => '08:00:00', 'end_time' => '08:50:00']);
         SwapRequest::create(['requester_teacher_id' => $this->qazi->id, 'entry_id' => $this->monday->id, 'target_entry_id' => $other->id, 'status' => 'pending']);
-        $this->asRole('hod', ['department_id' => $this->se->id]);
+        $this->asRole('coordinator', ['department_id' => $this->se->id]);   // R4: was the HOD; a HOD is refused now (HodReadOnlyTest)
 
         $this->deleteJson("/api/timetable/{$this->monday->id}")->assertNoContent();
 
