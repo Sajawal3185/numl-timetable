@@ -63,7 +63,8 @@ console.log("1. The coordinator's department page");
   const labels = [...d.querySelectorAll("nav a")].map((a) => a.textContent);
   check(labels.includes("Department"), "the nav has Department");
 
-  const names = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent);
+  // the name cell also holds a "Rename" button (9508411): read the name alone
+  const names = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent.replace(/Rename$/, ""));
   check(names[0] === "Mr. Kamran Shah" && names.includes("Ms. Sara Khan") && names.includes("Ms. New Teacher"),
     "staff, coordinator first: " + names.join(", "));
   check(rowOf(d, "dpStaffTable", "Mr. Kamran Shah").textContent.includes("You"), "your own row can't be changed");
@@ -145,8 +146,13 @@ console.log("1. The coordinator's department page");
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
   $(d, "dpRoomName").value = "SE-LAB-9"; $(d, "dpRoomCap").value = "30"; $(d, "dpRoomType").value = "lab";
   submit(w, $(d, "dpRoomForm"));
-  await until(() => !!rowOf(d, "dpRoomsTable", "SE-LAB-9"));
-  const lab = rowOf(d, "dpRoomsTable", "SE-LAB-9");
+  // A room no class uses yet is listed under "Show N rooms not in the current
+  // timetable" (c6c57fb), folded away: open the fold and find it there.
+  await until(() => !!rowOf(d, "dpRoomsOldTable", "SE-LAB-9"));
+  check(!rowOf(d, "dpRoomsTable", "SE-LAB-9") && !$(d, "dpRoomsOld").hidden, "an unused new room is folded under the timetable's rooms");
+  $(d, "dpRoomsOldToggle").click();
+  check(!$(d, "dpRoomsOldWrap").hidden, "the fold opens");
+  const lab = rowOf(d, "dpRoomsOldTable", "SE-LAB-9");
   check(!!lab && lab.cells[4].textContent === "SE", "the new room is SE's");
   lab.querySelector("input[type=number]").value = "35";
   buttonIn(lab, "Save").click();
@@ -315,8 +321,10 @@ console.log("3c. An admin moves rooms between shared and a department, and runs 
   const { w, d, errors } = await open("timetable/department.html?department=" + se.id, "adm-100001", { side: "timetable", wait: 2000 });
   await until(() => rows(d, "dpStaffTable").length > 0);
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  await until(() => !!rowOf(d, "dpRoomsTable", "Lab-2"));
-  const room = () => rowOf(d, "dpRoomsTable", "Lab-2");
+  // Lab-2 is used by no class, so it is in the folded table (c6c57fb); a save
+  // redraws both tables, so look it up in either one each time.
+  const room = () => rowOf(d, "dpRoomsTable", "Lab-2") || rowOf(d, "dpRoomsOldTable", "Lab-2");
+  await until(() => !!room());
   const lab2 = async () => (await api("GET", "/api/rooms?limit=500", admin.token)).data.find((r) => r.name === "Lab-2");
   check(room().cells[4].textContent === "Shared" && !!room().querySelector("input[type=number]"), "an admin may edit a shared room");
   room().querySelector("input[type=number]").value = "32";
