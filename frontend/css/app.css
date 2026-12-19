@@ -2115,3 +2115,11 @@ body.tt-page {
 .admin-page .dp-table td:last-child { text-align: right; }
 .admin-page .dp-table-wrap[hidden] { display: none; }
 .admin-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+
+/* ---- Admin page: Overview counts ---- */
+.admin-page .ad-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.admin-page .ad-stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--tt-line);
+  border-radius: 12px; background: var(--tt-tint); color: var(--navy); text-decoration: none; transition: border-color .15s, transform .15s; }
+.admin-page .ad-stat:hover, .admin-page .ad-stat:focus-visible { border-color: var(--blue, #1f5fbf); transform: translateY(-1px); }
+.admin-page .ad-stat-num { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.admin-page .ad-stat-label { font-size: 13px; color: var(--muted); }

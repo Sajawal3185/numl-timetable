@@ -24,13 +24,18 @@
 
   <main class="page-body" id="ttMain" hidden>
     <section class="tt-card">
+      <h2>Overview</h2>
+      <div class="ad-stats" id="adStats"></div>
+    </section>
+
+    <section class="tt-card">
       <h2>Backend API page (/docs)</h2>
       <p>Use it for: importing a department timetable sheet (POST /api/timetable/import, try
         <strong>dry_run</strong> first), and creating teacher, HOD and admin accounts (POST /api/auth/users).</p>
       <p>On that page, click <strong>Authorize</strong> and paste your login token to call admin endpoints.</p>
       <div id="adminDocs"></div>
     </section>
-    <section class="tt-card">
+    <section class="tt-card" id="adUnlinked">
       <h2>Teachers without an account</h2>
       <p>Teachers from the uploaded timetable or teachers list who can't log in yet.
         "Create account" fills in the form below; the new account is linked to that teacher, so their classes show when they log in.</p>
