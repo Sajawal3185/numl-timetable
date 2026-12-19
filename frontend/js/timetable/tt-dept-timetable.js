@@ -24,6 +24,17 @@
 
    HODs and coordinators see their own department; admins pick one. The
    backend checks the department on every change (403).
+
+   Drafts (web_hod.docx R8-R17, R50; answers of 18 Dec Q2, Q3): a coordinator
+   never changes live. They start a draft (a copy of live), change it here
+   (or upload into it on the Department page), and send it to the HOD:
+     GET  /api/timetable-drafts?status=open   their department's open draft
+     GET  /api/timetable-drafts/{id}          its classes, and added/changed/removed
+     POST /api/timetable-drafts               start one
+     POST/PUT/DELETE /api/timetable-drafts/{id}/entries[/{entryId}]
+     POST /api/timetable-drafts/{id}/submit | /discard
+   While it waits for the HOD it can't be changed; rejected, it shows the HOD's
+   note and can be changed and sent again. An admin still changes live here (Q5).
    ========================================================================== */
 (async function () {
   "use strict";
@@ -40,6 +51,8 @@
   // no Add, no Change or Remove on a class. Hiding them is only what is SHOWN; the
   // backend refuses a HOD's POST/PUT/DELETE with 403 whatever the page does.
   const canEdit = me.role !== "hod";
+  const usesDrafts = me.role === "coordinator";   // R8, Q2: a coordinator's changes go to a draft
+  let draft = null;                               // the open draft, with its classes; null: live is shown
   const NONE = "";            // "All …" in a filter, "No teacher" / "No room" in the form
   const NOT_STATED = "none";  // a section whose name says no semester or shift
 
@@ -123,7 +136,23 @@
   const describe = (e) => names.courseCode(e.course_id) + " for " + sectionName(e.section_id) + " on " +
     e.day_of_week + " " + TT.hhmm(e.start_time) + "–" + TT.hhmm(e.end_time);
 
+  /* Add/Change/Remove: an admin always (live); a coordinator in a draft that may change. */
+  const editable = () => canEdit && (!usesDrafts || (!!draft && (draft.status === "draft" || draft.status === "rejected")));
+  const inDraft = () => usesDrafts && !!draft;
+  const entryPath = (id) => (inDraft() ? "/api/timetable-drafts/" + draft.id + "/entries" : "/api/timetable") + (id == null ? "" : "/" + id);
+
   /* ---- Loading ------------------------------------------------------------- */
+  /* The classes shown: the coordinator's open draft when there is one, else live. */
+  async function classes(departmentId) {
+    if (usesDrafts) {
+      const open = await api.request("GET", "/api/timetable-drafts", { query: { status: "open" } });
+      const mine = open.find((d) => d.department_id === departmentId);
+      draft = mine ? await api.request("GET", "/api/timetable-drafts/" + mine.id) : null;
+      if (draft) return draft.entries;
+    }
+    return allEntries(departmentId);
+  }
+
   async function allEntries(departmentId) {
     const out = [];
     for (let skip = 0; ; skip += 2000) {   // the API's largest page
@@ -146,7 +175,7 @@
         api.request("GET", "/api/courses", { query: { department_id: dept.id, limit: 500 } }),
         api.request("GET", "/api/teachers"),
         api.request("GET", "/api/rooms", { query: { department_id: dept.id, limit: 500 } }),
-        allEntries(dept.id),
+        classes(dept.id),
         names || TT.loadNames()
       ]);
     } catch (err) {
@@ -167,7 +196,7 @@
 
   async function reloadEntries() {
     const run = loadRun;
-    const fresh = await allEntries(dept.id);
+    const fresh = await classes(dept.id);
     if (run !== loadRun) return;
     entries = fresh;
     render();
@@ -235,8 +264,94 @@
     return one === NONE ? matching(3) : sections.filter((s) => String(s.id) === one);
   }
 
+  /* ---- The draft ----------------------------------------------------------- */
+  const draftMsg = (text, kind) => TT.showMsg($("dtDraftMsg"), text, kind);
+
+  function renderDraft() {
+    if (!usesDrafts) return;
+    $("dtDraft").hidden = false;
+    const c = draft && draft.changes;
+    const changed = c ? c.added + c.changed + c.removed : 0;
+    $("dtDraftStart").hidden = !!draft;
+    $("dtDraftSubmit").hidden = !draft || draft.status === "pending";
+    $("dtDraftSubmit").disabled = !changed;
+    $("dtDraftSubmit").title = changed ? "" : "Nothing in this draft differs from live yet.";
+    $("dtDraftDiscard").hidden = !draft;
+    $("dtDraftDiscard").textContent = draft && draft.status === "pending" ? "Withdraw and discard" : "Discard draft";
+    $("dtDraftNote").hidden = !(draft && draft.status === "rejected" && draft.decision_note);
+    $("dtAdd").hidden = !editable();
+    if (!draft) {
+      $("dtDraftTitle").textContent = "Live timetable";
+      $("dtDraftState").textContent = "This is the live timetable: teachers and students see it. To change it, start a draft, " +
+        "a copy you change and send to the HOD. Live stays as it is until the HOD approves the draft.";
+      return;
+    }
+    const diff = plural(c.added, "class", "classes") + " added, " + c.changed + " changed, " + c.removed + " removed";
+    $("dtDraftTitle").textContent = "Draft #" + draft.id + (draft.status === "pending" ? ": waiting for the HOD"
+      : draft.status === "rejected" ? ": rejected" : "");
+    $("dtDraftState").textContent = draft.status === "pending"
+      ? "Sent to the HOD" + (draft.submitted_at ? " on " + TT.when(draft.submitted_at) : "") + " (" + diff + " against live). " +
+        "It can't be changed while the HOD decides."
+      : "Below is your draft, not live: " + diff + " against live. Nobody sees it until the HOD approves it.";
+    if (draft.status === "rejected") {
+      $("dtDraftNote").textContent = "Rejected by " + (draft.decided_by_name || "the HOD") + ": " + draft.decision_note +
+        " Change the draft and send it again.";
+    }
+  }
+
+  $("dtDraftStart").addEventListener("click", async () => {
+    const run = loadRun;
+    $("dtDraftStart").disabled = true;
+    draftMsg("Starting a draft…");
+    try {
+      draft = await api.request("POST", "/api/timetable-drafts", { body: { department_id: dept.id } });
+    } catch (err) {
+      TT.showError($("dtDraftMsg"), err);
+      return;
+    } finally {
+      $("dtDraftStart").disabled = false;
+    }
+    if (run !== loadRun) return;
+    entries = draft.entries;
+    buildFilters(true);
+    render();
+    draftMsg("Draft #" + draft.id + " started: a copy of live. Change it, then send it to the HOD.", "ok");
+  });
+
+  $("dtDraftSubmit").addEventListener("click", async () => {
+    if (!window.confirm("Send draft #" + draft.id + " to the HOD? You can't change it while the HOD decides.")) return;
+    draftMsg("Sending…");
+    try {
+      await api.request("POST", "/api/timetable-drafts/" + draft.id + "/submit");
+      closeForm();
+      await reloadEntries();
+    } catch (err) {
+      TT.showError($("dtDraftMsg"), err);
+      return;
+    }
+    draftMsg("Sent to the HOD. You are told when it is approved or rejected.", "ok");
+  });
+
+  $("dtDraftDiscard").addEventListener("click", async () => {
+    if (!window.confirm("Discard draft #" + draft.id + "? Its changes are lost; the live timetable stays as it is.")) return;
+    const id = draft.id;
+    draftMsg("Discarding…");
+    try {
+      await api.request("POST", "/api/timetable-drafts/" + id + "/discard");
+      closeForm();
+      await reloadEntries();
+    } catch (err) {
+      TT.showError($("dtDraftMsg"), err);
+      return;
+    }
+    buildFilters(true);
+    render();
+    draftMsg("Draft #" + id + " discarded. This is the live timetable again.", "ok");
+  });
+
   /* ---- The week ------------------------------------------------------------ */
   function render() {
+    renderDraft();
     const shown = shownSections();
     const ids = new Set(shown.map((s) => s.id));
     const visible = entries.filter((e) => ids.has(e.section_id)).sort(TT.byDayTime);
@@ -252,7 +367,7 @@
       week.appendChild(col);
     });
 
-    const what = shown.length === 1 ? shown[0].name : plural(shown.length, "section");
+    const what = (inDraft() ? "Draft #" + draft.id + " · " : "") + (shown.length === 1 ? shown[0].name : plural(shown.length, "section"));
     $("dtSummary").textContent = !sections.length
       ? dept.name + " has no sections yet. Upload its timetable on the Department page."
       : what + ": " + plural(visible.length, "class", "classes") + " a week.";
@@ -266,7 +381,7 @@
       e.group_label ? el("span", { className: "tt-tag dt-group", text: e.group_label }) : null,
       el("span", { text: teacherName(e.teacher_id) }),
       el("span", { text: "Room: " + names.roomLabel(e.room_id) }),
-      canEdit ? el("div", { className: "dt-actions" }, [
+      editable() ? el("div", { className: "dt-actions" }, [
         button("Change", () => openForm(e)),
         button("Remove", () => remove(e))
       ]) : null   // el() skips a null child: a HOD's card has no buttons
@@ -371,8 +486,8 @@
     let saved;
     try {
       saved = was
-        ? await api.request("PUT", "/api/timetable/" + was.id, { body })
-        : await api.request("POST", "/api/timetable", { body });
+        ? await api.request("PUT", entryPath(was.id), { body })
+        : await api.request("POST", entryPath(null), { body });
     } catch (err) {
       // 409: the teacher, room or section is busy then; the message names the class in the way
       TT.showError($("dtFormMsg"), err);
@@ -388,16 +503,20 @@
       entries = entries.filter((e) => !was || e.id !== was.id).concat([saved]);   // show it anyway
       render();
     }
-    msg((was ? "Changed: " : "Added: ") + describe(saved) + (saved.teacher_id == null ? ". Its students are told." : ". Its teacher and students are told."), "ok");
+    msg(inDraft()
+      ? (was ? "Changed in draft #" : "Added to draft #") + draft.id + ": " + describe(saved) + ". Nobody is told until the HOD approves the draft."
+      : (was ? "Changed: " : "Added: ") + describe(saved) + (saved.teacher_id == null ? ". Its students are told." : ". Its teacher and students are told."), "ok");
   });
 
   async function remove(e) {
-    if (!window.confirm("Remove " + describe(e) + "? Its teacher and students are told, and swap requests " +
-      "about this class are deleted.")) return;
+    const fromDraft = inDraft();
+    if (!window.confirm(fromDraft ? "Remove " + describe(e) + " from draft #" + draft.id + "? Live keeps it until the HOD approves the draft."
+      : "Remove " + describe(e) + "? Its teacher and students are told, and swap requests about this class are deleted.")) return;
     const run = loadRun;
     msg("Removing…");
     try {
-      await api.request("DELETE", "/api/timetable/" + e.id);
+      await api.request("DELETE", entryPath(e.id));
+      if (fromDraft) await reloadEntries();   // the draft's counts against live
     } catch (err) {
       TT.showError($("dtMsg"), err);
       return;
@@ -406,7 +525,7 @@
     if (editing && editing.id === e.id) closeForm();
     entries = entries.filter((x) => x.id !== e.id);
     render();
-    msg("Removed: " + describe(e) + ".", "ok");
+    msg(fromDraft ? "Removed from draft #" + draft.id + ": " + describe(e) + "." : "Removed: " + describe(e) + ".", "ok");
   }
 
   /* ---- Which department ---------------------------------------------------- */
@@ -432,5 +551,9 @@
     if (!dept) { stop("Your department could not be found. Ask an admin to check your account."); return; }
   }
   $("dtTitle").textContent = isAdmin ? "Department Timetable" : dept.name + " Timetable";
+  if (usesDrafts) {
+    $("dtIntro").textContent = "Your department's whole week in one place. Your changes go into a draft that the HOD " +
+      "approves: teachers and students see them only then.";
+  }
   loadDepartment();
 })();

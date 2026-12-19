@@ -125,11 +125,17 @@ class HodReadOnlyTest extends TestCase
         $this->assertSame($before, $this->snapshot());
     }
 
-    public function test_the_departments_coordinator_still_changes_a_class(): void
+    public function test_the_departments_coordinator_changes_a_class_through_a_draft(): void
     {
+        // R8, Q2: not live any more; in the department's draft, which the HOD approves
         $this->asRole(Roles::COORDINATOR, ['department_id' => $this->se->id]);
-        $this->putJson("/api/timetable/{$this->entry->id}", ['day_of_week' => 'Friday'])->assertOk();
-        $this->assertSame('Friday', $this->entry->fresh()->day_of_week);
+        $was = $this->entry->day_of_week;
+        $this->putJson("/api/timetable/{$this->entry->id}", ['day_of_week' => 'Friday'])->assertForbidden();
+        $draft = $this->postJson('/api/timetable-drafts', ['department_id' => $this->se->id])->assertCreated()->json();
+        $copy = collect($draft['entries'])->firstWhere('source_entry_id', $this->entry->id);
+        $this->putJson("/api/timetable-drafts/{$draft['id']}/entries/{$copy['id']}", ['day_of_week' => 'Friday'])
+            ->assertOk()->assertJsonPath('day_of_week', 'Friday');
+        $this->assertSame($was, $this->entry->fresh()->day_of_week);
     }
 
     // ---------------------------------------------------------- Q7 rooms, events, sections, lists

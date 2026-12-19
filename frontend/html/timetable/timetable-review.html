@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timetable Review | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+<body class="tt-page dt-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
+    <h1 id="trTitle">Timetable Review</h1>
+    <p>The coordinator's timetable comes here before it goes live. Look at the week, then approve it (it becomes the
+      timetable teachers and students see) or send it back with a note.</p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card"><p>Checking your session…</p></section>
+  </div>
+
+  <main class="page-body tt-wide" id="ttMain" hidden>
+    <p class="warn" id="trNotice" hidden></p>
+    <p class="form-msg" id="trMsg" role="status"></p>
+
+    <h2>Waiting for your review</h2>
+    <div class="paper-list" id="trList"></div>
+    <p class="empty" id="trEmpty" hidden>No timetable is waiting for your review.</p>
+
+    <section id="trReview" hidden>
+      <form class="upload-box" id="trFilters" novalidate>
+        <h2 id="trReviewTitle">Draft</h2>
+        <p id="trChanges"></p>
+        <div class="upload-grid">
+          <label>Section<select id="trSection"></select></label>
+          <label class="dp-check"><input type="checkbox" id="trOnlyChanged"> Only what changed</label>
+        </div>
+      </form>
+      <section class="filters tt-summary">
+        <p class="section-description" id="trSummary"></p>
+      </section>
+      <div class="tt-week" id="trWeek"></div>
+      <div id="trRemovedBox" hidden>
+        <h2>Removed from the live timetable</h2>
+        <ul id="trRemoved"></ul>
+      </div>
+
+      <form class="upload-box" id="trDecide" novalidate>
+        <h2>Your decision</h2>
+        <label>Note for the coordinator (needed to reject)
+          <textarea id="trNote" rows="3" maxlength="1000" placeholder="What should change?"></textarea></label>
+        <div class="dt-bar">
+          <button type="button" class="btn solid" id="trApprove">Approve: make it live</button>
+          <button type="button" class="btn dark" id="trReject">Reject with this note</button>
+        </div>
+        <p class="form-msg" id="trDecideMsg" role="alert"></p>
+      </form>
+    </section>
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-review.js"></script>
+</body>
+</html>
