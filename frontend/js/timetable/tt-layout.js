@@ -31,7 +31,8 @@
     { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "hod", "coordinator"] },   // an admin books no makeup classes
     { href: P.department, label: "Department", roles: ["hod", "coordinator", "admin"] },
     { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
-    { href: P.admin, label: "Admin", roles: ["admin"] }
+    { href: P.admin, label: "Admin", roles: ["admin"] },
+    { href: P.users, label: "Users", roles: ["admin"] }
   ];
 
   const ROLE_LABEL = { student: "Student", teacher: "Teacher", hod: "HOD", coordinator: "Coordinator", admin: "Admin" };

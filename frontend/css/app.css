@@ -2134,3 +2134,21 @@ body.tt-page {
 .admin-page .ad-check.done .ad-check-mark { background: #2e9e5b; }
 .admin-page .ad-check.todo .ad-check-mark { background: #e08a12; }
 .admin-page .ad-check a { color: inherit; font-weight: 700; }
+
+/* ---- Users page: inputs in the table (same look as My Department) ---- */
+.admin-page .dp-table select,
+.admin-page .dp-table input {
+  width: 100%;
+  min-width: 90px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid var(--tt-field-line);
+  border-radius: 8px;
+  background: var(--tt-tint);
+}
+.admin-page .dp-table input:focus,
+.admin-page .dp-table select:focus { outline: none; border-color: var(--blue); background: white; }
+
+.admin-page #auTable td:nth-child(2) { white-space: nowrap; }
+.admin-page #auTable td:last-child .form-msg { margin: 6px 0 0; font-size: 13px; }

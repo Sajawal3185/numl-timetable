@@ -55,7 +55,8 @@ window.TT_CONFIG = Object.freeze({
         department: "department.html",
         deptTimetable: "dept-timetable.html",
         emptyRooms: "empty-rooms.html",
-        admin: "admin.html"
+        admin: "admin.html",
+        users: "admin-users.html"
     }),
 
     // Where each role lands after login. No student: they go to the Archive.
