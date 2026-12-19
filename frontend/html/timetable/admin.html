@@ -15,7 +15,7 @@
   <header class="page-head">
     <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
     <h1>Admin</h1>
-    <p>Timetable import and user accounts are managed from the backend's API page.</p>
+    <p>Accounts, teachers' links and an overview of the whole system.</p>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -28,14 +28,7 @@
       <div class="ad-stats" id="adStats"></div>
     </section>
 
-    <section class="tt-card">
-      <h2>Backend API page (/docs)</h2>
-      <p>Use it for: importing a department timetable sheet (POST /api/timetable/import, try
-        <strong>dry_run</strong> first), and creating teacher, HOD and admin accounts (POST /api/auth/users).</p>
-      <p>On that page, click <strong>Authorize</strong> and paste your login token to call admin endpoints.</p>
-      <div id="adminDocs"></div>
-    </section>
-    <section class="tt-card" id="adUnlinked">
+       <section class="tt-card" id="adUnlinked">
       <h2>Teachers without an account</h2>
       <p>Teachers from the uploaded timetable or teachers list who can't log in yet.
         "Create account" fills in the form below; the new account is linked to that teacher, so their classes show when they log in.</p>

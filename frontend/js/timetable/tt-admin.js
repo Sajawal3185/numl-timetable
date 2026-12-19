@@ -1,8 +1,6 @@
 /* ==========================================================================
    tt-admin.js  -  admin.html (admin only).
 
-   1. The link to the backend's /docs page (in mock mode there is no backend,
-      so /docs does not exist; the page says so instead of a link that would 404).
    2. Create an account:  GET  /api/departments   fills the dropdown
                           POST /api/auth/users     {name, identifier, password, role, department_id}
       Roles here: teacher and coordinator (one per department: the backend
@@ -36,18 +34,6 @@
 
   const api = window.TTApi;
   const $ = (id) => document.getElementById(id);
-
-  // 1. The /docs link
-  const slot = $("adminDocs");
-  const base = window.TT_CONFIG.API_BASE;
-  if (base) {
-    const url = base.replace(/\/+$/, "") + "/docs";
-    slot.appendChild(TT.el("a", { className: "btn solid", text: "Open " + url, attrs: { href: url, target: "_blank", rel: "noopener" } }));
-  } else {
-    slot.className = "warn";
-    slot.textContent = "Demo mode: no backend is connected, so /docs is not available. " +
-      "Set API_BASE in js/timetable/tt-config.js to the backend address to get the link.";
-  }
 
   // 2. Create an account
   const form = $("adUserForm");
