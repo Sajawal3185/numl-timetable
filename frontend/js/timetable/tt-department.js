@@ -394,7 +394,7 @@
     const now = currentChoice();
     if (!dryRun && !sameChoice(checkedFor, now)) {
       // Save must never send something that was not checked: whatever changed since, check again.
-      resetUpload("The category, file or department is not the one that was checked." + CHANGED);
+      resetUpload();
       msg("dpUploadMsg", "The category, file or department is not the one that was checked." + CHANGED, "error");
       return;
     }
