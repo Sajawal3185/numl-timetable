@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\SignupController;
 use App\Http\Controllers\Api\SwapController;
+use App\Http\Controllers\Api\TeacherProfileController;
 use App\Http\Controllers\Api\TimetableController;
 use App\Http\Controllers\Api\TimetableEntryController;
 use App\Services\DepartmentImport;
@@ -119,6 +120,16 @@ Route::prefix('swap-requests')->controller(SwapController::class)->group(functio
     Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
 });
 
+// --- teacher profile ----------------------------------------------------------
+// A teacher can only view and update their own profile and password.
+Route::prefix('teacher/profile')
+    ->controller(TeacherProfileController::class)
+    ->middleware(['jwt', 'role:'.Roles::TEACHER])
+    ->group(function () {
+        Route::get('/', 'show');
+        Route::put('/', 'update');
+        Route::post('/password', 'changePassword');
+    });
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
 Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);

@@ -2103,3 +2103,334 @@ body.tt-page {
 /* the course table's first column is the row number (42px); in the record it is the code */
 .gpa-page .record-table td:first-child,
 .gpa-page .record-table th:first-child { width: auto; white-space: nowrap; }
+
+/* =========================================================
+   TEACHER PROFILE PAGE
+   Scoped styles: profile-page only
+   ========================================================= */
+
+body.profile-page {
+  min-height: 100vh;
+  background: #f3f6fc;
+}
+
+.profile-page .profile-heading {
+  padding: 115px 5% 35px;
+  background: linear-gradient(120deg, #0b1f4d, #174b86);
+  color: white;
+}
+
+.profile-page .profile-heading h1 {
+  margin: 8px 0;
+  font-size: 34px;
+  color: white;
+}
+
+.profile-page .profile-heading p {
+  margin: 0;
+  color: #dbe7ff;
+}
+
+.profile-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #9dc7ff;
+}
+
+.profile-container {
+  width: min(1050px, 92%);
+  margin: 35px auto;
+}
+
+.profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 25px;
+  margin-bottom: 24px;
+  background: white;
+  border: 1px solid #e0e8f5;
+  border-radius: 16px;
+  box-shadow: 0 8px 25px rgba(11, 31, 77, 0.07);
+}
+
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 82px;
+  height: 82px;
+  color: white;
+  background: linear-gradient(135deg, #1e5fbf, #0b1f4d);
+  border-radius: 50%;
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.profile-hero-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-hero-info h2 {
+  margin: 0 0 6px;
+  color: #0b1f4d;
+  font-size: 23px;
+}
+
+.profile-hero-info p {
+  margin: 0 0 10px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.profile-role {
+  display: inline-block;
+  padding: 5px 13px;
+  color: #1e5fbf;
+  background: #eaf2ff;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profile-account-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  color: #166534;
+  background: #edfdf3;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.account-dot {
+  width: 8px;
+  height: 8px;
+  background: #16a34a;
+  border-radius: 50%;
+}
+
+.profile-panel {
+  margin-bottom: 24px;
+  padding: 27px;
+  background: white;
+  border: 1px solid #e0e8f5;
+  border-radius: 16px;
+  box-shadow: 0 8px 25px rgba(11, 31, 77, 0.05);
+}
+
+.profile-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.profile-section-heading h2 {
+  margin: 0 0 7px;
+  color: #0b1f4d;
+  font-size: 21px;
+}
+
+.profile-section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.profile-section-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  color: #1e5fbf;
+  background: #eaf2ff;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-field label {
+  color: #243b63;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.profile-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 14px;
+  color: #1f2937;
+  background: white;
+  border: 1px solid #d6e0f0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.profile-field input:focus {
+  border-color: #1e5fbf;
+  box-shadow: 0 0 0 3px rgba(30, 95, 191, 0.1);
+}
+
+.profile-field input[readonly] {
+  color: #64748b;
+  background: #f4f6fa;
+  cursor: not-allowed;
+}
+
+.profile-field small {
+  color: #8491a5;
+  font-size: 11px;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.profile-form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e9eef6;
+}
+
+.profile-form-footer .form-msg {
+  flex: 1;
+  min-width: 180px;
+  margin: 0;
+}
+
+.profile-form-footer .btn {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.profile-form-footer .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.security-notice {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 23px;
+  padding: 14px;
+  color: #36527b;
+  background: #f0f6ff;
+  border: 1px solid #d9e8ff;
+  border-radius: 10px;
+}
+
+.security-notice p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.security-symbol {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 25px;
+  height: 25px;
+  color: white;
+  background: #1e5fbf;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.profile-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 5px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+@media (max-width: 650px) {
+  .profile-page .profile-heading {
+    padding: 105px 5% 28px;
+  }
+
+  .profile-page .profile-heading h1 {
+    font-size: 27px;
+  }
+
+  .profile-container {
+    width: 94%;
+    margin-top: 20px;
+  }
+
+  .profile-hero {
+    flex-wrap: wrap;
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .profile-avatar {
+    width: 65px;
+    height: 65px;
+    font-size: 22px;
+  }
+
+  .profile-hero-info h2 {
+    font-size: 19px;
+  }
+
+  .profile-account-label {
+    margin-left: 78px;
+  }
+
+  .profile-panel {
+    padding: 18px;
+  }
+
+  .profile-fields {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+
+  .full-width {
+    grid-column: auto;
+  }
+
+  .profile-form-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .profile-form-footer .btn {
+    width: 100%;
+    text-align: center;
+  }
+}
