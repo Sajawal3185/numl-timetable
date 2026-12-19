@@ -1,6 +1,6 @@
 // The swap flow of web_hod.docx (R33-R36, R40, R52; answers of 18 Dec Q4, Q6):
 // a teacher asks, the other class's teacher accepts or declines on Swap
-// Requests ("Requests to you"), then the coordinator approves on Swap Approvals.
+// Requests ("Requests to you"), then the coordinator approves on Approvals.
 // The HOD requests and answers like any teacher. Needs the demo seed against a
 // fresh database: SE teacher tr-100201 "Dr. Ahmed Raza", HOD hod-100301 "Ms. Sara
 // Khan" (also teaches), coordinator crd-100302 "Mr. Kamran Shah" (no classes).
@@ -86,7 +86,7 @@ console.log("3. The HOD: Swap Requests in the nav (R40), the request under Reque
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
-console.log("4. The HOD's Swap Approvals: none of these (Q6: only swaps the coordinator is part of)");
+console.log("4. The HOD's Approvals: none of these (Q6: only swaps the coordinator is part of)");
 {
   const { d, errors } = await open("timetable/swap-approvals.html", sara, { side: "timetable", wait: 2000 });
   await until(() => !/Loading/.test(text(d, "apprSummary")));

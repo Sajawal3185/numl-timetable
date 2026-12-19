@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Swap Approvals | NUML Timetable Automation</title>
+  <title>Approvals | NUML Timetable Automation</title>
   <link rel="stylesheet" href="../../css/master.css">
   <link rel="stylesheet" href="../../css/app.css">
   <link rel="preload" as="image" href="../../images/numl.webp">
@@ -14,8 +14,8 @@
 
   <header class="page-head">
     <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
-    <h1>Swap Approvals</h1>
-    <p>Pending swap requests you decide. The other class's teacher accepts first; approving updates the timetable.</p>
+    <h1>Approvals</h1>
+    <p>Swap and makeup requests you decide. For a swap, the other class's teacher accepts first; approving updates the timetable.</p>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -30,6 +30,14 @@
     <p class="form-msg" id="apprMsg" role="alert"></p>
     <div class="papers-grid" id="apprList"></div>
     <p class="empty" id="apprEmpty" hidden>No pending swap requests.</p>
+
+    <div class="view-heading">
+      <h2>Makeup requests</h2>
+      <p>Teachers asking for a makeup class. Approving books the room and tells the teacher and the section's students.</p>
+    </div>
+    <p class="form-msg" id="mkReqMsg" role="alert"></p>
+    <div class="papers-grid" id="mkReqList"></div>
+    <p class="empty" id="mkReqEmpty" hidden>No makeup requests waiting.</p>
   </main>
 
   <script src="../../js/timetable/tt-config.js"></script>

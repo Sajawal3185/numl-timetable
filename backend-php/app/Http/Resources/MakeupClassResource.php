@@ -28,6 +28,10 @@ class MakeupClassResource extends JsonResource
             'end_time' => Fmt::time($this->end_time),
             'reason' => $this->reason,
             'status' => $this->status,
+            // a request's decision (R38): who, when, and the note a rejection carries
+            'decided_by' => $this->decided_by,
+            'decided_at' => Fmt::dateTime($this->decided_at),
+            'decision_note' => $this->decision_note,
         ];
     }
 }
