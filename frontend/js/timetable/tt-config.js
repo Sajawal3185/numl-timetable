@@ -65,7 +65,8 @@ window.TT_CONFIG = Object.freeze({
     // Where each role lands after login. No student: they go to the Archive.
     START_PAGE: Object.freeze({
         teacher: "timetable.html",
-        hod: "swap-approvals.html",
+        // R29-R31 (web_hod.docx, image 6): the HOD's dashboard is their own week with the counts
+        hod: "timetable.html",
         coordinator: "department.html",
         admin: "admin.html"
     })
