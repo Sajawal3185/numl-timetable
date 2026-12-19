@@ -15,13 +15,15 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Swap requests (backend/app/routers/swaps.py). A teacher asks to trade the time
- * of one of their classes with another class; the HOD of their department (or
- * an admin) approves or rejects. The rules live in SwapService.
+ * Swap requests (backend/app/routers/swaps.py). A teacher, HOD or coordinator
+ * asks to trade the time of one of their classes with another class; the other
+ * class's teacher accepts or declines; the coordinator (the HOD for a swap the
+ * coordinator is part of, an admin for any) approves or rejects. The rules
+ * live in SwapService.
  */
 class SwapController extends Controller
 {
-    /** Teachers. A hard clash is refused now (409 with the list), not left for the approver. */
+    /** Teaching roles. A hard clash is refused now (409 with the list), not left for the approver. */
     public function store(StoreSwapRequest $request): JsonResponse
     {
         ['entry_id' => $entryId, 'target_entry_id' => $targetId] = $request->validated();
@@ -48,10 +50,27 @@ class SwapController extends Controller
         return (new SwapRequestResource($swap))->withWarnings($warnings)->response()->setStatusCode(201);
     }
 
-    /** Teachers see their own; a HOD their department's pending ones; an admin every pending one. */
+    /** ?scope=mine|to_me|to_decide (SwapService::listFor). */
     public function index(Request $request): AnonymousResourceCollection
     {
-        return SwapRequestResource::collection(SwapService::listFor($request->user()));
+        $scope = $request->validate(['scope' => ['nullable', 'in:mine,to_me,to_decide']])['scope'] ?? null;
+
+        return SwapRequestResource::collection(SwapService::listFor($request->user(), $scope));
+    }
+
+    /** The other class's teacher. */
+    public function accept(Request $request, int $swapId): SwapRequestResource
+    {
+        return new SwapRequestResource(SwapService::accept($swapId, $request->user()));
+    }
+
+    /** The other class's teacher; an optional note goes to the requester. */
+    public function decline(Request $request, int $swapId): SwapRequestResource
+    {
+        $note = $request->validate(['note' => ['nullable', 'string', 'max:5000']])['note'] ?? null;
+        $note = $note === null || trim($note) === '' ? null : trim($note);
+
+        return new SwapRequestResource(SwapService::decline($swapId, $request->user(), $note));
     }
 
     public function approve(DecideSwapRequest $request, int $swapId): SwapRequestResource

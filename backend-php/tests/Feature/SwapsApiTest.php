@@ -87,20 +87,20 @@ class SwapsApiTest extends TestCase
         $this->assertSame([], $r->json('warnings'));
         $this->assertSame([$this->e['e1']->id, $this->e['e3']->id], [$r->json('entry_id'), $r->json('target_entry_id')]);
         $this->assertSame('Conference on Monday', $r->json('reason'));
-        // both teachers and the students of both sections are told
-        $this->assertEqualsCanonicalizing(
-            [$this->users['teacher']->id, $this->users['teacher2']->id, $this->users['student']->id],
-            Notification::pluck('user_id')->all(),
-        );
+        // Q9 (web_hod.docx, 18 Dec): only the other class's teacher is told, to accept or
+        // decline; not the students, not the requester (SwapFlowTest has the message)
+        $this->assertSame([$this->users['teacher2']->id], Notification::pluck('user_id')->all());
         $this->assertSame(['swap_requested'], Notification::distinct()->pluck('type')->all());
+        $this->assertSame('awaiting_teacher', $r->json('stage'));
     }
 
     public function test_created_request_has_every_field(): void
     {
         $body = $this->create()->json();
 
+        // R35: the other teacher's answer and the stage it is at
         $this->assertSame(['id', 'requester_teacher_id', 'entry_id', 'target_entry_id', 'status', 'reason',
-            'decided_by', 'decided_at', 'decision_note', 'created_at', 'warnings'], array_keys($body));
+            'decided_by', 'decided_at', 'decision_note', 'target_accepted_at', 'target_declined_at', 'stage', 'decider', 'created_at', 'warnings'], array_keys($body));
         $this->assertSame($this->e['e1']->teacher_id, $body['requester_teacher_id']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/', $body['created_at']);
     }
@@ -159,7 +159,7 @@ class SwapsApiTest extends TestCase
 
     public function test_coordinator_of_same_department_approves_and_times_are_exchanged(): void
     {
-        $sid = $this->create()->json('id');
+        $sid = $this->accepted();
         // R34 (web_hod.docx): the HOD is not a swap approver any more.
         $this->as('hod')->postJson("/api/swap-requests/$sid/approve", ['note' => 'ok'])->assertForbidden();
         $this->assertSame('pending', SwapRequest::find($sid)->status);
@@ -183,7 +183,7 @@ class SwapsApiTest extends TestCase
 
     public function test_approve_permission_refusals(): void
     {
-        $sid = $this->create()->json('id');
+        $sid = $this->accepted();
 
         $this->as('teacher')->postJson("/api/swap-requests/$sid/approve")->assertForbidden();   // role
         $this->as('coordinator_cs')->postJson("/api/swap-requests/$sid/approve")->assertForbidden()     // other department
@@ -197,7 +197,7 @@ class SwapsApiTest extends TestCase
 
     public function test_the_departments_coordinator_decides_too(): void
     {
-        $sid = $this->create()->json('id');
+        $sid = $this->accepted();
 
         $this->as('coordinator_cs')->postJson("/api/swap-requests/$sid/approve")->assertForbidden()
             ->assertExactJson(['detail' => 'You may not decide this swap request']);
@@ -217,7 +217,7 @@ class SwapsApiTest extends TestCase
 
     public function test_approve_rechecks_conflicts_at_decision_time(): void
     {
-        $sid = $this->create()->json('id');   // e1 <-> e3, clean at request time
+        $sid = $this->accepted();   // e1 <-> e3, clean at request time
         // R-2 becomes busy on Monday 09-10, so e3 can no longer move into e1's slot.
         $this->entry($this->secB, $this->c2, $this->t2, $this->r2, 'Monday', 9, 10);
 
@@ -241,7 +241,9 @@ class SwapsApiTest extends TestCase
         $r = $this->as('coordinator')->postJson("/api/swap-requests/$sid/reject", ['note' => '  Room needed '])->assertOk();
         $this->assertSame(['rejected', 'Room needed'], [$r->json('status'), $r->json('decision_note')]);
         $this->assertSame('Monday', $this->e['e1']->fresh()->day_of_week);
-        $this->assertSame(3, Notification::where('type', 'swap_rejected')->count());
+        // the two teachers; Q9: students are not told about swap requests
+        $this->assertEqualsCanonicalizing([$this->users['teacher']->id, $this->users['teacher2']->id],
+            Notification::where('type', 'swap_rejected')->pluck('user_id')->all());
         $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);   // already rejected
     }
 
@@ -251,7 +253,7 @@ class SwapsApiTest extends TestCase
 
         $this->as('teacher2')->postJson("/api/swap-requests/$sid/cancel")->assertForbidden()
             ->assertExactJson(['detail' => 'Only the requester can cancel this swap request']);
-        $this->as('hod')->postJson("/api/swap-requests/$sid/cancel")->assertForbidden();   // role
+        $this->as('hod')->postJson("/api/swap-requests/$sid/cancel")->assertForbidden();   // not the requester
         $this->as('teacher')->postJson("/api/swap-requests/$sid/cancel")->assertOk()->assertJsonPath('status', 'cancelled');
         $this->as('teacher')->postJson("/api/swap-requests/$sid/cancel")->assertStatus(409);
         $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);
@@ -269,7 +271,8 @@ class SwapsApiTest extends TestCase
         $ids = fn (string $who) => array_column($this->as($who)->getJson('/api/swap-requests')->assertOk()->json(), 'id');
         $this->assertSame([$mine], $ids('teacher'));
         $this->assertSame([$theirs], $ids('teacher2'));
-        $this->assertSame([$mine], $ids('hod'));      // pending only
+        // Q6: a HOD decides only swaps the coordinator is part of, so lists none of these
+        $this->assertSame([], $ids('hod'));
         $this->assertSame([], $ids('hod_cs'));        // other department
         $this->assertSame([$mine], $ids('coordinator'));
         $this->assertSame([], $ids('coordinator_cs'));
@@ -292,8 +295,12 @@ class SwapsApiTest extends TestCase
     {
         $this->t2->update(['user_id' => null]);   // imported teacher, account not linked yet
 
-        $this->create()->assertCreated();
-        $this->assertEqualsCanonicalizing([$this->users['teacher']->id, $this->users['student']->id], Notification::pluck('user_id')->all());
+        $r = $this->create()->assertCreated();
+        // Q9: only the other teacher would be told, and they have no account; Q4a: no
+        // acceptance either, the coordinator decides alone
+        $this->assertSame(0, Notification::count());
+        $this->assertSame('awaiting_approval', $r->json('stage'));
+        $this->as('coordinator')->postJson('/api/swap-requests/'.$r->json('id').'/approve')->assertOk();
     }
 
     // ------------------------------------------------------------ helpers
@@ -304,6 +311,15 @@ class SwapsApiTest extends TestCase
             'section_id' => $section->id, 'course_id' => $course->id, 'teacher_id' => $teacher->id, 'room_id' => $room->id,
             'day_of_week' => $day, 'start_time' => sprintf('%02d:00:00', $start), 'end_time' => sprintf('%02d:00:00', $end),
         ]);
+    }
+
+    /** e1 <-> e3 requested by t1 and accepted by teacher2, who teaches e3 (R35). */
+    private function accepted(): int
+    {
+        $sid = $this->create()->assertCreated()->json('id');
+        $this->as('teacher2')->postJson("/api/swap-requests/$sid/accept")->assertOk();
+
+        return $sid;
     }
 
     private function as(string $who): static

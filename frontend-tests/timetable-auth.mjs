@@ -323,7 +323,8 @@ console.log("6. A coordinator gets the department pages");
   const c = await open("timetable/swap-approvals.html", "crd-100302", { side: "timetable", wait: 2500 });
   const labels = [...c.d.querySelectorAll("nav a")].map((a) => a.textContent);
   check(c.d.getElementById("ttGate").hidden, "the coordinator may open Swap Approvals");
-  check(["My Timetable", "Swap Approvals", "Makeup Classes"].every((l) => labels.includes(l)) && !labels.includes("Swap Requests"),
+  // Q6 (web_hod.docx, 18 Dec): coordinators teach, so they ask for swaps too
+  check(["My Timetable", "Swap Requests", "Swap Approvals", "Makeup Classes"].every((l) => labels.includes(l)),
     "nav: " + labels.join(", "));
   check(/Coordinator/.test(c.d.body.textContent) && /in your department/.test(text(c.d, "apprSummary")), "labelled Coordinator, department summary");
   // The Archive answers 403 to staff (#140): only an admin's logo leads there.
@@ -363,6 +364,9 @@ console.log("6b. A coordinator decides their own department's swaps only (Amna's
   check((await call("POST", `/api/swap-requests/${asked.data.id}/approve`, csToken, {})).status === 403, "  and the API refuses their approve (403)");
   check((await call("POST", `/api/swap-requests/${asked.data.id}/reject`, csToken, { note: "no" })).status === 403, "  and their reject (403)");
 
+  // R35 (web_hod.docx): the 5B class is Ms. Sara Khan's, who accepts first
+  const sara = await login("hod-100301");
+  check((await call("POST", `/api/swap-requests/${asked.data.id}/accept`, sara.token)).status === 200, "the other class's teacher accepts");
   // SE's coordinator sees it and approves it from the page.
   const own = await open("timetable/swap-approvals.html", "crd-100302", { side: "timetable", wait: 2500 });
   const approve = [...own.d.querySelectorAll("#apprList button")].find((b) => b.textContent === "Approve");
@@ -370,7 +374,7 @@ console.log("6b. A coordinator decides their own department's swaps only (Amna's
   approve.click();
   for (let i = 0; i < 40 && !/approved/i.test(own.d.body.textContent); i++) await sleep(100);
   await sleep(300);
-  const mine = (await call("GET", "/api/swap-requests", teacher.token)).data.find((s) => s.id === asked.data.id);
+  const mine = (await call("GET", "/api/swap-requests?scope=mine", teacher.token)).data.find((s) => s.id === asked.data.id);
   check(mine && mine.status === "approved", "approved from the page: " + (mine && mine.status));
   check(own.errors.length === 0 && other.errors.length === 0, "no page errors " + own.errors.concat(other.errors).join("; "));
 }
