@@ -21,10 +21,6 @@
                                                           sections, rooms lists
               Always "Check file" first (dry_run=true: a report, nothing saved),
               then "Save" sends the same file with dry_run=false.
-              Save only sends exactly what was checked (category, department,
-              Replace and the same file: name, size, last-modified). If any of
-              these changes after the check, the old report is cleared, Save is
-              off, and "Check file" must succeed again.
               "Replace" (timetable only, replace=true): a new version of the
               timetable. The department's classes now loaded, and the swap
               requests about them, are removed in the same transaction as the
@@ -88,7 +84,6 @@
 
   let dept = null;
   let checkedFile = null;   // the file that passed "Check file", for Save
-  let checkedFor = null;    // what that check was for: {kind, deptId, replace, file}; Save only sends exactly this
   let checkedRemoves = 0;   // with Replace: how many classes that check said would go
   let uploadRun = 0;        // bumped by every check, save and reset: a late answer to an older one is dropped
   let editing = null;       // the event being edited, or null
@@ -352,48 +347,19 @@
     if (kind !== "timetable") $("dpReplace").checked = false;
   }
 
-  /* What is chosen on screen right now. Save is only allowed for a check made for exactly this. */
-  function currentChoice() {
-    const f = $("dpFile").files[0] || null;
-    return {
-      kind: $("dpKind").value,
-      deptId: dept ? dept.id : null,
-      replace: $("dpKind").value === "timetable" && $("dpReplace").checked,
-      file: f
-    };
-  }
-
-  /* The same File object, and the same name, size and last-modified time: a file that was
-     picked again or changed on disk after the check is not the file that was checked. */
-  function sameChoice(a, b) {
-    if (!a || !b || !a.file || !b.file) return false;
-    return a.kind === b.kind && a.deptId === b.deptId && a.replace === b.replace &&
-      a.file === b.file && a.file.name === b.file.name && a.file.size === b.file.size &&
-      a.file.lastModified === b.file.lastModified;
-  }
-
-  /* A new file, kind or department: the last check no longer applies. The old report is
-     cleared and Save stays off until "Check file" has succeeded again for what is chosen now.
-     `why` is shown only when there was a check to throw away (a first pick says nothing). */
-  function resetUpload(why) {
-    const hadCheck = checkedFor !== null || $("dpReport").childNodes.length > 0;
+  /* A new file, kind or department: the last check no longer applies. */
+  function resetUpload() {
     uploadRun++;
     checkedFile = null;
-    checkedFor = null;
     $("dpSave").disabled = true;
     $("dpCheck").disabled = false;
     TT.clear($("dpReport"));
-    msg("dpUploadMsg", hadCheck && typeof why === "string" ? why : "");
+    msg("dpUploadMsg", "");
   }
 
-  const CHANGED = " Click Check file again before saving.";
-  $("dpKind").addEventListener("change", () => {
-    showKindHint();
-    resetUpload("The category changed, so the last check no longer applies." + CHANGED);
-  });
-  $("dpFile").addEventListener("change", () => resetUpload("The file changed, so the last check no longer applies." + CHANGED));
-  // the check's report depends on it
-  $("dpReplace").addEventListener("change", () => resetUpload("The Replace option changed, so the last check no longer applies." + CHANGED));
+  $("dpKind").addEventListener("change", () => { showKindHint(); resetUpload(); });
+  $("dpFile").addEventListener("change", resetUpload);
+  $("dpReplace").addEventListener("change", resetUpload);   // the check's report depends on it
   $("dpUploadForm").addEventListener("submit", (event) => { event.preventDefault(); upload(true); });
   $("dpSave").addEventListener("click", () => upload(false));
   showKindHint();
@@ -405,26 +371,13 @@
   }
 
   async function upload(dryRun) {
-    const now = currentChoice();
-    if (!dryRun && !sameChoice(checkedFor, now)) {
-      // Save must never send something that was not checked: whatever changed since, check again.
-      resetUpload();   // clears the old report and turns Save off; the message below is the only one shown
-      msg("dpUploadMsg", "The category, file or department is not the one that was checked." + CHANGED, "error");
-      return;
-    }
-    const kind = dryRun ? now.kind : checkedFor.kind;
-    const file = dryRun ? now.file : checkedFor.file;
+    const kind = $("dpKind").value;
+    const file = dryRun ? $("dpFile").files[0] : checkedFile;
     if (!file) {
       msg("dpUploadMsg", "Choose a file first.", "error");
       return;
     }
-    if (dryRun) {
-      // A new check starts from nothing: the old preview and its Save are gone before the answer comes.
-      checkedFile = null;
-      checkedFor = null;
-      TT.clear($("dpReport"));
-    }
-    const replace = dryRun ? now.replace : checkedFor.replace;
+    const replace = kind === "timetable" && $("dpReplace").checked;
     if (!dryRun && replace && !window.confirm("Replace " + dept.code + "'s timetable? The " + checkedRemoves +
       " classes now in it are removed (and the swap requests about them), then the " +
       "classes in " + file.name + " are loaded. Teachers and students see the new timetable at once.")) {
@@ -465,7 +418,6 @@
         fail("dpUploadMsg", { message: "Not saved: " + what + ". " + err.message });
       }
       $("dpCheck").disabled = false;
-      if (dryRun) { checkedFile = null; checkedFor = null; }   // a failed check leaves nothing to save
       $("dpSave").disabled = dryRun || !checkedFile;   // a failed save may be tried again
       return;
     }
@@ -480,14 +432,12 @@
       // A backend without Replace (FastAPI) doesn't answer "replace": saving would only add.
       if (replace && report.replace !== true) {
         checkedFile = null;
-        checkedFor = null;
         msg("dpUploadMsg", "This server can't replace a timetable, only add to it. Untick Replace, or remove the " +
           "old classes on the Department Timetable page.", "error");
         return;
       }
       const savable = kind === "timetable" ? report.rows_valid > 0 : report.created + report.updated > 0;
       checkedFile = savable ? file : null;
-      checkedFor = savable ? now : null;
       checkedRemoves = replace ? report.entries_to_remove : 0;
       $("dpSave").disabled = !savable;
       msg("dpUploadMsg", savable ? "Nothing is saved yet. Read the report below, then click Save."
@@ -495,7 +445,6 @@
         savable ? "" : "error");
     } else {
       checkedFile = null;
-      checkedFor = null;   // saved: another save needs a new check
       msg("dpUploadMsg", "Saved " + what + ".", "ok");
       if (kind === "timetable") useCache = null;   // the classes changed: work out again what they use
       if (kind === "rooms" || kind === "timetable") loadRooms();
