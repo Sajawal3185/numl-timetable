@@ -164,6 +164,10 @@ final class SwapService
                 throw new ApiException(409, ['message' => self::CONFLICT_MESSAGE, 'conflicts' => $hard]);
             }
 
+            // The HODs' line names the classes as they were before the exchange.
+            $hodMessage = sprintf('%s swapped a class with %s: %s and %s.', $entry->teacher?->name ?? 'A teacher',
+                $target->teacher?->name ?? 'a teacher', self::slot($entry), self::slot($target));
+
             // Exchange the times; record the decision.
             $old = $entry->only(['day_of_week', 'start_time', 'end_time']);
             $entry->update($target->only(['day_of_week', 'start_time', 'end_time']));
@@ -172,6 +176,9 @@ final class SwapService
 
             self::notify($entry, $target, 'swap_approved', $swap->id,
                 "Swap request #{$swap->id} was approved and the timetable has been updated.");
+            // R41: the HODs of both sections' departments hear it once it has happened
+            Notifier::notifyMany(Notifier::hodUserIds([$entry->section?->department_id, $target->section?->department_id],
+                Notifier::teacherUserIds([$entry->teacher_id, $target->teacher_id])), 'swap_approved', $hodMessage, $swap->id);
 
             return $swap;
         });
@@ -295,6 +302,13 @@ final class SwapService
     }
 
     /** "SE301 class on Monday 09:00-10:00" */
+    /** "SE301, Monday 09:00-10:00" */
+    private static function slot(TimetableEntry $e): string
+    {
+        return ltrim(sprintf('%s, %s %s-%s', $e->course?->code ?? '', $e->day_of_week,
+            substr((string) Fmt::time($e->start_time), 0, 5), substr((string) Fmt::time($e->end_time), 0, 5)), ', ');
+    }
+
     private static function describe(TimetableEntry $e): string
     {
         return ltrim(sprintf('%s class on %s %s-%s', $e->course?->code ?? '', $e->day_of_week,

@@ -112,8 +112,8 @@ class MakeupRequestTest extends TestCase
         $r = $this->as('coordinator')->postJson("/api/makeup/$id/approve")->assertOk();
         $this->assertSame(['scheduled', $this->u['coordinator']->id], [$r->json('status'), $r->json('decided_by')]);
         $this->as('student')->getJson('/api/makeup')->assertJsonCount(1);   // on the section's timetable now
-        // the teacher and the section's students are told now, not before
-        $this->assertEqualsCanonicalizing([$this->u['ali']->id, $this->u['student']->id],
+        // the teacher and the section's students are told now, not before; R42: and the department's HOD
+        $this->assertEqualsCanonicalizing([$this->u['ali']->id, $this->u['student']->id, $this->u['hod']->id],
             Notification::where('type', 'makeup_added')->pluck('user_id')->all());
         $this->as('coordinator')->postJson("/api/makeup/$id/approve")->assertStatus(409)
             ->assertExactJson(['detail' => 'Makeup request is already scheduled']);
