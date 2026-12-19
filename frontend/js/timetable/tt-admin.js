@@ -19,6 +19,14 @@
       Lists every account whose name differs from its linked teacher record's
       name (titles like Dr. / Mr. and dots ignored), with a link to fix it on
       Department > Staff.
+   5. Overview (top of the page): live counts, each a link to its page.
+        Departments    GET /api/departments
+        Teachers       GET /api/admin/users?role=teacher (+ hod, coordinator)
+        Students       GET /api/admin/users?role=student
+        Classes a week GET /api/timetable?limit=2000
+        Swap requests  GET /api/swap-requests (an admin sees every pending one)
+        Makeup classes GET /api/makeup (scheduled ones dated this week, Mon-Sun)
+        No account     GET /api/teachers?unlinked=true
    ========================================================================== */
 (async function () {
   "use strict";
@@ -165,6 +173,63 @@
   }
   loadMismatches();
 
+  // 5. Overview
+  async function countUsers(role) {
+    let n = 0;
+    for (let skip = 0; ; skip += 200) {
+      const page = await api.request("GET", "/api/admin/users", { query: { role, skip, limit: 200 } });
+      n += page.length;
+      if (page.length < 200) return n;
+    }
+  }
+
+  function weekBounds() {   // Monday 00:00 to next Monday, local time
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+    return [start, end];
+  }
+
+  const STATS = [
+    { label: "Departments", href: "department.html",
+      count: async () => (await api.request("GET", "/api/departments")).length },
+    { label: "Teachers and staff", href: "department.html",
+      count: async () => (await Promise.all(["teacher", "hod", "coordinator"].map(countUsers))).reduce((a, b) => a + b, 0) },
+    { label: "Students", href: "../admin-students.html",
+      count: () => countUsers("student") },
+    { label: "Classes a week", href: "dept-timetable.html",
+      count: async () => {
+        const rows = await api.request("GET", "/api/timetable", { query: { limit: 2000 } });
+        return rows.length >= 2000 ? "2000+" : rows.length;
+      } },
+    { label: "Swap requests waiting", href: "swap-approvals.html",
+      count: async () => (await api.request("GET", "/api/swap-requests")).length },
+    { label: "Makeup classes this week", href: "dept-timetable.html",
+      count: async () => {
+        const [start, end] = weekBounds();
+        return (await api.request("GET", "/api/makeup")).filter((m) => {
+          const d = new Date(m.class_date + "T00:00:00");
+          return d >= start && d < end;
+        }).length;
+      } },
+    { label: "Teachers without an account", href: "#adUnlinked",
+      count: async () => (await api.request("GET", "/api/teachers", { query: { unlinked: "true" } })).length }
+  ];
+
+  function loadStats() {
+    const box = $("adStats");
+    TT.clear(box);
+    STATS.forEach((st) => {
+      const num = TT.el("span", { className: "ad-stat-num", text: "…" });
+      box.appendChild(TT.el("a", { className: "ad-stat", attrs: { href: st.href } }, [
+        num, TT.el("span", { className: "ad-stat-label", text: st.label })
+      ]));
+      st.count().then((n) => { num.textContent = String(n); })
+        .catch(() => { num.textContent = "-"; num.title = "Could not load this number"; });
+    });
+  }
+  loadStats();
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = {
@@ -197,6 +262,7 @@
       }
       say(text, "ok");
       form.reset();
+      loadStats();
     } catch (err) {
       say("Not created: " + err.message, "error");
     } finally {
