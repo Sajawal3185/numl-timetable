@@ -2123,3 +2123,14 @@ body.tt-page {
 .admin-page .ad-stat:hover, .admin-page .ad-stat:focus-visible { border-color: var(--blue, #1f5fbf); transform: translateY(-1px); }
 .admin-page .ad-stat-num { font-size: 28px; font-weight: 800; line-height: 1.1; }
 .admin-page .ad-stat-label { font-size: 13px; color: var(--muted); }
+
+/* ---- Admin page: Setup checklist ---- */
+.admin-page .ad-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.admin-page .ad-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.admin-page .ad-check.done { background: #e9f7ee; color: #1d6b3a; }
+.admin-page .ad-check.todo { background: #fff4e5; color: #8a4b08; }
+.admin-page .ad-check-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; font-weight: 800; color: #fff; }
+.admin-page .ad-check.done .ad-check-mark { background: #2e9e5b; }
+.admin-page .ad-check.todo .ad-check-mark { background: #e08a12; }
+.admin-page .ad-check a { color: inherit; font-weight: 700; }

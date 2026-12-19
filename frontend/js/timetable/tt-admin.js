@@ -25,6 +25,9 @@
         Swap requests  GET /api/swap-requests (an admin sees every pending one)
         Makeup classes GET /api/makeup (scheduled ones dated this week, Mon-Sun)
         No account     GET /api/teachers?unlinked=true
+   6. Setup checklist: one line per setup step, green when done, orange with
+      what is left and a link to fix it (GET /api/rooms, /api/teachers,
+      /api/courses, /api/sections, /api/timetable).
    ========================================================================== */
 (async function () {
   "use strict";
@@ -216,6 +219,55 @@
   }
   loadStats();
 
+  // 6. Setup checklist
+  async function loadChecklist() {
+    const list = $("adChecklist");
+    TT.clear(list);
+    let rooms, teachers, courses, sections, classes;
+    try {
+      [rooms, teachers, courses, sections, classes] = await Promise.all([
+        api.request("GET", "/api/rooms"),
+        api.request("GET", "/api/teachers"),
+        api.request("GET", "/api/courses"),
+        api.request("GET", "/api/sections"),
+        api.request("GET", "/api/timetable", { query: { limit: 1 } })
+      ]);
+    } catch (err) {
+      list.appendChild(TT.el("li", { className: "ad-check todo", text: "Could not check the setup: " + err.message }));
+      return;
+    }
+    const noSeats = rooms.filter((r) => !r.capacity);
+    const unlinked = teachers.filter((t) => t.user_id == null);
+    const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+    const steps = [
+      { done: rooms.length > 0, text: "Rooms uploaded",
+        left: "No rooms yet: upload a rooms list or the timetable.", href: "department.html#uploads" },
+      { done: rooms.length > 0 && noSeats.length === 0, text: "Every room has a seat count",
+        left: plural(noSeats.length, "room has", "rooms have") + " no seat count: makeup classes can't use them.", href: "department.html#rooms" },
+      { done: teachers.length > 0, text: "Teachers uploaded",
+        left: "No teachers yet: upload a teachers list or the timetable.", href: "department.html#uploads" },
+      { done: courses.length > 0 && sections.length > 0, text: "Courses and sections uploaded",
+        left: (courses.length ? "" : "No courses yet. ") + (sections.length ? "" : "No sections yet. ") + "Upload them or the timetable.", href: "department.html#uploads" },
+      { done: classes.length > 0, text: "Timetable uploaded",
+        left: "No classes yet: upload the timetable.", href: "department.html#uploads" },
+      { done: teachers.length > 0 && unlinked.length === 0, text: "Every teacher has an account",
+        left: plural(unlinked.length, "teacher has", "teachers have") + " no account yet.", href: "#adUnlinked" }
+    ];
+    steps.forEach((st) => {
+      const li = TT.el("li", { className: "ad-check " + (st.done ? "done" : "todo") }, [
+        TT.el("span", { className: "ad-check-mark", text: st.done ? "\u2713" : "!", attrs: { "aria-hidden": "true" } }),
+        TT.el("span", { className: "ad-check-text" }, [
+          TT.el("strong", { text: st.text }),
+          st.done ? null : TT.el("span", { text: " · " + st.left + " " }),
+          st.done ? null : TT.el("a", { text: "Fix it", attrs: { href: st.href } })
+        ])
+      ]);
+      li.setAttribute("aria-label", st.text + (st.done ? ": done" : ": not done. " + st.left));
+      list.appendChild(li);
+    });
+  }
+  loadChecklist();
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = {
@@ -249,6 +301,7 @@
       say(text, "ok");
       form.reset();
       loadStats();
+      loadChecklist();
     } catch (err) {
       say("Not created: " + err.message, "error");
     } finally {
