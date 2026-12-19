@@ -16,8 +16,10 @@
 (async function () {
   "use strict";
 
-  const me = await TT.init({ allowed: ["teacher", "hod", "coordinator"] });
-  if (!me) return;
+const me = await TT.init({
+  allowed: ["teacher", "coordinator", "admin"]
+});
+if (!me) return;
 
   const C = window.TT_CONFIG;
   const form = document.getElementById("mkForm");

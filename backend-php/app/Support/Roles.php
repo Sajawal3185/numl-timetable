@@ -6,20 +6,14 @@ use App\Models\User;
 
 /**
  * Role names and groups. PHP twin of the top of backend/app/core/permissions.py.
- * Routes use them through the role middleware: ->middleware('role:'.Roles::list(Roles::STAFF)),
- * or simply ->middleware('role:hod,admin').
+ * Routes use them through the role middleware.
  *
- * Who is who (decided 3 Dec):
- *   admin        the five of us (personal emails, made by `admin:create`). Every
- *                department. Never given or taken through the API.
- *   coordinator  one per department: runs that department's Timetable (users,
- *                HOD, rooms, timetable, swaps, makeups, events). A teacher who was
- *                promoted; may or may not teach.
- *   hod          one per department: that department's swaps, makeups, events,
- *                rooms and timetable, as before.
- *   teacher      anyone who signed up with name@numl.edu.pk.
- *   student      their own section's timetable. (The Archive: past papers,
- *                lectures, GPA, software, lives in the numl-archive repository.)
+ * Who is who:
+ *   admin        manages every department.
+ *   coordinator  manages operational work in their department.
+ *   hod          manages their department and handles swap approvals.
+ *   teacher      views own timetable and requests swaps/makeup classes.
+ *   student      views their own section's timetable.
  */
 final class Roles
 {
@@ -33,55 +27,108 @@ final class Roles
 
     public const ADMIN = 'admin';
 
-    /** Every role that exists. A 'role:' name outside this list is a typo (RoleNamesTest). */
-    public const ALL = [self::STUDENT, self::TEACHER, self::HOD, self::COORDINATOR, self::ADMIN];
+    /** Every role that exists. */
+    public const ALL = [
+        self::STUDENT,
+        self::TEACHER,
+        self::HOD,
+        self::COORDINATOR,
+        self::ADMIN,
+    ];
 
-    /** May upload files, manage software, request makeups. */
-    public const STAFF = [self::TEACHER, self::HOD, self::COORDINATOR, self::ADMIN];
+    /** Staff roles. */
+    public const STAFF = [
+        self::TEACHER,
+        self::HOD,
+        self::COORDINATOR,
+        self::ADMIN,
+    ];
 
     /**
-     * WARNING: NOT "the admins". This is everyone who manages TIMETABLE data:
-     * rooms, events, timetable imports and swaps, so it includes HODs and
-     * coordinators. A HOD or coordinator only for their own department
-     * (managesDepartment()). Kept under
-     * this name because routes on 20+ branches already use it (review of #136).
+     * Roles allowed to perform timetable management actions
+     * that may include supervisory permissions such as swap approvals.
      */
-    public const ADMINS = [self::HOD, self::COORDINATOR, self::ADMIN];
+    public const ADMINS = [
+        self::HOD,
+        self::COORDINATOR,
+        self::ADMIN,
+    ];
 
-    /** One of each per department (a unique index on users), and never both. */
-    public const DEPARTMENT_LEADS = [self::HOD, self::COORDINATOR];
+    /**
+     * Roles allowed to perform department operational changes.
+     */
+    public const OPERATORS = [
+        self::HOD,
+        self::COORDINATOR,
+        self::ADMIN,
+    ];
 
-    /** Roles a HOD or coordinator account can be moved between (never student or admin). */
-    public const DEPARTMENT_STAFF = [self::TEACHER, self::HOD, self::COORDINATOR];
+    /** One HOD and one coordinator per department. */
+    public const DEPARTMENT_LEADS = [
+        self::HOD,
+        self::COORDINATOR,
+    ];
 
-    /** The one 403 message every role check uses (test_role_checks.py). */
+    /** Roles a HOD or coordinator account can be moved between. */
+    public const DEPARTMENT_STAFF = [
+        self::TEACHER,
+        self::HOD,
+        self::COORDINATOR,
+    ];
+
+    /** Standard permission-denied message. */
     public const DENIED = 'You do not have permission for this action';
 
-    /** The role as a lowercase string, always read from the database row. */
+    /** Returns the user's role as a lowercase string. */
     public static function of(User $user): string
     {
         return strtolower((string) $user->role);
     }
 
-    /** "teacher,hod,admin" for use in a route: 'role:'.Roles::list(Roles::STAFF) */
+    /** Converts a role array into a comma-separated middleware value. */
     public static function list(array $roles): string
     {
         return implode(',', $roles);
     }
 
     /**
-     * An admin (every department), or the HOD or coordinator OF this department.
-     * A null department (a shared room, a university-wide event) is admins only.
+     * Checks whether a user manages a department.
+     * HOD and coordinator can manage their own department.
+     * Admin can manage every department.
      */
-    public static function managesDepartment(User $user, int|string|null $departmentId): bool
-    {
+    public static function managesDepartment(
+        User $user,
+        int|string|null $departmentId
+    ): bool {
         $role = self::of($user);
+
         if ($role === self::ADMIN) {
             return true;
         }
 
         return in_array($role, self::DEPARTMENT_LEADS, true)
-            && $departmentId !== null && $user->department_id !== null
+            && $departmentId !== null
+            && $user->department_id !== null
+            && (int) $user->department_id === (int) $departmentId;
+    }
+
+    /**
+     * HOD and coordinator can perform operational changes
+     * in their own department. Admin can manage every department.
+     */
+    public static function canOperateDepartment(
+        User $user,
+        int|string|null $departmentId
+    ): bool {
+        $role = self::of($user);
+
+        if ($role === self::ADMIN) {
+            return true;
+        }
+
+        return in_array($role, self::DEPARTMENT_LEADS, true)
+            && $departmentId !== null
+            && $user->department_id !== null
             && (int) $user->department_id === (int) $departmentId;
     }
 }

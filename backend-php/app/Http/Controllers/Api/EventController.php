@@ -18,11 +18,10 @@ use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
 /**
- * Institutional event calendar (backend/app/routers/events.py).
- * Reading needs a login; create, change and delete are for admins, and for a
- * HOD or coordinator on their own department's events (the route middleware
- * lets them in, Roles::managesDepartment() keeps them to their department).
- * University-wide events (no department) are admins only.
+ * Institutional event calendar.
+ * Reading needs a login. Create, change and delete are for coordinators
+ * on their own department's events and admins for any event.
+ * University-wide events are admins only.
  */
 class EventController extends Controller
 {
@@ -30,11 +29,6 @@ class EventController extends Controller
 
     private const OWN_DEPARTMENT = "You can only manage your own department's events";
 
-    /**
-     * Filters: month=YYYY-MM, from_date, to_date, event_type, department_id.
-     * An event that overlaps the range is included. department_id also keeps the
-     * university-wide events (no department).
-     */
     public function index(Request $request): AnonymousResourceCollection
     {
         $q = $request->validate([
@@ -49,21 +43,27 @@ class EventController extends Controller
 
         $from = $q['from_date'] ?? null;
         $to = $q['to_date'] ?? null;
+
         if (($q['month'] ?? '') !== '') {
-            [$from, $to] = $this->monthRange($q['month']);   // month wins over from/to
+            [$from, $to] = $this->monthRange($q['month']);
         }
-        if ($from && $to && $to < $from) {   // ISO dates compare correctly as text
+
+        if ($from && $to && $to < $from) {
             abort(422, 'to_date cannot be before from_date');
         }
 
         $events = Event::query()->orderBy('start_date')->orderBy('id')
             ->when($to, fn (Builder $b, $d) => $b->where('start_date', '<=', $d))
-            ->when($from, fn (Builder $b, $d) => $b->whereRaw('COALESCE(end_date, start_date) >= ?', [$d]))
+            ->when($from, fn (Builder $b, $d) => $b->whereRaw(
+                'COALESCE(end_date, start_date) >= ?',
+                [$d]
+            ))
             ->when($q['event_type'] ?? null, fn (Builder $b, $type) => $b->where('event_type', $type))
             ->when($q['department_id'] ?? null, fn (Builder $b, $id) => $b->where(
                 fn (Builder $w) => $w->where('department_id', $id)->orWhereNull('department_id')
             ))
-            ->skip((int) ($q['skip'] ?? 0))->take((int) ($q['limit'] ?? 200))
+            ->skip((int) ($q['skip'] ?? 0))
+            ->take((int) ($q['limit'] ?? 200))
             ->get();
 
         return EventResource::collection($events);
@@ -89,12 +89,17 @@ class EventController extends Controller
         $this->checkDepartment($data['department_id'] ?? null, $request->user());
 
         try {
-            $event = Event::create([...$data, 'created_by' => $request->user()->id]);
+            $event = Event::create([
+                ...$data,
+                'created_by' => $request->user()->id,
+            ]);
         } catch (QueryException $e) {
             $this->integrityTo422($e);
         }
 
-        return (new EventResource($event->fresh()))->response()->setStatusCode(201);
+        return (new EventResource($event->fresh()))
+            ->response()
+            ->setStatusCode(201);
     }
 
     /** PUT with a partial body: only the fields sent are changed. */
@@ -111,9 +116,9 @@ class EventController extends Controller
         ]);
 
         $event = $this->find($eventId);
+
         $this->checkOwner($event, $request->user());
 
-        // An explicit null would break these columns; say so instead of a 500.
         foreach (['title', 'event_type', 'start_date'] as $field) {
             if (array_key_exists($field, $data) && $data[$field] === null) {
                 abort(422, "$field cannot be null");
@@ -124,7 +129,8 @@ class EventController extends Controller
             $this->checkDepartment($data['department_id'], $request->user());
         }
 
-        $event->fill($data);   // not saved yet, so a refused change leaves the row alone
+        $event->fill($data);
+
         if ($event->end_date && $event->end_date->lt($event->start_date)) {
             abort(422, 'end_date cannot be before start_date');
         }
@@ -141,7 +147,9 @@ class EventController extends Controller
     public function destroy(Request $request, int $eventId): Response
     {
         $event = $this->find($eventId);
+
         $this->checkOwner($event, $request->user());
+
         $event->delete();
 
         return response()->noContent();
@@ -152,26 +160,26 @@ class EventController extends Controller
         return Event::find($eventId) ?? abort(404, 'Event not found');
     }
 
-    /** The department exists, and the user runs it (null = university-wide = admins only). */
+    /** Coordinator's department or Admin. Null department = university-wide = Admin only. */
     private function checkDepartment(?int $departmentId, User $user): void
     {
         if ($departmentId !== null && Department::find($departmentId) === null) {
             abort(404, 'Department not found');
         }
-        if (! Roles::managesDepartment($user, $departmentId)) {
+
+        if (! Roles::canOperateDepartment($user, $departmentId)) {
             abort(403, self::OWN_DEPARTMENT);
         }
     }
 
-    /** The event as it is now belongs to the user's department (or they are an admin). */
+    /** The event as it is now belongs to the user's department, or user is Admin. */
     private function checkOwner(Event $event, User $user): void
     {
-        if (! Roles::managesDepartment($user, $event->department_id)) {
+        if (! Roles::canOperateDepartment($user, $event->department_id)) {
             abort(403, self::OWN_DEPARTMENT);
         }
     }
 
-    /** Python catches IntegrityError only: anything else stays a real error. */
     private function integrityTo422(QueryException $e): never
     {
         if ((string) $e->getCode() === '23000') {
@@ -181,16 +189,25 @@ class EventController extends Controller
         throw $e;
     }
 
-    /** "2026-10" -> ["2026-10-01", "2026-10-31"]; anything else is a 422. */
+    /** "2026-10" -> ["2026-10-01", "2026-10-31"] */
     private function monthRange(string $month): array
     {
         $parts = explode('-', $month);
-        if (count($parts) === 2 && preg_match('/^\s*\d+\s*$/', $parts[0]) && preg_match('/^\s*\d+\s*$/', $parts[1])) {
+
+        if (
+            count($parts) === 2
+            && preg_match('/^\s*\d+\s*$/', $parts[0])
+            && preg_match('/^\s*\d+\s*$/', $parts[1])
+        ) {
             [$year, $mon] = [(int) $parts[0], (int) $parts[1]];
+
             if ($year >= 1 && $year <= 9999 && checkdate($mon, 1, $year)) {
                 $first = Carbon::createFromDate($year, $mon, 1);
 
-                return [$first->toDateString(), $first->endOfMonth()->toDateString()];
+                return [
+                    $first->toDateString(),
+                    $first->endOfMonth()->toDateString(),
+                ];
             }
         }
 

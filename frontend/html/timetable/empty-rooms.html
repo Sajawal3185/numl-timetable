@@ -1,33 +1,50 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Empty Rooms | NUML Timetable Automation</title>
+
   <link rel="stylesheet" href="../../css/master.css">
   <link rel="stylesheet" href="../../css/app.css">
   <link rel="preload" as="image" href="../../images/numl.webp">
 </head>
+
 <body class="tt-page rooms-page">
 
   <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
 
   <header class="page-head">
-    <a href="../index.html" class="back-link">← Back to the home page</a>   <!-- the nav replaces it -->
+    <a href="../index.html" class="back-link" hidden>
+      ← Back to the home page
+    </a>
+
     <h1>Empty Rooms</h1>
-    <p>Which rooms are free at a given time: no class in the timetable and no makeup class booked.</p>
+
+    <p>
+      Find rooms that are free at a given time, with no scheduled
+      timetable class or booked makeup class.
+    </p>
   </header>
 
   <div class="page-body" id="ttGate">
-    <section class="tt-card"><p>Checking your session…</p></section>
+    <section class="tt-card">
+      <p>Checking your session…</p>
+    </section>
   </div>
 
   <main class="page-body" id="ttMain" hidden>
 
+    <!-- Search available rooms -->
     <form class="upload-box" id="erForm" novalidate>
+
       <h2>Find a free room</h2>
+
       <div class="upload-grid">
-        <label>Day *
+
+        <label>
+          Day *
           <select id="erDay">
             <option>Monday</option>
             <option>Tuesday</option>
@@ -38,22 +55,59 @@
             <option>Sunday</option>
           </select>
         </label>
-        <label>From *<input type="time" id="erStart" step="300"></label>
-        <label>To *<input type="time" id="erEnd" step="300"></label>
-        <label>Seats at least<input type="number" id="erSeats" min="1" max="1000" placeholder="Any size"></label>
-        <label class="tt-span">Rooms
+
+        <label>
+          From *
+          <input type="time" id="erStart" step="300">
+        </label>
+
+        <label>
+          To *
+          <input type="time" id="erEnd" step="300">
+        </label>
+
+        <label>
+          Seats at least
+          <input
+            type="number"
+            id="erSeats"
+            min="1"
+            max="1000"
+            placeholder="Any size"
+          >
+        </label>
+
+        <label class="tt-span">
+          Rooms
           <select id="erScope">
-            <option value="mine">Rooms my department can use (its own and the shared ones)</option>
-            <option value="all">All rooms</option>
+            <option value="mine">
+              Rooms my department can use (its own and the shared ones)
+            </option>
+            <option value="all">
+              All rooms
+            </option>
           </select>
         </label>
+
       </div>
-      <button type="submit" class="btn solid" id="erFind">Find free rooms</button>
+
+      <button type="submit" class="btn solid" id="erFind">
+        Find free rooms
+      </button>
+
       <p class="form-msg" id="erMsg" role="status"></p>
+
     </form>
 
-    <div class="er-table-wrap" id="erWrap" hidden><table class="er-table" id="erTable"></table></div>
-    <p class="empty" id="erEmpty" hidden>No room is free then. Try another time, or fewer seats.</p>
+    <!-- Search results -->
+    <div class="er-table-wrap" id="erWrap" hidden>
+      <table class="er-table" id="erTable"></table>
+    </div>
+
+    <p class="empty" id="erEmpty" hidden>
+      No room is free then. Try another time, or fewer seats.
+    </p>
+
   </main>
 
   <script src="../../js/timetable/tt-config.js"></script>
@@ -62,5 +116,6 @@
   <script src="../../js/timetable/tt-layout.js"></script>
   <script src="../../js/timetable/tt-bell.js"></script>
   <script src="../../js/timetable/tt-empty-rooms.js"></script>
+
 </body>
 </html>

@@ -1,31 +1,35 @@
 
 /* ==========================================================================
-   tt-approvals.js - swap-approvals.html (hod, admin).
+   tt-approvals.js - swap-approvals.html (hod, coordinator, admin).
 
-   GET /api/swap-requests already scopes the list on the server:
-     hod   -> pending requests whose requester is in the HOD's department
-     admin -> all pending requests
+   GET /api/swap-requests scopes the list on the server:
+     hod         -> pending requests from the HOD's department
+     coordinator -> pending requests from the coordinator's department
+     admin       -> all pending requests
 
-   The pending count is calculated directly from the cards currently shown.
+   Pending count is calculated from the cards currently displayed.
    It updates immediately after each successful approve/reject decision.
 
-   Reject needs a note (SwapReject.note is required and non-blank), so the
-   Reject button asks for one before calling the API. Approve's note is
-   optional.
+   Reject requires a non-empty note.
+   Approve note is optional.
 
-   Decided cards stay on screen with their new status until Reload list is
-   clicked. The summary count reflects only cards still marked as pending.
+   Decided cards remain visible with their updated status until reload.
    ========================================================================== */
+
 (async function () {
   "use strict";
 
-  const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
+  const me = await TT.init({
+    allowed: ["hod", "coordinator", "admin"]
+  });
+
   if (!me) return;
 
   const summary = document.getElementById("apprSummary");
   const pageMsg = document.getElementById("apprMsg");
   const list = document.getElementById("apprList");
   const empty = document.getElementById("apprEmpty");
+  const reloadBtn = document.getElementById("apprReload");
 
   let names;
   let entryById = new Map();
@@ -33,21 +37,24 @@
   let decisionVersion = 0;
 
   function describeEntry(id) {
-    const e = entryById.get(id);
-    return e ? TT.entryLabel(e, names) : "Class #" + id;
+    const entry = entryById.get(id);
+    return entry ? TT.entryLabel(entry, names) : "Class #" + id;
   }
 
   function renderSummary() {
     if (loadFailed) return;
 
-    const pendingCount = list.querySelectorAll(".tt-status.pending").length;
+    const pendingCount =
+      list.querySelectorAll(".tt-status.pending").length;
 
     summary.textContent =
       pendingCount + " pending request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod" || me.role === "coordinator"
-        ? " in your department."
-        : " across all departments.");
+      (
+        me.role === "admin"
+          ? " across all departments."
+          : " in your department."
+      );
 
     empty.hidden = pendingCount > 0;
   }
@@ -58,13 +65,18 @@
     const note = noteInput.value.trim();
 
     if (!approve && !note) {
-      TT.showMsg(msg, "Write a note explaining the rejection first.", "error");
+      TT.showMsg(
+        msg,
+        "Write a note explaining the rejection first.",
+        "error"
+      );
+
       noteInput.focus();
       return;
     }
 
-    card.querySelectorAll("button").forEach((b) => {
-      b.disabled = true;
+    card.querySelectorAll("button").forEach((button) => {
+      button.disabled = true;
     });
 
     try {
@@ -73,18 +85,20 @@
         "/api/swap-requests/" + swap.id +
           (approve ? "/approve" : "/reject"),
         {
-          body: { note: note || null }
+          body: {
+            note: note || null
+          }
         }
       );
 
       decisionVersion++;
 
       if (card.isConnected) {
-        const fresh = requestCard(updated);
-        card.replaceWith(fresh);
+        const freshCard = requestCard(updated);
+        card.replaceWith(freshCard);
 
         TT.showMsg(
-          fresh.querySelector(".form-msg"),
+          freshCard.querySelector(".form-msg"),
           approve
             ? "Approved. Both classes now have their new times."
             : "Rejected. The teacher has been notified.",
@@ -98,18 +112,20 @@
         TT.showMsg(
           pageMsg,
           loaded
-            ? (approve
-                ? "Request approved successfully."
-                : "Request rejected successfully.")
-            : (approve
-                ? "Request approved, but the list could not be refreshed."
-                : "Request rejected, but the list could not be refreshed."),
+            ? (
+                approve
+                  ? "Request approved successfully."
+                  : "Request rejected successfully."
+              )
+            : (
+                approve
+                  ? "Request approved, but the list could not be refreshed."
+                  : "Request rejected, but the list could not be refreshed."
+              ),
           loaded ? "ok" : "error"
         );
       }
     } catch (err) {
-      // A plain-string 409 detail means another user already decided
-      // this request. A clash 409 has an object detail, so it stays here.
       if (err.status === 409 && typeof err.detail === "string") {
         const loaded = await load();
 
@@ -123,35 +139,60 @@
       } else {
         TT.showError(msg, err);
 
-        card.querySelectorAll("button").forEach((b) => {
-          b.disabled = false;
+        card.querySelectorAll("button").forEach((button) => {
+          button.disabled = false;
         });
       }
     }
   }
 
   function requestCard(s) {
-    const card = TT.el("article", { className: "paper-card" }, [
+    const card = TT.el("article", {
+      className: "paper-card"
+    }, [
       TT.el("span", {
         className: "tt-status " + s.status,
         text: s.status
       }),
-      TT.el("h3", { text: "Request #" + s.id }),
-      TT.el("p", {
-        text: "Requested by: " + names.teacherLabel(s.requester_teacher_id)
+
+      TT.el("h3", {
+        text: "Request #" + s.id
       }),
-      TT.el("p", { text: "Class: " + describeEntry(s.entry_id) }),
-      TT.el("p", { text: "Swap with: " + describeEntry(s.target_entry_id) }),
+
+      TT.el("p", {
+        text: "Requested by: " +
+          names.teacherLabel(s.requester_teacher_id)
+      }),
+
+      TT.el("p", {
+        text: "Class: " + describeEntry(s.entry_id)
+      }),
+
+      TT.el("p", {
+        text: "Swap with: " + describeEntry(s.target_entry_id)
+      }),
+
       s.reason
-        ? TT.el("p", { text: "Reason: " + s.reason })
+        ? TT.el("p", {
+            text: "Reason: " + s.reason
+          })
         : null,
+
       s.decision_note
-        ? TT.el("p", { text: "Decision note: " + s.decision_note })
+        ? TT.el("p", {
+            text: "Decision note: " + s.decision_note
+          })
         : null,
-      TT.el("p", { text: "Sent " + TT.when(s.created_at) }),
+
+      TT.el("p", {
+        text: "Sent " + TT.when(s.created_at)
+      }),
+
       TT.el("p", {
         className: "form-msg",
-        attrs: { role: "alert" }
+        attrs: {
+          role: "alert"
+        }
       })
     ]);
 
@@ -170,29 +211,47 @@
       const approveBtn = TT.el("button", {
         className: "btn solid",
         text: "Approve",
-        attrs: { type: "button" }
+        attrs: {
+          type: "button"
+        }
       });
 
       const rejectBtn = TT.el("button", {
         className: "btn dark",
         text: "Reject",
-        attrs: { type: "button" }
+        attrs: {
+          type: "button"
+        }
       });
 
-      approveBtn.addEventListener("click", () => decide(s, card, true));
-      rejectBtn.addEventListener("click", () => decide(s, card, false));
+      approveBtn.addEventListener("click", () => {
+        decide(s, card, true);
+      });
 
-      card.appendChild(TT.el("label", {
-        className: "tt-note-field",
-        text: "Note",
-        attrs: { for: noteId }
-      }));
+      rejectBtn.addEventListener("click", () => {
+        decide(s, card, false);
+      });
+
+      card.appendChild(
+        TT.el("label", {
+          className: "tt-note-field",
+          text: "Note",
+          attrs: {
+            for: noteId
+          }
+        })
+      );
 
       card.appendChild(input);
 
-      card.appendChild(TT.el("div", {
-        className: "actions"
-      }, [approveBtn, rejectBtn]));
+      card.appendChild(
+        TT.el("div", {
+          className: "actions"
+        }, [
+          approveBtn,
+          rejectBtn
+        ])
+      );
     }
 
     return card;
@@ -206,34 +265,49 @@
 
     try {
       const [swaps, entries] = await Promise.all([
-        window.TTApi.request("GET", "/api/swap-requests"),
-        window.TTApi.request("GET", "/api/timetable", {
-          query: { limit: 2000 }
-        })
+        window.TTApi.request(
+          "GET",
+          "/api/swap-requests"
+        ),
+
+        window.TTApi.request(
+          "GET",
+          "/api/timetable",
+          {
+            query: {
+              limit: 2000
+            }
+          }
+        )
       ]);
 
-      // If a decision completed while this reload was running,
-      // fetch the latest list again instead of displaying stale data.
+      // Prevent an older reload from overwriting a newer decision.
       if (versionAtStart !== decisionVersion) {
         return await load();
       }
 
-      entryById = new Map(entries.map((e) => [e.id, e]));
+      entryById = new Map(
+        entries.map((entry) => [entry.id, entry])
+      );
 
       TT.clear(list);
-      swaps.forEach((s) => {
-        list.appendChild(requestCard(s));
+
+      swaps.forEach((swap) => {
+        list.appendChild(requestCard(swap));
       });
 
       loadFailed = false;
       renderSummary();
 
       TT.showMsg(pageMsg, "");
+
       return true;
     } catch (err) {
       loadFailed = true;
       summary.textContent = "The list could not be loaded.";
+
       TT.showError(pageMsg, err);
+
       return false;
     }
   }
@@ -245,7 +319,7 @@
     return;
   }
 
-  document.getElementById("apprReload").addEventListener("click", load);
+  reloadBtn.addEventListener("click", load);
 
   await load();
 })();
