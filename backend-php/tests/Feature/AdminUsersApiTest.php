@@ -48,6 +48,10 @@ class AdminUsersApiTest extends TestCase
         $this->assertSame(['C Student'], array_column($this->getJson("/api/admin/users?department_id={$this->cs->id}")->json(), 'name'));
         // teachers/HODs not linked yet: the ones the admin has to link (admins never have a teacher record)
         $this->assertSame([$waiting->id], array_column($this->getJson('/api/admin/users?unlinked=true')->json(), 'id'));
+        // coordinators teach too (Q6, 18 Dec): one without a record is listed for linking
+        $coordinator = User::factory()->role('coordinator')->create(['department_id' => $this->se->id]);
+        $this->assertEqualsCanonicalizing([$waiting->id, $coordinator->id], array_column($this->getJson('/api/admin/users?unlinked=true')->json(), 'id'));
+        $coordinator->delete();
         $this->assertCount(1, $this->getJson('/api/admin/users?limit=1&skip=1')->json());
         $this->getJson('/api/admin/users?role=boss')->assertStatus(422);
     }

@@ -1,8 +1,16 @@
 
 /* ==========================================================================
-   tt-approvals.js
-   Swap approvals + Teacher exemption approvals
-   Roles: HOD, Coordinator, Admin
+   tt-approvals.js - swap-approvals.html: swap approvals + teacher exemption
+   approvals. Roles: coordinator, HOD, admin.
+
+   Swaps: GET /api/swap-requests?scope=to_decide, the pending requests this
+   person may decide (SwapService::canDecide):
+     coordinator -> their department's, unless the coordinator is part of it
+     hod         -> their department's that the coordinator IS part of (Q6,
+                    web_hod.docx answers of 18 Dec); never their own
+     admin       -> all pending requests
+   A request still waiting for the other class's teacher (stage
+   awaiting_teacher, R35) can be rejected but not approved yet (Q4c).
    ========================================================================== */
 
 (async function () {
@@ -44,9 +52,11 @@
     summary.textContent =
       pendingCount + " pending swap request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod" || me.role === "coordinator"
-        ? " in your department."
-        : " across all departments.");
+      (me.role === "hod"
+        ? " that the coordinator is part of: as HOD you decide only these."
+        : me.role === "coordinator"
+          ? " in your department."
+          : " across all departments.");
 
     empty.hidden = pendingCount > 0;
   }
@@ -112,13 +122,12 @@
         await loadSwaps();
       }
     } catch (err) {
+      // A plain-string 409 detail: the request changed meanwhile (decided by
+      // someone else, or the other teacher's answer no longer counts). A clash
+      // 409 has an object detail, so it stays on the card.
       if (err.status === 409 && typeof err.detail === "string") {
         await loadSwaps();
-        TT.showMsg(
-          pageMsg,
-          "This request was already decided. The list has been refreshed.",
-          "error"
-        );
+        TT.showMsg(pageMsg, err.detail + ". The list has been refreshed.", "error");
       } else {
         TT.showError(msg, err);
         card.querySelectorAll("button").forEach((b) => {
@@ -129,10 +138,12 @@
   }
 
   function swapCard(s) {
+    const target = entryById.get(Number(s.target_entry_id));
+    const stage = TT.swapStage(s, target && target.teacher_id != null ? names.teacherLabel(target.teacher_id) : null);
     const card = TT.el("article", { className: "paper-card" }, [
       TT.el("span", {
-        className: "tt-status " + s.status,
-        text: s.status
+        className: "tt-status " + stage.css,
+        text: stage.text
       }),
       TT.el("h3", { text: "Swap Request #" + s.id }),
       TT.el("p", {
@@ -175,6 +186,12 @@
         attrs: { type: "button" }
       });
 
+      if (s.stage === "awaiting_teacher") {
+        // R35: not before the other teacher accepts; rejecting is fine (Q4c)
+        approveBtn.disabled = true;
+        approveBtn.title = stage.text + " first.";
+        card.appendChild(TT.el("p", { className: "tt-hint", text: "Approve opens once the other teacher accepts. You can reject it now." }));
+      }
       approveBtn.addEventListener("click", () => decideSwap(s, card, true));
       rejectBtn.addEventListener("click", () => decideSwap(s, card, false));
 
@@ -200,7 +217,8 @@
     try {
       const swaps = await window.TTApi.request(
         "GET",
-        "/api/swap-requests"
+        "/api/swap-requests",
+        { query: { scope: "to_decide" } }
       );
 
       if (versionAtStart !== decisionVersion) {

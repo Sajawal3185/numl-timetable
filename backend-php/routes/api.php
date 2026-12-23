@@ -113,12 +113,17 @@ Route::controller(RoomController::class)->group(function () {
 });
 
 // --- swaps (routers/swaps.py) ------------------------------------------------
+// web_hod.docx R33-R36 and Q4/Q6 (18 Dec): anyone who teaches requests, cancels,
+// and accepts or declines a swap of their class; the coordinator decides, the
+// HOD only a swap the coordinator is part of (SwapService::canDecide).
 Route::prefix('swap-requests')->controller(SwapController::class)->group(function () {
-    Route::post('/', 'store')->middleware('role:'.Roles::TEACHER);
+    Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::TEACHING));
     Route::get('/', 'index')->middleware('role:'.Roles::list(Roles::STAFF));
-    Route::post('/{swapId}/approve', 'approve')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::post('/{swapId}/reject', 'reject')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
+    Route::post('/{swapId}/accept', 'accept')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
+    Route::post('/{swapId}/decline', 'decline')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
+    Route::post('/{swapId}/approve', 'approve')->whereNumber('swapId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{swapId}/reject', 'reject')->whereNumber('swapId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
 });
 
 // --- teacher profile ----------------------------------------------------------

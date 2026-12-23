@@ -48,7 +48,7 @@ final class Notifier
     }
 
     /** Imported teachers often have no login yet (user_id NULL): they are skipped. */
-    private static function teacherUserIds(array $teacherIds): array
+    public static function teacherUserIds(array $teacherIds): array
     {
         return Teacher::whereIn('id', array_filter($teacherIds))->whereNotNull('user_id')->pluck('user_id')->all();
     }

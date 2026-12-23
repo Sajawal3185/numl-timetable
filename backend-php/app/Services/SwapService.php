@@ -13,9 +13,19 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The swap workflow (backend/app/services/swap_service.py): create, approve,
- * reject, cancel, list. A swap EXCHANGES the day and times of two classes;
- * each keeps its own teacher, section and room.
+ * The swap workflow (backend/app/services/swap_service.py): create, accept,
+ * decline, approve, reject, cancel, list. A swap EXCHANGES the day and times of
+ * two classes; each keeps its own teacher, section and room.
+ *
+ * The flow (web_hod.docx R33-R36, answers of 18 Dec):
+ *   1. A teacher, HOD or coordinator asks to swap one of their own classes.
+ *      The other class's teacher is told, by name; nobody else (Q9).
+ *   2. That teacher accepts or declines (a decline ends it, Q4b). If they have
+ *      no account the step is skipped (Q4a).
+ *   3. The coordinator of the requester's department approves (only once
+ *      accepted) or rejects (any time, Q4c). A swap the coordinator is part of
+ *      (theirs, or with their class) is decided by the department's HOD
+ *      instead (Q6). An admin decides any (Q5). Nobody decides their own.
  *
  * Every change runs in one transaction that first locks the rows it reads
  * (FOR UPDATE: the swap, then the two entries in id order, then their rooms),
@@ -39,24 +49,62 @@ final class SwapService
         return ConflictChecker::check(self::swapSlots($a, $b), [$a->id, $b->id]);
     }
 
-    /** Only the teacher who owns the class (an imported class may have no teacher: nobody owns it). */
+    /**
+     * Only the teacher who owns the class, whatever teaching role they have
+     * (an imported class may have no teacher: nobody owns it).
+     */
     public static function canRequest(User $user, TimetableEntry $entry): bool
     {
-        return $user->role === Roles::TEACHER && $entry->teacher !== null && $entry->teacher->user_id === $user->id;
+        return in_array(Roles::of($user), Roles::TEACHING, true)
+            && $entry->teacher !== null && $entry->teacher->user_id === $user->id;
     }
 
     /**
-     * An admin, or the coordinator of the requester's department; never the
-     * requester themselves.
+     * Never someone the swap is about (the requester, or the other class's
+     * teacher). An admin decides any. Otherwise the requester's department
+     * decides: its coordinator, or its HOD when the coordinator is part of the
+     * swap (Q6). A department has one coordinator, so "the coordinator is part
+     * of it" means one of the two people is a coordinator of that department.
      */
     public static function canDecide(User $user, SwapRequest $swap): bool
     {
-        $requester = $swap->requester;
-        if ($requester->user_id === $user->id) {
+        $parties = self::parties($swap);
+        if (in_array($user->id, array_keys($parties), true)) {
             return false;
         }
+        if (Roles::of($user) === Roles::ADMIN) {
+            return true;
+        }
+        $department = $swap->requester->department_id;
+        if ($department === null || $user->department_id !== $department) {
+            return false;
+        }
+        $coordinatorIsPart = collect($parties)->contains(
+            fn (User $p) => Roles::of($p) === Roles::COORDINATOR && $p->department_id === $department);
 
-        return Roles::managesDepartment($user, $requester->department_id);
+        return match (Roles::of($user)) {
+            Roles::COORDINATOR => ! $coordinatorIsPart,
+            Roles::HOD => $coordinatorIsPart,
+            default => false,
+        };
+    }
+
+    /**
+     * Who in the requester's department decides (an admin always may):
+     * "coordinator", "hod" when the coordinator is part of the swap (Q6), or
+     * "admin" when the HOD is part of it too (nobody decides their own).
+     */
+    public static function decider(SwapRequest $swap): string
+    {
+        $department = $swap->requester?->department_id;
+        $roles = collect(self::parties($swap))->filter(fn (User $p) => $p->department_id === $department)
+            ->map(fn (User $p) => Roles::of($p));
+
+        return match (true) {
+            $roles->contains(Roles::COORDINATOR) && $roles->contains(Roles::HOD) => 'admin',
+            $roles->contains(Roles::COORDINATOR) => 'hod',
+            default => 'coordinator',
+        };
     }
 
     public static function create(int $entryId, int $targetEntryId, ?string $reason): SwapRequest
@@ -83,7 +131,12 @@ final class SwapService
                 'entry_id' => $entryId, 'target_entry_id' => $targetEntryId,
                 'status' => 'pending', 'reason' => $reason,
             ]);
-            self::notify($entry, $target, 'swap_requested', $swap->id, "Swap request #{$swap->id} has been submitted for approval.");
+            // Q9: the other teacher only (R45: by name, the HOD included); no account, nobody
+            if ($asked = $swap->targetUserId()) {
+                Notifier::notifyMany([$asked], 'swap_requested', sprintf(
+                    '%s wants to swap their %s with your %s. Accept or decline it on Swap Requests.',
+                    $entry->teacher->name, self::describe($entry), self::describe($target)), $swap->id);
+            }
 
             return $swap;
         });
@@ -103,6 +156,9 @@ final class SwapService
                 abort(403, 'You may not decide this swap request');
             }
             [$entry, $target] = [$entries[$swap->entry_id], $entries[$swap->target_entry_id]];
+            if ($swap->stage() === 'awaiting_teacher') {   // R35: the other teacher first
+                abort(409, "{$target->teacher->name} has not accepted this swap yet");
+            }
             self::refuseSameClass($entry, $target);   // requests made before this check existed
             if ($hard = ConflictChecker::hard(self::previewConflicts($entry, $target))) {
                 throw new ApiException(409, ['message' => self::CONFLICT_MESSAGE, 'conflicts' => $hard]);
@@ -129,7 +185,42 @@ final class SwapService
                 abort(403, 'You may not decide this swap request');
             }
             $swap->update(['status' => 'rejected', 'decided_by' => $decider->id, 'decided_at' => now('UTC'), 'decision_note' => $note]);
-            self::notify($swap->entry, $swap->targetEntry, 'swap_rejected', $swap->id, "Swap request #{$swap->id} was rejected.");
+            // the two teachers; students never heard of the request (Q9)
+            Notifier::notifyMany(Notifier::teacherUserIds([$swap->entry->teacher_id, $swap->targetEntry->teacher_id]),
+                'swap_rejected', "Swap request #{$swap->id} was rejected.", $swap->id);
+
+            return $swap;
+        });
+    }
+
+    /** The other class's teacher agrees; the swap then waits for the decider (R35). */
+    public static function accept(int $swapId, User $user): SwapRequest
+    {
+        return DB::transaction(function () use ($swapId, $user) {
+            $swap = self::lockPendingSwap($swapId);
+            self::mustBeTheOtherTeacher($swap, $user);
+            if ($swap->target_accepted_by === $user->id) {
+                abort(409, 'You have already accepted this swap');
+            }
+            $swap->update(['target_accepted_by' => $user->id, 'target_accepted_at' => now('UTC')]);
+            $decider = ['coordinator' => 'coordinator', 'hod' => 'HOD', 'admin' => 'admin'][self::decider($swap)];
+            Notifier::notifyMany(Notifier::teacherUserIds([$swap->requester_teacher_id]), 'swap_requested',
+                "{$user->name} accepted your swap request #{$swap->id}. It now waits for the {$decider}'s approval.", $swap->id);
+
+            return $swap;
+        });
+    }
+
+    /** The other class's teacher says no: the request ends (Q4b). */
+    public static function decline(int $swapId, User $user, ?string $note): SwapRequest
+    {
+        return DB::transaction(function () use ($swapId, $user, $note) {
+            $swap = self::lockPendingSwap($swapId);
+            self::mustBeTheOtherTeacher($swap, $user);
+            $swap->update(['status' => 'rejected', 'target_declined_at' => now('UTC'),
+                'decided_by' => $user->id, 'decided_at' => now('UTC'), 'decision_note' => $note]);
+            Notifier::notifyMany(Notifier::teacherUserIds([$swap->requester_teacher_id]), 'swap_rejected',
+                "{$user->name} declined your swap request #{$swap->id}.".($note ? " Their note: $note" : ''), $swap->id);
 
             return $swap;
         });
@@ -151,27 +242,64 @@ final class SwapService
     }
 
     /**
-     * Teachers: their own requests. HOD and coordinator: the pending requests of
-     * their department. Admin: every pending request (an admin has no department).
+     * scope "mine": the requests they made. "to_me": the requests about a class
+     * they teach (to accept or decline). "to_decide": the pending requests they
+     * may decide (canDecide): a coordinator's department's, a HOD's
+     * department's that the coordinator is part of (Q6), an admin's all.
+     * No scope: "mine" for a teacher, "to_decide" for the others.
      *
      * @return Collection<int, SwapRequest>
      */
-    public static function listFor(User $user): Collection
+    public static function listFor(User $user, ?string $scope = null): Collection
     {
-        $query = SwapRequest::query()->orderByDesc('created_at')->orderByDesc('id');
+        $role = Roles::of($user);
+        if (! in_array($role, Roles::STAFF, true)) {
+            abort(403, 'Not allowed to list swap requests');
+        }
+        $scope ??= $role === Roles::TEACHER ? 'mine' : 'to_decide';
+        $query = SwapRequest::query()->with(['requester', 'targetEntry.teacher'])->orderByDesc('created_at')->orderByDesc('id');
+        $teacherId = $user->teacher?->id;
 
-        return match ($user->role) {
-            Roles::TEACHER => $user->teacher
-                ? $query->where('requester_teacher_id', $user->teacher->id)->get()
+        return match ($scope) {
+            'mine' => $teacherId ? $query->where('requester_teacher_id', $teacherId)->get() : collect(),
+            'to_me' => $teacherId
+                ? $query->whereHas('targetEntry', fn ($q) => $q->where('teacher_id', $teacherId))
+                    ->where('requester_teacher_id', '!=', $teacherId)->get()
                 : collect(),
-            Roles::HOD, Roles::COORDINATOR => $query->where('status', 'pending')
-                ->whereHas('requester', fn ($q) => $q->where('department_id', $user->department_id))->get(),
-            Roles::ADMIN => $query->where('status', 'pending')->get(),
-            default => abort(403, 'Not allowed to list swap requests'),
+            'to_decide' => $role === Roles::TEACHER ? collect() : $query->where('status', 'pending')
+                ->when($role !== Roles::ADMIN, fn ($q) => $q->whereHas('requester', fn ($r) => $r->where('department_id', $user->department_id)))
+                ->get()->filter(fn (SwapRequest $s) => self::canDecide($user, $s))->values(),
         };
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * The accounts a swap is about, keyed by id: the requester and the other
+     * class's teacher (either may have no account).
+     *
+     * @return array<int, User>
+     */
+    private static function parties(SwapRequest $swap): array
+    {
+        $ids = array_filter([$swap->requester?->user_id, $swap->targetEntry?->teacher?->user_id]);
+
+        return User::whereIn('id', $ids)->get()->keyBy('id')->all();
+    }
+
+    private static function mustBeTheOtherTeacher(SwapRequest $swap, User $user): void
+    {
+        if ($swap->targetUserId() !== $user->id) {
+            abort(403, 'Only the teacher of the other class can accept or decline this swap');
+        }
+    }
+
+    /** "SE301 class on Monday 09:00-10:00" */
+    private static function describe(TimetableEntry $e): string
+    {
+        return ltrim(sprintf('%s class on %s %s-%s', $e->course?->code ?? '', $e->day_of_week,
+            substr((string) Fmt::time($e->start_time), 0, 5), substr((string) Fmt::time($e->end_time), 0, 5)));
+    }
 
     /** @return Collection<int, TimetableEntry> keyed by id, locked in ascending id order (no deadlocks) */
     private static function lockEntries(array $ids): Collection

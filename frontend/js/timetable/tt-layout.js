@@ -26,7 +26,8 @@
   const NAV_ITEMS = [
     { href: P.timetable, label: "My Timetable", roles: ["teacher", "hod", "coordinator"] },
     { href: P.profile, label: "My Profile", roles: ["teacher"] },
-    { href: P.swaps, label: "Swap Requests", roles: ["teacher"] },
+    // R33, R40 (web_hod.docx), Q6: everyone who teaches asks for and answers swaps
+    { href: P.swaps, label: "Swap Requests", roles: ["teacher", "hod", "coordinator"] },
     { href: P.exemptions, label: "Exemption Requests", roles: ["teacher"] },
     { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
     { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
@@ -294,8 +295,28 @@
       : "Your department's coordinator (or an admin) links it on the Department page.";
   }
 
+  /* A swap request's stage (web_hod.docx R35) in words. other: the other
+     class's teacher's name. A server without stages (mock mode) sends only
+     status. Returns {text, css}: css is the .tt-status colour class. */
+  const DECIDER = { coordinator: "the coordinator", hod: "the HOD", admin: "an admin" };
+  function swapStage(s, other) {
+    const who = other || "the other teacher";
+    const waitsFor = DECIDER[s.decider] || "approval";
+    switch (s.stage || s.status) {
+      case "awaiting_teacher": return { text: "Waiting for " + who + " to accept", css: "pending" };
+      case "awaiting_approval":
+        return { text: (s.target_accepted_at ? "Accepted by " + who + ", waiting for " : "Waiting for ") + waitsFor, css: "pending" };
+      case "pending": return { text: "Pending", css: "pending" };
+      case "declined": return { text: "Declined by " + who, css: "rejected" };
+      case "approved": return { text: "Approved", css: "approved" };
+      case "rejected": return { text: "Rejected", css: "rejected" };
+      case "cancelled": return { text: "Cancelled", css: "cancelled" };
+      default: return { text: String(s.stage || s.status), css: "" };
+    }
+  }
+
   window.TT = {
     init, el, clear, hhmm, when, showMsg, showError, loadNames,
-    DAYS, byDayTime, entryLabel, ROLE_LABEL, logout, unlinkedHelp
+    DAYS, byDayTime, entryLabel, ROLE_LABEL, logout, unlinkedHelp, swapStage, DECIDER
   };
 })();

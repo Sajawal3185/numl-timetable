@@ -91,8 +91,8 @@ Timetable** with the same token (`TTApi.studentToArchive`): no second login.
 | `signup.html` (teachers; code by email) | pointed to the Archive's | public | public | public | public |
 | `forgot-password.html` (code by email; staff with an email) | Archive's own page | public | public | public | public |
 | `timetable.html` (week, Mon to Sun) | handed to the Archive | start | yes | yes | no |
-| `swaps.html` (request a swap) | no | yes | no (API is teacher-only) | no (same) | no |
-| `swap-approvals.html` (approve/reject, own department) | no | no | start | yes | yes |
+| `swaps.html` (request a swap; accept or decline one asked of you, R52) | no | yes | yes (R33, R40) | yes (Q6) | no |
+| `swap-approvals.html` (approve/reject once the other teacher accepted) | no | no | start; only swaps the coordinator is part of (Q6) | yes | yes |
 | `makeup.html` (find slots, book) | no | yes | yes | yes | no |
 | `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | no (Q7, 18 Dec) | yes | yes |
 | `department.html` (My Department: staff, uploads, rooms, sections' student counts, events; role buttons for admins only, Q8) | no | no | no (Q7, 18 Dec: the HOD writes no department data) | start | yes, any department |
@@ -142,9 +142,11 @@ built and demoed before the backend runs. It still behaves like the API:
 | admin | `adm-100001` | `adminpass1` | |
 
 Try: as `tr-100201`, swap *Mon 08:30 SE-311* with *Mon 10:00 SE-312* (409:
-teacher clash), then *Wed 10:00 SE-311* with *Wed 08:30 SE-315* (pending). Log
-in as `hod-100301` and approve it; the teacher's week changes and the bell
-shows "approved".
+teacher clash), then *Wed 10:00 SE-311* with *Wed 08:30 SE-315* (pending). With
+the PHP backend, log in as `hod-100301` (that class is hers) and accept it under
+"Requests to you", then as `crd-100302` approve it; the teacher's week changes
+and the bell shows "approved". Mock mode skips the accept step and the
+coordinator approves straight away.
 
 ## Backend gaps the frontend works around
 
@@ -166,11 +168,13 @@ not the docs, and these need backend changes before real mode works:
 5. FastAPI has no `/api/sections` or `/api/teachers` endpoint, so there sections
    and teachers are shown as `Section #id` / `Teacher #id`. The PHP backend has
    both (and mock mode answers them), so names are shown.
-6. `POST /api/swap-requests` is teacher-only, so an HOD cannot request a swap.
+6. (PHP backend, 18 Dec) Anyone who teaches requests swaps: teacher, HOD, coordinator.
 7. A swap exchanges the times of two existing classes; there is no "move to a
    new day/time/room" request.
-8. Swap notifications go to both teachers and both sections' students, not to
-   the HOD who must approve. Booking a makeup sends no notification
+8. Swap notifications (PHP backend, 18 Dec, Q9): a request tells only the other
+   class's teacher, by name; an acceptance or decline tells the requester; a
+   rejection tells the two teachers; an approval the two teachers and both
+   sections' students. Booking a makeup sends no notification
    (`recipients_for_makeup` is never called).
 9. The makeup solver sorts rooms by capacity then name, so a lab can be the
    "recommended" room for a lecture course.
