@@ -1,10 +1,19 @@
 /* ==========================================================================
-   tt-timetable.js  -  timetable.html (teacher, hod).
+   tt-timetable.js  -  timetable.html (teacher, hod, coordinator).
 
    A teacher's own week: GET /api/timetable?teacher_id=<their teacher row>,
    plus GET /api/makeup with the same filter, so makeup classes appear in the
    same week. Students don't come here: their week is the Archive's My
    Timetable (TT.init hands them over).
+
+   The HOD's page is their dashboard (web_hod.docx R29-R31, image 6): the same
+   week under four counts, each read from the backend:
+     My Weekly Classes    the classes below (GET /api/timetable?teacher_id=)
+     Department Teachers  GET /api/teachers?department_id=<theirs>
+     Pending Timetables   GET /api/timetable-drafts?status=pending (their department's)
+     New Notifications    GET /api/notifications/unread-count
+   A count that can't be read shows "—", never a made-up number. Demo mode has
+   no drafts, so it shows no counts (Q13).
 
    The teacher id comes from /api/auth/me (teacher_id, the linked teacher
    record). An account an admin hasn't linked yet has none: the page says so
@@ -22,6 +31,37 @@
 
   const filterKey = "teacher_id";
   const filterValue = me.teacher_id;
+
+  /* ---- The HOD's counts -------------------------------------------------- */
+  const stats = {};   // label -> the element that shows its number
+  if (me.role === "hod" && !window.TTApi.isMock) {
+    document.getElementById("ttHeading").textContent = "HOD Dashboard";
+    document.getElementById("ttIntro").textContent = "Your teaching schedule and department overview. " +
+      "Makeup classes are marked in purple.";
+    const box = document.getElementById("ttStats");
+    [
+      ["My Weekly Classes", null],
+      ["Department Teachers", null],
+      ["Pending Timetables", window.TT_CONFIG.PAGES.review],
+      ["New Notifications", null]
+    ].forEach(([label, href]) => {
+      stats[label] = TT.el("span", { className: "tt-stat-value", text: "…" });
+      const card = TT.el(href ? "a" : "div", { className: "tt-stat", attrs: href ? { href } : {} }, [
+        TT.el("span", { className: "tt-stat-label", text: label }), stats[label]
+      ]);
+      box.appendChild(card);
+    });
+    box.hidden = false;
+    const put = (label, promise) => promise.then(
+      (n) => { stats[label].textContent = String(n); },
+      () => { stats[label].textContent = "—"; stats[label].title = "Could not be loaded"; });
+    const api = window.TTApi;
+    put("Department Teachers", me.department_id == null ? Promise.reject(new Error("no department"))
+      : api.request("GET", "/api/teachers", { query: { department_id: me.department_id } }).then((rows) => rows.length));
+    put("Pending Timetables", api.request("GET", "/api/timetable-drafts", { query: { status: "pending" } }).then((rows) => rows.length));
+    put("New Notifications", api.request("GET", "/api/notifications/unread-count").then((r) => r.count));
+    if (filterValue == null) put("My Weekly Classes", Promise.reject(new Error("not linked")));
+  }
 
   if (filterValue == null) {
     summary.textContent = "No timetable to show yet.";
@@ -60,6 +100,7 @@
       TT.loadNames()
     ]);
   } catch (err) {
+    if (stats["My Weekly Classes"]) stats["My Weekly Classes"].textContent = "—";
     summary.textContent = "Your timetable could not be loaded.";
     TT.showError(msg, err);
     return;
@@ -101,6 +142,8 @@
     today.forEach((x) => col.appendChild(classCard(x.item, x.makeup)));
     week.appendChild(col);
   });
+
+  if (stats["My Weekly Classes"]) stats["My Weekly Classes"].textContent = String(entries.length);
 
   const who = me.name;
   summary.textContent = who + ": " + entries.length + " weekly class" + (entries.length === 1 ? "" : "es") +

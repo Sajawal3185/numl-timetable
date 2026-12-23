@@ -104,7 +104,8 @@ class StudentSectionTest extends TestCase
     {
         $this->asUser(User::factory()->role('coordinator')->create(['department_id' => $this->se->id]));
 
-        $this->putJson("/api/admin/users/{$this->student->id}", ['section_id' => $this->real->id])->assertForbidden();
+        // a student is out of a coordinator's reach: 404, as for any account they can't manage (#32)
+        $this->putJson("/api/admin/users/{$this->student->id}", ['section_id' => $this->real->id])->assertNotFound();
         $this->assertSame($this->demo->id, $this->student->fresh()->section_id);
     }
 }

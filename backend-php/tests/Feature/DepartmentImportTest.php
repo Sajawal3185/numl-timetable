@@ -10,6 +10,7 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Services\DepartmentImport;
 use App\Services\TimetableImport\SheetReader;
+use App\Support\Roles;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\TinyPdf;
@@ -45,19 +46,20 @@ class DepartmentImportTest extends TestCase
 
     // ------------------------------------------------------------ who and what
 
-    public function test_only_the_departments_hod_coordinator_or_an_admin(): void
+    public function test_only_the_departments_coordinator_or_an_admin(): void
     {
         $csv = "Section,Students\nBSSE-5A,45\n";
-        foreach (['student', 'teacher'] as $role) {
+        // Q7 (web_hod.docx): the HOD uploads no department list, their own included.
+        foreach (['student', 'teacher', 'hod'] as $role) {
             $this->asRole($role, ['department_id' => $this->se->id]);
-            $this->send('sections', $csv)->assertForbidden();
+            $this->send('sections', $csv)->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
         }
-        foreach (['hod', 'coordinator'] as $role) {
-            $this->asRole($role, ['department_id' => $this->cs->id]);
-            $this->send('sections', $csv)->assertForbidden()
-                ->assertExactJson(['detail' => "You can only manage your own department's data"]);
-        }
-        $this->asRole('hod', ['department_id' => $this->se->id]);
+        $this->asRole('hod', ['department_id' => $this->cs->id]);
+        $this->send('sections', $csv)->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
+        $this->asRole('coordinator', ['department_id' => $this->cs->id]);
+        $this->send('sections', $csv)->assertForbidden()
+            ->assertExactJson(['detail' => "You can only manage your own department's data"]);
+        $this->asRole('coordinator', ['department_id' => $this->se->id]);
         $this->send('sections', $csv)->assertOk();
         $this->asRole('admin');
         $this->send('sections', $csv, dept: $this->cs)->assertOk();
