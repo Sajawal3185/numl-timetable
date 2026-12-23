@@ -52,8 +52,12 @@ class TimetableEntryController extends Controller
         return (new TimetableEntryResource($entry))->response()->setStatusCode(201);
     }
 
+    /** Changing or removing a class is an admin's (Wajiha's coordinator changes, point 10). */
+    public const ADMIN_ONLY = 'Only an admin can change or remove a class: ask one.';
+
     public function update(Request $request, int $entryId): TimetableEntryResource
     {
+        Roles::of($request->user()) === Roles::ADMIN || abort(403, self::ADMIN_ONLY);
         $data = $request->validate($this->rules(required: false));
         $entry = TimetableEntry::find($entryId) ?? abort(404, 'Class not found');
 
@@ -62,6 +66,7 @@ class TimetableEntryController extends Controller
 
     public function destroy(Request $request, int $entryId): Response
     {
+        Roles::of($request->user()) === Roles::ADMIN || abort(403, self::ADMIN_ONLY);
         DB::transaction(function () use ($request, $entryId) {
             $entry = TimetableEntry::whereKey($entryId)->lockForUpdate()->first() ?? abort(404, 'Class not found');
             $this->authorizeSection($request, $entry->section_id);
@@ -124,6 +129,9 @@ class TimetableEntryController extends Controller
                 $end = Fmt::time((string) $fields['end_time']);
                 if ($start >= '24:00:00' || $end >= '24:00:00' || $end <= $start) {
                     abort(422, 'The end time must be after the start time, both within the day.');
+                }
+                if ($start < DayTime::WORKING_START || $end > DayTime::WORKING_END) {
+                    abort(422, DayTime::OUTSIDE_HOURS);
                 }
 
                 $entry->fill([

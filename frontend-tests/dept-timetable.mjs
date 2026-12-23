@@ -162,6 +162,16 @@ console.log("3. Add, change and remove a class");
   const told = (await api("GET", "/api/notifications", ahmed.token)).data;
   check(told.some((n) => /Class added to the timetable: SE-315 for BSSE - B35 V-A-Mor on Monday 09:00-09:50 in R-101/.test(n.message)),
     "the teacher is told");
+  check(!d.querySelector("#dtWeek .dt-actions") && ![...d.querySelectorAll("#dtWeek button")].some((b) => /Change|Remove/.test(b.textContent)),
+    "a coordinator gets no Change or Remove (an admin's)");
+  check(errors.length === 0, "no page errors " + errors.join("; "));
+}
+
+console.log("3b. An admin changes and removes a class");
+{
+  const { w, d, errors } = await open("timetable/dept-timetable.html?department=" + se.id, "adm-100001", { side: "timetable", wait: 2500 });
+  await until(() => /a week/.test(text(d, "dtSummary")));
+  choose(d, "dtSection", "B35");
 
   // change: Tuesday's SE-312 moves to Wednesday in R-201
   const tuesday = d.querySelector("#dtWeek [aria-label=Tuesday] .tt-class");

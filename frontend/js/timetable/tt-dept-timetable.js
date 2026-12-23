@@ -240,7 +240,7 @@
 
     const week = $("dtWeek");
     TT.clear(week);
-    TT.DAYS.forEach((day) => {
+    TT.DAYS.slice(0, 5).forEach((day) => {   // classes are Monday to Friday only
       const today = visible.filter((e) => e.day_of_week === day);
       const col = el("section", { className: "tt-day", attrs: { "aria-label": day } }, [el("h2", { text: day })]);
       if (!today.length) col.appendChild(el("p", { className: "tt-free", text: "No classes" }));
@@ -262,10 +262,12 @@
       e.group_label ? el("span", { className: "tt-tag dt-group", text: e.group_label }) : null,
       el("span", { text: teacherName(e.teacher_id) }),
       el("span", { text: "Room: " + names.roomLabel(e.room_id) }),
-      el("div", { className: "dt-actions" }, [
+      // Change and Remove are an admin's (Wajiha's coordinator changes, point 10; the
+      // server refuses anyone else). A coordinator adds a class, an admin fixes one.
+      isAdmin ? el("div", { className: "dt-actions" }, [
         button("Change", () => openForm(e)),
         button("Remove", () => remove(e))
-      ])
+      ]) : null
     ];
     const node = el("article", { className: "tt-class" + (editing && editing.id === e.id ? " editing" : ""),
       attrs: { "data-entry": String(e.id) } }, lines);
@@ -343,6 +345,11 @@
     if (!$("dtfCourse").value) { formMsg("Choose the course.", "error"); return; }
     if (!start || !end) { formMsg("Choose the start and end time.", "error"); return; }
     if (end <= start) { formMsg("The end time must be after the start time.", "error"); return; }
+    const hours = TT_CONFIG.WORKING_HOURS;
+    if (start < hours.start || end > hours.end) {
+      formMsg("Classes are between " + hours.start + " and " + hours.end + ", the hours the university works.", "error");
+      return;
+    }
 
     const idOrNull = (v) => (v === NONE ? null : Number(v));
     const body = {

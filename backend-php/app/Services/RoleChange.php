@@ -20,6 +20,9 @@ use App\Support\Roles;
  *    change them back to teacher first.
  *  - An admin may do this for every department. A coordinator only for the
  *    staff of their own department, and only role and teacher record.
+ *  - The HOD is an admin's alone: a coordinator can neither make a HOD nor
+ *    send one back to teacher (403). A coordinator can only hand over the
+ *    coordinator role.
  *  - Handing over: a coordinator who makes someone else coordinator becomes a
  *    teacher in the same step, so a department is never left without one and
  *    never has two.
@@ -61,6 +64,11 @@ final class RoleChange
         }
         if (! in_array($newRole, Roles::DEPARTMENT_STAFF, true)) {
             abort(400, 'role must be one of: '.implode(', ', Roles::DEPARTMENT_STAFF));
+        }
+        // The HOD is an admin's to set or remove. The page hides these buttons from a
+        // coordinator, but the page is not the guard: this is.
+        if (Roles::of($actor) !== Roles::ADMIN && ($newRole === Roles::HOD || $user->role === Roles::HOD)) {
+            abort(403, 'Only an admin can make someone a HOD or send a HOD back to teacher');
         }
         $user->role = $newRole;
 
