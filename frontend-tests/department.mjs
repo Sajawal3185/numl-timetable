@@ -133,6 +133,14 @@ console.log("1. The coordinator's department page");
   check(after.length === before + 1 && after.some((s) => s.name === "BSSE-9A" && s.student_count === 41), "saved: BSSE-9A, 41 students");
   check($(d, "dpSave").disabled, "Save closes again until the next check");
 
+  // A list picked as the wrong kind: the server refuses it, the page shows why, nothing opens.
+  chooseFile(w, d, "teachers.csv", "Name,Email\nDr. Wrong Pick,wrong.pick@numl.edu.pk\n");
+  submit(w, $(d, "dpUploadForm"));
+  await until(() => /looks like a teachers list, not a sections list/.test(text(d, "dpUploadMsg")));
+  check(/Choose the matching category/.test(text(d, "dpUploadMsg")), "a teachers file picked as Sections is refused with the right kind named: " + text(d, "dpUploadMsg"));   // #26's wording
+  check($(d, "dpSave").disabled && !$(d, "dpReportCard"), "and Save stays closed with no report");
+  check(!$(d, "dpCheck").disabled, "and Check file can be used again");
+
   // the timetable goes to its own endpoint, with SE's code
   $(d, "dpKind").value = "timetable";
   $(d, "dpKind").dispatchEvent(new w.Event("change"));
