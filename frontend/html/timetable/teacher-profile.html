@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Profile | NUML Timetable Automation</title>
+
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+
+<body class="tt-page profile-page">
+
+  <!-- Authentication / Access Error Area -->
+  <section id="ttGate" class="tt-gate" hidden></section>
+
+  <!-- Navigation -->
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <!-- Page Heading -->
+  <header class="page-head profile-heading">
+    <div>
+      <span class="profile-eyebrow">TEACHER PORTAL</span>
+      <h1>My Profile</h1>
+      <p>Manage your personal information and account security.</p>
+    </div>
+  </header>
+
+  <!-- Main Profile Content -->
+  <main id="ttMain" class="profile-container" hidden>
+
+    <!-- Profile Overview -->
+    <section class="profile-hero">
+
+      <div class="profile-avatar" id="profileAvatar">T</div>
+
+      <div class="profile-hero-info">
+        <h2 id="overviewName">Loading profile...</h2>
+        <p id="overviewEmail">Loading email...</p>
+        <span class="profile-role" id="overviewRole">Teacher</span>
+      </div>
+
+      <div class="profile-account-label">
+        <span class="account-dot"></span>
+        Staff Account
+      </div>
+
+    </section>
+
+    <!-- Personal Information -->
+    <section class="profile-panel">
+
+      <div class="profile-section-heading">
+        <div>
+          <h2>Personal Information</h2>
+          <p>View and update your personal account details.</p>
+        </div>
+        <span class="profile-section-icon">01</span>
+      </div>
+
+      <form id="profileForm">
+
+        <div class="profile-fields">
+
+          <div class="profile-field">
+            <label for="profileName">Full Name</label>
+            <input
+              type="text"
+              id="profileName"
+              maxlength="100"
+              placeholder="Enter your full name"
+              required
+            >
+            <small>Your name can be updated.</small>
+          </div>
+
+          <div class="profile-field">
+            <label for="profileEmail">Email Address</label>
+            <input type="email" id="profileEmail" readonly>
+            <small>Email address cannot be changed here.</small>
+          </div>
+
+          <div class="profile-field">
+            <label for="profileIdentifier">Teacher Identifier</label>
+            <input type="text" id="profileIdentifier" readonly>
+          </div>
+
+          <div class="profile-field">
+            <label for="profileRole">Account Role</label>
+            <input type="text" id="profileRole" readonly>
+          </div>
+
+          <div class="profile-field">
+            <label for="profileDepartment">Department ID</label>
+            <input type="text" id="profileDepartment" readonly>
+          </div>
+
+          <div class="profile-field">
+            <label for="profileTeacherId">Teacher Record ID</label>
+            <input type="text" id="profileTeacherId" readonly>
+          </div>
+
+        </div>
+
+        <div class="profile-form-footer">
+
+          <p id="profileMsg" class="form-msg" role="alert"></p>
+
+          <button
+            type="submit"
+            class="btn dark"
+            id="saveProfileBtn"
+          >
+            Save Changes
+          </button>
+
+        </div>
+
+      </form>
+
+    </section>
+
+    <!-- Account Security -->
+    <section class="profile-panel">
+
+      <div class="profile-section-heading">
+        <div>
+          <h2>Account Security</h2>
+          <p>Change your password to keep your account secure.</p>
+        </div>
+        <span class="profile-section-icon">02</span>
+      </div>
+
+      <div class="security-notice">
+        <span class="security-symbol">!</span>
+        <p>
+          You must enter your current password before setting a new one.
+          After a successful password change, you will need to log in again.
+        </p>
+      </div>
+
+      <form id="passwordForm">
+
+        <div class="profile-fields">
+
+          <div class="profile-field full-width">
+            <label for="currentPassword">Current Password</label>
+            <input
+              type="password"
+              id="currentPassword"
+              autocomplete="current-password"
+              placeholder="Enter current password"
+              required
+            >
+          </div>
+
+          <div class="profile-field">
+            <label for="newPassword">New Password</label>
+            <input
+              type="password"
+              id="newPassword"
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="Enter new password"
+              required
+            >
+            <small>Minimum 8 characters, maximum 72 UTF-8 bytes.</small>
+          </div>
+
+          <div class="profile-field">
+            <label for="confirmPassword">Confirm New Password</label>
+            <input
+              type="password"
+              id="confirmPassword"
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="Confirm new password"
+              required
+            >
+          </div>
+
+        </div>
+
+        <div class="profile-form-footer">
+
+          <p id="passwordMsg" class="form-msg" role="alert"></p>
+
+          <button
+            type="submit"
+            class="btn dark"
+            id="changePasswordBtn"
+          >
+            Change Password
+          </button>
+
+          <button
+            type="button"
+            class="btn dark"
+            id="loginAgainBtn"
+            hidden
+          >
+            Continue to Login
+          </button>
+
+        </div>
+
+      </form>
+
+    </section>
+
+    <footer class="profile-footer">
+      NUML Timetable Automation System
+      <span>Teacher Profile Management</span>
+    </footer>
+
+  </main>
+
+  <!-- Scripts: Configuration must load first -->
+ <script src="../../js/timetable/tt-config.js"></script>
+ <script src="../../js/timetable/tt-mock.js"></script>
+ <script src="../../js/timetable/tt-api.js"></script>
+ <script src="../../js/timetable/tt-bell.js"></script>
+ <script src="../../js/timetable/tt-layout.js"></script>
+ <script src="../../js/timetable/tt-profile.js"></script>
+
+</body>
+</html>
