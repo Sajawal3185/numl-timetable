@@ -115,17 +115,22 @@ class AdminUserController extends Controller
     {
         $data = $request->validated();
         $me = $request->user();
-        $allowed = RoleChange::allowedFields($me);
-        if ($allowed !== null && array_diff(array_keys($data), $allowed) !== []) {
-            abort(403, RoleChange::fieldsRefusal($me));
-        }
 
         $oldRole = null;
         $user = DB::transaction(function () use ($data, $userId, $me, &$oldRole) {
             $user = User::whereKey($userId)->lockForUpdate()->first() ?? abort(404, 'User not found');
+
             if (! RoleChange::canManage($me, $user)) {
                 abort(404, 'User not found');   // another department's account: not theirs to see
             }
+
+            // Check permissions after confirming the target is accessible.
+            // This preserves 404 for missing or another department's accounts.
+            $allowed = RoleChange::allowedFields($me);
+            if ($allowed !== null && array_diff(array_keys($data), $allowed) !== []) {
+                abort(403, RoleChange::fieldsRefusal($me));
+            }
+
             $oldRole = $user->role;
             if (array_key_exists('name', $data)) {
                 $user->name = trim($data['name']);
@@ -160,12 +165,14 @@ class AdminUserController extends Controller
                 }
                 $user->department_id = $data['department_id'];
             }
+
             // Only when this request changes them: an old HOD saved without a
             // department (before the rule) can still get other edits, such as a
             // teacher record; an admin gives them a department.
             if ($user->isDirty(['role', 'department_id'])) {
                 RoleChange::checkLead($user);
             }
+
             // A new password, from an admin only (a coordinator or HOD may not send it:
             // RoleChange::allowedFields, checked before this). Only for
             // accounts without an email (admin-made staff, roster students), which can't
@@ -186,9 +193,11 @@ class AdminUserController extends Controller
                 $user->password_hash = Security::hashPassword($data['password']);
                 $user->token_version = (int) $user->token_version + 1;
             }
+
             if (array_key_exists('roll_number', $data)) {
                 $user->roll_number = $this->rollNumber($user, $data['roll_number']);
             }
+
             try {
                 $user->save();
             } catch (UniqueConstraintViolationException) {   // taken by another account a moment ago

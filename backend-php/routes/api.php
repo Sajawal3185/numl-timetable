@@ -9,7 +9,7 @@
 |   Route::get('/rooms', [RoomController::class, 'index'])->middleware('jwt');            // any logged-in user
 |   Route::post('/rooms', [RoomController::class, 'store'])->middleware('role:hod,admin'); // these roles only
 */
-
+use App\Http\Controllers\Api\TeacherExemptionRequestController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DepartmentDataController;
@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\RoomController;
 use App\Http\Controllers\Api\SignupController;
 use App\Http\Controllers\Api\SwapController;
+use App\Http\Controllers\Api\TeacherProfileController;
 use App\Http\Controllers\Api\TimetableController;
 use App\Http\Controllers\Api\TimetableEntryController;
 use App\Services\DepartmentImport;
@@ -102,7 +103,7 @@ Route::controller(RoomController::class)->group(function () {
     Route::get('/rooms', 'index')->middleware('jwt');
     Route::get('/rooms/empty', 'empty')->middleware('jwt');   // before /rooms/{roomId}
     Route::get('/rooms/{roomId}', 'show')->whereNumber('roomId')->middleware('jwt');
-    Route::post('/rooms', 'store')->middleware('role:'.Roles::list(Roles::ADMINS));
+    Route::post('/rooms', 'store')->middleware('role:'.Roles::ADMIN);   // a new room: admins only (a coordinator uploads a rooms list)
     Route::put('/rooms/{roomId}', 'update')->whereNumber('roomId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::get('/departments', 'departments')->middleware('jwt');
     Route::get('/courses', 'courses')->middleware('jwt');
@@ -125,6 +126,17 @@ Route::prefix('swap-requests')->controller(SwapController::class)->group(functio
     Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
 });
 
+// --- teacher profile ----------------------------------------------------------
+// A teacher can only view and update their own profile and password.
+Route::prefix('teacher/profile')
+    ->controller(TeacherProfileController::class)
+    ->middleware(['jwt', 'role:'.Roles::TEACHER])
+    ->group(function () {
+        Route::get('/', 'show');
+        Route::put('/', 'update');
+        Route::post('/password', 'changePassword');
+    });
+
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
 Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
@@ -134,3 +146,25 @@ Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::li
     Route::put('/timetable/{entryId}', 'update')->whereNumber('entryId');
     Route::delete('/timetable/{entryId}', 'destroy')->whereNumber('entryId');
 });
+
+// --- teacher exemption requests ----------------------------------------------
+Route::prefix('teacher-exemption-requests')
+    ->controller(TeacherExemptionRequestController::class)
+    ->group(function () {
+        // Teacher submits a one-time exemption request.
+        Route::post('/', 'store')
+            ->middleware('role:'.Roles::TEACHER);
+
+        // Teachers see their own requests; coordinators/admins see permitted requests.
+        Route::get('/', 'index')
+            ->middleware('role:'.Roles::list(Roles::STAFF));
+
+        // Department coordinator/HOD or admin decides a request.
+        Route::post('/{requestId}/approve', 'approve')
+            ->whereNumber('requestId')
+            ->middleware('role:'.Roles::list(Roles::ADMINS));
+
+        Route::post('/{requestId}/reject', 'reject')
+            ->whereNumber('requestId')
+            ->middleware('role:'.Roles::list(Roles::ADMINS));
+    });
