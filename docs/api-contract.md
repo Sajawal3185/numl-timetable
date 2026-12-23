@@ -105,6 +105,8 @@ Makeup object: `{id, course_id, section_id, teacher_id, room_id, class_date, day
 
 Every call only sees the logged-in user's own notifications.
 
+**The HOD is told only what was done** (web_hod.docx R41-R44): when a swap is approved (`swap_approved`: "Dr. Ahmed Raza swapped a class with Ms. Sara Khan: SE311, Friday 08:30-10:00 and …"; the HODs of both classes' departments, once each) and when a makeup is scheduled (`makeup_added`: "Dr. Ahmed Raza has a makeup class: …"; the section's department's HOD). Never for a request, an acceptance, a decline, a rejection, a cancellation or a refused approval. A HOD who is one of the teachers gets the teachers' message only. The frontend shows the unread ones in a popup after each staff login (Q12); nothing is marked read by it.
+
 | Method | URL | Who | Notes |
 | --- | --- | --- | --- |
 | GET | `/api/notifications` | any user | query: `unread_only` (default false), `limit` (1-200, default 50) |

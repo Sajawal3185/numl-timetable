@@ -98,6 +98,7 @@
         timeoutMs: 60000
       });
       window.TTApi.setToken(data.token);   // the token only, never the user object
+      window.TTApi.flagFreshLogin(data.user);
       goToStart(data.user);
     } catch (err) {
       // one message for every wrong login, so nobody can find out which accounts exist

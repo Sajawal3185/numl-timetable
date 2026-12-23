@@ -22,6 +22,8 @@ window.TT_CONFIG = Object.freeze({
     // Only the token is stored. The profile is re-read from /api/auth/me on
     // every page load, so the browser never holds a role it could edit.
     TOKEN_KEY: "ttAuthToken",
+    // set by a login, read once by tt-bell.js: show the unread notifications (R47)
+    LOGIN_NOTICE_KEY: "ttShowUnreadAfterLogin",
 
     MIN_PASSWORD: 8,
     MAX_PASSWORD: 72,   // bytes: bcrypt's limit, which the backend enforces
