@@ -127,7 +127,12 @@ class HodReadOnlyTest extends TestCase
 
     public function test_the_departments_coordinator_still_changes_a_class(): void
     {
+        // The coordinator adds a class; changing or removing one is an admin's (#17).
         $this->asRole(Roles::COORDINATOR, ['department_id' => $this->se->id]);
+        $this->postJson('/api/timetable', ['section_id' => $this->section->id, 'course_id' => $this->course->id,
+            'day_of_week' => 'Tuesday', 'start_time' => '08:30', 'end_time' => '10:00'])->assertCreated();
+        $this->putJson("/api/timetable/{$this->entry->id}", ['day_of_week' => 'Friday'])->assertForbidden();
+        $this->asRole(Roles::ADMIN);
         $this->putJson("/api/timetable/{$this->entry->id}", ['day_of_week' => 'Friday'])->assertOk();
         $this->assertSame('Friday', $this->entry->fresh()->day_of_week);
     }
