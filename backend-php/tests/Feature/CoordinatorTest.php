@@ -135,11 +135,35 @@ class CoordinatorTest extends TestCase
         $this->assertSame([], $names('?role=student'));
     }
 
-    public function test_coordinator_sets_the_hod_of_their_department(): void
+    // The HOD is an admin's alone (review of the HOD buttons PR): the page hides
+    // the buttons from a coordinator, and the API refuses too.
+    public function test_coordinator_cannot_make_or_remove_a_hod(): void
+    {
+        $ali = $this->teacher('Dr. Ali');
+        $hod = User::factory()->hod()->create(['name' => 'Ms. Sara', 'department_id' => $this->se->id]);
+        $this->asUser($this->coordinator);
+
+        // making a HOD
+        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'hod'])->assertForbidden();
+        $this->assertSame('teacher', $ali->fresh()->role);
+
+        // sending the HOD back to teacher, or making them coordinator
+        $this->putJson("/api/admin/users/{$hod->id}", ['role' => 'teacher'])->assertForbidden();
+        $this->putJson("/api/admin/users/{$hod->id}", ['role' => 'coordinator'])->assertForbidden();
+        $this->assertSame('hod', $hod->fresh()->role);
+        $this->assertSame('coordinator', $this->coordinator->fresh()->role);   // nothing was handed over
+
+        // what a coordinator may still do with a HOD: correct the name
+        $this->putJson("/api/admin/users/{$hod->id}", ['name' => 'Ms. Sara Khan'])->assertOk()
+            ->assertJsonPath('name', 'Ms. Sara Khan');
+        $this->assertSame('hod', $hod->fresh()->role);
+    }
+
+    public function test_admin_sets_the_hod_of_a_department_one_at_a_time(): void
     {
         $ali = $this->teacher('Dr. Ali');
         $sara = $this->teacher('Ms. Sara');
-        $this->asUser($this->coordinator);
+        $this->asUser($this->admin);
 
         $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'hod'])->assertOk()->assertJsonPath('role', 'hod');
         $this->putJson("/api/admin/users/{$sara->id}", ['role' => 'hod'])->assertStatus(409)
@@ -285,9 +309,13 @@ class CoordinatorTest extends TestCase
         $refused = ['detail' => "You can only manage your own department's rooms. Shared rooms and other departments' rooms are changed by an admin: ask one."];
         $body = ['name' => 'SE-Lab', 'capacity' => 40];
 
-        $this->postJson('/api/rooms', [...$body, 'department_id' => null])->assertForbidden()->assertExactJson($refused);   // shared
-        $this->postJson('/api/rooms', [...$body, 'department_id' => $this->cs->id])->assertForbidden()->assertExactJson($refused);
-        $id = $this->postJson('/api/rooms', $body)->assertCreated()->assertJsonPath('department_id', $this->se->id)->json('id');
+        // A new room is an admin's (Wajiha's coordinator changes, point 5): a coordinator's
+        // rooms come from a rooms or timetable upload, whatever the department.
+        $this->postJson('/api/rooms', [...$body, 'department_id' => null])->assertForbidden();   // shared
+        $this->postJson('/api/rooms', [...$body, 'department_id' => $this->cs->id])->assertForbidden();
+        $this->postJson('/api/rooms', $body)->assertForbidden();   // even their own department's
+        $this->assertFalse(Room::where('name', 'SE-Lab')->exists());
+        $id = Room::factory()->create([...$body, 'department_id' => $this->se->id])->id;   // as an upload makes it
 
         $this->putJson("/api/rooms/$id", ['department_id' => null])->assertForbidden()->assertExactJson($refused);
         $this->putJson("/api/rooms/$id", ['department_id' => $this->cs->id])->assertForbidden()->assertExactJson($refused);
