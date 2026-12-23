@@ -81,15 +81,11 @@
     return TT.el("article", { className: "tt-class" + (isMakeup ? " makeup" : "") }, lines);
   }
 
-  // Monday to Friday always. Saturday only when a class or makeup is on it (the
-  // backend still allows Saturday classes, so hiding it would hide real classes).
-  // No Sunday: the backend refuses Sunday classes.
-  const hasSaturday = entries.concat(makeups).some((x) => x.day_of_week === "Saturday");
-  const weekdays = TT.DAYS.slice(0, hasSaturday ? 6 : 5);
-  const onShownDay = (x) => weekdays.includes(x.day_of_week);
-  entries = entries.filter(onShownDay);
-  makeups = makeups.filter(onShownDay);
-  week.classList.toggle("weekdays", !hasSaturday);   // 5 columns, or 6 with Saturday
+  // Monday to Friday only: weekend classes are neither shown nor counted.
+  const weekdays = TT.DAYS.slice(0, 5);
+  const onWeekday = (x) => weekdays.includes(x.day_of_week);
+  entries = entries.filter(onWeekday);
+  makeups = makeups.filter(onWeekday);
 
   const all = entries.map((e) => ({ item: e, makeup: false }))
     .concat(makeups.map((m) => ({ item: m, makeup: true })))
