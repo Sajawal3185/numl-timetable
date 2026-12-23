@@ -135,36 +135,18 @@ class CoordinatorTest extends TestCase
         $this->assertSame([], $names('?role=student'));
     }
 
-    // The HOD is an admin's alone (review of the HOD buttons PR): the page hides
-    // the buttons from a coordinator, and the API refuses too.
-    public function test_coordinator_cannot_make_or_remove_a_hod(): void
-    {
-        $ali = $this->teacher('Dr. Ali');
-        $hod = User::factory()->hod()->create(['name' => 'Ms. Sara', 'department_id' => $this->se->id]);
-        $this->asUser($this->coordinator);
-
-        // making a HOD
-        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'hod'])->assertForbidden();
-        $this->assertSame('teacher', $ali->fresh()->role);
-
-        // sending the HOD back to teacher, or making them coordinator
-        $this->putJson("/api/admin/users/{$hod->id}", ['role' => 'teacher'])->assertForbidden();
-        $this->putJson("/api/admin/users/{$hod->id}", ['role' => 'coordinator'])->assertForbidden();
-        $this->assertSame('hod', $hod->fresh()->role);
-        $this->assertSame('coordinator', $this->coordinator->fresh()->role);   // nothing was handed over
-
-        // what a coordinator may still do with a HOD: correct the name
-        $this->putJson("/api/admin/users/{$hod->id}", ['name' => 'Ms. Sara Khan'])->assertOk()
-            ->assertJsonPath('name', 'Ms. Sara Khan');
-        $this->assertSame('hod', $hod->fresh()->role);
-    }
-
-    public function test_admin_sets_the_hod_of_a_department_one_at_a_time(): void
+    public function test_an_admin_sets_the_hod_and_a_coordinator_no_longer_does(): void
     {
         $ali = $this->teacher('Dr. Ali');
         $sara = $this->teacher('Ms. Sara');
-        $this->asUser($this->admin);
+        // Q8 (web_hod.docx, 18 Dec): a coordinator sets no role, the HOD's included
+        $this->asUser($this->coordinator);
+        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'hod'])->assertForbidden()
+            ->assertExactJson(['detail' => 'A coordinator can change only name and teacher_id']);
+        $this->assertSame('teacher', $ali->fresh()->role);
 
+        // the one-HOD rule, now from an admin
+        $this->asUser($this->admin);
         $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'hod'])->assertOk()->assertJsonPath('role', 'hod');
         $this->putJson("/api/admin/users/{$sara->id}", ['role' => 'hod'])->assertStatus(409)
             ->assertExactJson(['detail' => 'SE already has a HOD (Dr. Ali). Change them back to teacher first.']);
@@ -180,17 +162,17 @@ class CoordinatorTest extends TestCase
         $this->asUser($this->coordinator);
 
         // other departments' accounts and students: as if they weren't there
-        $this->putJson("/api/admin/users/{$cs->id}", ['role' => 'hod'])->assertNotFound();
-        $this->putJson("/api/admin/users/{$student->id}", ['role' => 'teacher'])->assertNotFound();
-        $this->putJson("/api/admin/users/{$this->admin->id}", ['role' => 'teacher'])->assertNotFound();
-        // only name, role and teacher record: department, password and roll number are for admins
-        foreach ([['department_id' => $this->cs->id], ['password' => 'new-password-1'], ['role' => 'hod', 'department_id' => $this->se->id]] as $body) {
+        $this->putJson("/api/admin/users/{$cs->id}", ['name' => 'Dr. Usman Ali'])->assertNotFound();
+        $this->putJson("/api/admin/users/{$student->id}", ['name' => 'Some Student'])->assertNotFound();
+        $this->putJson("/api/admin/users/{$this->admin->id}", ['name' => 'Some Admin'])->assertNotFound();
+        // only name and teacher record (Q8, 18 Dec: no role any more): department, password,
+        // roll number and role are not a coordinator's
+        foreach ([['department_id' => $this->cs->id], ['password' => 'new-password-1'], ['role' => 'hod', 'department_id' => $this->se->id],
+            ['role' => 'admin'], ['role' => 'teacher']] as $body) {
             $this->putJson("/api/admin/users/{$ali->id}", $body)->assertForbidden()
-                ->assertExactJson(['detail' => 'A coordinator can change only name, role and teacher_id']);
+                ->assertExactJson(['detail' => 'A coordinator can change only name and teacher_id']);
         }
-        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'admin'])->assertStatus(400);
-        $this->putJson("/api/admin/users/{$this->coordinator->id}", ['role' => 'teacher'])->assertStatus(400)
-            ->assertExactJson(['detail' => "You can't change your own role"]);
+        $this->putJson("/api/admin/users/{$this->coordinator->id}", ['role' => 'teacher'])->assertForbidden();   // not their own either
         $this->assertSame(['teacher', 'teacher'], [$ali->fresh()->role, $cs->fresh()->role]);
     }
 
@@ -210,40 +192,43 @@ class CoordinatorTest extends TestCase
 
     // ------------------------------------------------------------ handing over
 
-    public function test_coordinator_hands_over_and_becomes_a_teacher(): void
+    public function test_coordinator_can_no_longer_hand_over(): void
     {
+        // Q8 (web_hod.docx, 18 Dec): the HOD appoints the next coordinator
+        // (CoordinatorManagementTest); the coordinator can't hand the role on.
         $ali = $this->teacher('Dr. Ali');
-        $token = $this->tokenFor($this->coordinator);
         Log::spy();
-
-        $this->withToken($token)->putJson("/api/admin/users/{$ali->id}", ['role' => 'coordinator'])->assertOk()
-            ->assertJsonPath('role', 'coordinator');
-
-        $this->assertSame(['teacher', 'coordinator'], [$this->coordinator->fresh()->role, $ali->fresh()->role]);
-        Log::shouldHaveReceived('info')->with('Role changed', ['user_id' => $this->coordinator->id,
-            'from' => 'coordinator', 'to' => 'teacher', 'by' => $this->coordinator->id, 'handed_over_to' => $ali->id])->once();
-        // the old coordinator's next request is a teacher's
-        $this->app['auth']->forgetGuards();
-        $this->withToken($token)->getJson('/api/admin/users')->assertForbidden();
-    }
-
-    public function test_a_refused_hand_over_changes_nobody(): void
-    {
-        $ali = $this->teacher('Dr. Ali');
-        $linked = Teacher::factory()->create(['user_id' => $this->teacher('Dr. Owner')->id, 'department_id' => $this->se->id]);
         $this->asUser($this->coordinator);
 
-        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'coordinator', 'teacher_id' => $linked->id])->assertStatus(409);
+        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'coordinator'])->assertForbidden()
+            ->assertExactJson(['detail' => 'A coordinator can change only name and teacher_id']);
+
         $this->assertSame(['coordinator', 'teacher'], [$this->coordinator->fresh()->role, $ali->fresh()->role]);
+        Log::shouldNotHaveReceived('info', ['Role changed', \Mockery::any()]);
+    }
+
+    public function test_a_refused_role_change_changes_nobody(): void
+    {
+        // A role change refused half-way (the teacher record is someone else's) is
+        // rolled back whole: before 18 Dec this was a coordinator's hand-over, now an admin's.
+        $ali = $this->teacher('Dr. Ali');
+        $linked = Teacher::factory()->create(['user_id' => $this->teacher('Dr. Owner')->id, 'department_id' => $this->se->id]);
+        $this->asUser($this->admin);
+        $this->putJson("/api/admin/users/{$this->coordinator->id}", ['role' => 'teacher'])->assertOk();
+
+        $this->putJson("/api/admin/users/{$ali->id}", ['role' => 'coordinator', 'teacher_id' => $linked->id])->assertStatus(409);
+        $this->assertSame(['teacher', 'teacher'], [$this->coordinator->fresh()->role, $ali->fresh()->role]);
+        $this->assertSame(0, User::where('role', 'coordinator')->count());
     }
 
     public function test_a_lead_without_a_department_is_refused_and_nothing_changes(): void
     {
         $loose = User::factory()->teacher()->create(['name' => 'No Dept', 'department_id' => null]);
 
-        // a coordinator can't even see them (canManage needs the same department), so
-        // a hand over to someone without a department never reaches checkLead
-        $this->asUser($this->coordinator);
+        // a HOD can't even see them (canManage needs the same department), so an
+        // appointment of someone without a department never reaches checkLead
+        // (before 18 Dec this was the coordinator's hand-over; Q8)
+        $this->asUser(User::factory()->hod()->create(['department_id' => $this->se->id]));
         $this->putJson("/api/admin/users/{$loose->id}", ['role' => 'coordinator'])->assertNotFound();
 
         $this->asUser($this->admin);

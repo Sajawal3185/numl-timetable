@@ -98,15 +98,21 @@ class AdminUsersApiTest extends TestCase
             [...$names('search=teacher&limit=1'), ...$names('search=teacher&skip=1&limit=1')]);
     }
 
-    public function test_only_admins_use_the_users_screen(): void
+    public function test_only_admins_coordinators_and_hods_use_the_users_screen(): void
     {
         $target = User::factory()->role('teacher')->create();
 
-        foreach (['hod', 'teacher', 'student'] as $role) {
+        foreach (['teacher', 'student'] as $role) {
             $this->asRole($role, ['department_id' => $this->se->id]);
             $this->getJson('/api/admin/users')->assertForbidden();
             $this->putJson("/api/admin/users/{$target->id}", ['role' => 'admin'])->assertForbidden();
         }
+        // R23 (web_hod.docx): the HOD uses it for their department's coordinator only
+        // (CoordinatorManagementTest). A teacher of no department isn't theirs to see.
+        $this->asRole('hod', ['department_id' => $this->se->id]);
+        $this->getJson('/api/admin/users')->assertOk();
+        $this->putJson("/api/admin/users/{$target->id}", ['role' => 'coordinator'])->assertNotFound();
+        $this->assertSame('teacher', $target->fresh()->role);
         $this->app['auth']->forgetGuards();
         $this->flushHeaders();
         $this->getJson('/api/admin/users')->assertUnauthorized();
@@ -341,7 +347,8 @@ class AdminUsersApiTest extends TestCase
             && $ctx === ['user_id' => $student->id, 'by' => $this->admin->id])->once();
 
         $this->asRole('hod', ['department_id' => $this->se->id]);
-        $this->putJson("/api/admin/users/{$student->id}", ['password' => 'new-password-2'])->assertForbidden();
+        // a student is not an account a HOD manages: 404, as for any account out of reach (#32, Amna's c5c9193)
+        $this->putJson("/api/admin/users/{$student->id}", ['password' => 'new-password-2'])->assertNotFound();
     }
 
     public function test_admin_cannot_set_the_password_of_an_account_with_email_or_of_an_admin(): void
