@@ -68,10 +68,13 @@ console.log("1. The coordinator's department page");
     "staff, coordinator first: " + names.join(", "));
   check(rowOf(d, "dpStaffTable", "Mr. Kamran Shah").textContent.includes("You"), "your own row can't be changed");
   const fresh = rowOf(d, "dpStaffTable", "Ms. New Teacher");
-  check(buttonIn(fresh, "Make HOD").disabled && /already has a HOD \(Ms. Sara Khan\)/.test(buttonIn(fresh, "Make HOD").title),
-    "Make HOD is closed while SE has one");
+  // The HOD is an admin's to set: a coordinator has no Make HOD, no Back to teacher, no Make coordinator.
+  const staffButtons = [...$(d, "dpStaffTable").querySelectorAll("button")].map((b) => b.textContent);
+  check(!staffButtons.some((b) => ["Make HOD", "Back to teacher", "Make coordinator"].includes(b)) && !!buttonIn(fresh, "Hand over coordinator"),
+    "a coordinator has no Make HOD or Back to teacher: " + [...new Set(staffButtons)].join(", "));
+  check(/HOD is set by an admin/.test(text(d, "dpStaffHint")), "the hint says an admin sets the HOD: " + text(d, "dpStaffHint"));
   check(/HOD: Ms. Sara Khan · Coordinator: Mr. Kamran Shah/.test(text(d, "dpStaffMsg")), "summary: " + text(d, "dpStaffMsg"));
-  check(/change the current one back to teacher first/.test(text(d, "dpStaffMsg")), "why Make HOD is closed, without a tooltip");
+  check(!/back to teacher first/.test(text(d, "dpStaffMsg")), "no advice about changing the HOD, which a coordinator can't do");
 
   // link the new teacher to the record that had no account
   const select = fresh.querySelector("select");
@@ -85,14 +88,11 @@ console.log("1. The coordinator's department page");
   const records = (await api("GET", "/api/teachers?department_id=" + se.id, admin.token)).data;
   check(records.find((r) => r.name === "Mr. Bilal Ahmed").user_id === made.data.id, "the record points at the account");
 
-  // a new HOD: the old one back to teacher first
-  buttonIn(rowOf(d, "dpStaffTable", "Ms. Sara Khan"), "Back to teacher").click();
-  await until(() => /Ms. Sara Khan is a teacher again/.test(text(d, "dpStaffMsg")));
-  const makeHod = buttonIn(rowOf(d, "dpStaffTable", "Ms. New Teacher"), "Make HOD");
-  check(!makeHod.disabled, "Make HOD opens once SE has no HOD");
-  makeHod.click();
-  await until(() => /now the HOD of SE/.test(text(d, "dpStaffMsg")));
-  check(/Ms. New Teacher is now the HOD of SE/.test(text(d, "dpStaffMsg")), "HOD set: " + text(d, "dpStaffMsg"));
+  // A new HOD is an admin's to make (the old one back to teacher first); section 2 needs one.
+  const sara = (await api("GET", "/api/admin/users?role=hod&department_id=" + se.id, admin.token)).data.find((u) => u.name === "Ms. Sara Khan");
+  const back = await api("PUT", "/api/admin/users/" + sara.id, admin.token, { role: "teacher" });
+  const newHod = await api("PUT", "/api/admin/users/" + made.data.id, admin.token, { role: "hod" });
+  check(back.status === 200 && newHod.status === 200, "an admin makes Ms. New Teacher the HOD: " + back.status + ", " + newHod.status);
 
   // uploads: check first, then save
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Uploads").click();
@@ -195,6 +195,9 @@ console.log("3. An admin picks the department");
   check(!$(d, "dpPick").hidden && $(d, "dpDept").value === String(se.id), "the picker shows SE");
   const teacher = rowOf(d, "dpStaffTable", "Dr. Ahmed Raza");
   check(buttonIn(teacher, "Make coordinator").disabled, "Make coordinator is closed while SE has one");
+  check(buttonIn(teacher, "Make HOD").disabled && /already has a HOD \(Ms. New Teacher\)/.test(buttonIn(teacher, "Make HOD").title),
+    "an admin sees Make HOD, closed while SE has a HOD");
+  check(!!buttonIn(rowOf(d, "dpStaffTable", "Ms. New Teacher"), "Back to teacher"), "an admin can send the HOD back to teacher");
   const raza = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data.find((u) => u.name === "Dr. Ahmed Raza");
   const twice = await api("PUT", "/api/admin/users/" + raza.id, admin.token, { role: "coordinator" });
   check(twice.status === 409 && /already has a coordinator/.test(twice.data.detail), "the API refuses a second coordinator: " + twice.status + " " + twice.data.detail);
