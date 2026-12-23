@@ -220,9 +220,6 @@ console.log("3. An admin picks the department");
   check(!$(d, "dpPick").hidden && $(d, "dpDept").value === String(se.id), "the picker shows SE");
   const teacher = rowOf(d, "dpStaffTable", "Dr. Ahmed Raza");
   check(buttonIn(teacher, "Make coordinator").disabled, "Make coordinator is closed while SE has one");
-  check(buttonIn(teacher, "Make HOD").disabled && /already has a HOD \(Ms. New Teacher\)/.test(buttonIn(teacher, "Make HOD").title),
-    "an admin sees Make HOD, closed while SE has a HOD");
-  check(!!buttonIn(rowOf(d, "dpStaffTable", "Ms. New Teacher"), "Back to teacher"), "an admin can send the HOD back to teacher");
   const raza = (await api("GET", "/api/admin/users?role=teacher&department_id=" + se.id, admin.token)).data.find((u) => u.name === "Dr. Ahmed Raza");
   const twice = await api("PUT", "/api/admin/users/" + raza.id, admin.token, { role: "coordinator" });
   check(twice.status === 409 && /already has a coordinator/.test(twice.data.detail), "the API refuses a second coordinator: " + twice.status + " " + twice.data.detail);

@@ -63,7 +63,7 @@
   const runsStaff = me.role === "coordinator" || isAdmin;   // the users screen is theirs
   if (runsStaff && !isAdmin) {
     $("dpStaffHint").textContent = "Teachers join by signing up with their NUML email. Link each one to their " +
-      "teacher record so their classes show up. The department's HOD is set by an admin.";
+      "teacher record so their classes show up. The HOD appoints the coordinator; an admin sets the HOD.";
   }
 
   const TYPE_LABEL = { deadline: "Deadline", event: "Event", holiday: "Holiday", department: "Department activity" };
@@ -257,14 +257,10 @@
     } else if (!isAdmin) {
       // a coordinator sets no role (Q8, web_hod.docx); the server refuses it too
     } else if (u.role === "teacher") {
-      // The HOD is set by an admin only (a coordinator can't turn a HOD back to a teacher either).
-      if (isAdmin) {
-        const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
-        if (hod) {
-          makeHod.disabled = true;
-          makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
-        }
-        actions.appendChild(makeHod);
+      const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
+      if (hod) {
+        makeHod.disabled = true;
+        makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
       }
       actions.appendChild(makeHod);
       const make = button("Make coordinator", () => changeUser(u, { role: "coordinator" }, u.name + " is now the coordinator of " + dept.code + "."));

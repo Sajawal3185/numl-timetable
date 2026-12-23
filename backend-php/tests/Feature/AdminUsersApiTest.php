@@ -347,7 +347,8 @@ class AdminUsersApiTest extends TestCase
             && $ctx === ['user_id' => $student->id, 'by' => $this->admin->id])->once();
 
         $this->asRole('hod', ['department_id' => $this->se->id]);
-        $this->putJson("/api/admin/users/{$student->id}", ['password' => 'new-password-2'])->assertForbidden();
+        // a student is not an account a HOD manages: 404, as for any account out of reach (#32, Amna's c5c9193)
+        $this->putJson("/api/admin/users/{$student->id}", ['password' => 'new-password-2'])->assertNotFound();
     }
 
     public function test_admin_cannot_set_the_password_of_an_account_with_email_or_of_an_admin(): void
