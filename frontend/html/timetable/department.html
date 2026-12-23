@@ -83,7 +83,7 @@
 
     <!-- Rooms -->
     <section class="dp-panel" id="dpRooms" role="tabpanel" aria-labelledby="dpTabRooms" tabindex="0" hidden>
-      <form class="upload-box" id="dpRoomForm" novalidate>
+      <form class="upload-box" id="dpRoomForm" novalidate hidden>   <!-- an admin's only: tt-department.js shows it -->
         <h2>Add a room</h2>
         <div class="upload-grid">
           <label>Name *<input type="text" id="dpRoomName" maxlength="50" placeholder="R-101"></label>
@@ -91,17 +91,17 @@
           <label>Type
             <select id="dpRoomType"><option value="lecture">Lecture room</option><option value="lab">Lab</option></select>
           </label>
-          <label>Building<input type="text" id="dpRoomBuilding" maxlength="50" placeholder="Block A"></label>
+          <label>Building *<input type="text" id="dpRoomBuilding" maxlength="50" placeholder="Block A"></label>
         </div>
         <button type="submit" class="btn solid" id="dpRoomAdd">Add room</button>
         <p class="form-msg" id="dpRoomMsg" role="status"></p>
       </form>
       <div class="view-heading"><h2>Rooms your classes can use</h2></div>
-      <p class="dp-hint">The rooms your department's current timetable uses: your own, then the shared ones. Makeup classes only use rooms with a capacity.
-        Shared rooms are changed by an admin.</p>
+      <p class="dp-hint">Every room your department can use: your own, then the shared ones (from any upload, a rooms list or added by an admin). Makeup classes only use rooms with a capacity.
+        A coordinator can change a shared room's seats, type and building; only an admin gives it to a department.</p>
       <p class="form-msg" id="dpRoomsMsg" role="status"></p>
       <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsTable"></table></div>
-      <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Add one above, or upload a rooms list.</p>
+      <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Upload a rooms list under Uploads.</p>
     </section>
 
     <!-- Sections: how many students each has (makeup classes pick rooms by it) -->

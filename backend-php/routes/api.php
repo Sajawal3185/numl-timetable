@@ -101,7 +101,7 @@ Route::controller(RoomController::class)->group(function () {
     Route::get('/rooms', 'index')->middleware('jwt');
     Route::get('/rooms/empty', 'empty')->middleware('jwt');   // before /rooms/{roomId}
     Route::get('/rooms/{roomId}', 'show')->whereNumber('roomId')->middleware('jwt');
-    Route::post('/rooms', 'store')->middleware('role:'.Roles::list(Roles::ADMINS));
+    Route::post('/rooms', 'store')->middleware('role:'.Roles::ADMIN);   // a new room: admins only (a coordinator uploads a rooms list)
     Route::put('/rooms/{roomId}', 'update')->whereNumber('roomId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::get('/departments', 'departments')->middleware('jwt');
     Route::get('/courses', 'courses')->middleware('jwt');

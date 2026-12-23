@@ -7,7 +7,9 @@
               GET /api/teachers?department_id=            its teacher records
               PUT /api/admin/users/{id}  {teacher_id}     link a record (their classes)
                                          {role: "hod"}    one HOD per department
-                                         {role: "teacher"}
+                                         {role: "teacher"}   (these two: admins only
+                                                     in the page; a coordinator gets
+                                                     no Make HOD or Back to teacher)
                                          {name}  a corrected name (someone
                                                      signed up as "-1"); the
                                                      server checks it
@@ -25,7 +27,9 @@
               load; the check says how many (entries_to_remove), and Save asks
               first. One class is changed on the Department Timetable page.
      Rooms    GET /api/rooms?department_id=   the department's rooms + shared ones
-              POST /api/rooms, PUT /api/rooms/{id}   own rooms (an admin: all)
+              POST /api/rooms (an admin only: the Add a room form),
+              PUT /api/rooms/{id}   own rooms (an admin: all). A coordinator's
+              rooms come from a rooms or timetable upload.
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
@@ -58,6 +62,10 @@
 
   const isAdmin = me.role === "admin";
   const runsStaff = me.role === "coordinator" || isAdmin;   // the users screen is theirs
+  if (runsStaff && !isAdmin) {
+    $("dpStaffHint").textContent = "Teachers join by signing up with their NUML email. Link each one to their " +
+      "teacher record so their classes show up. The department's HOD is set by an admin.";
+  }
 
   const TYPE_LABEL = { deadline: "Deadline", event: "Event", holiday: "Holiday", department: "Department activity" };
 
@@ -222,7 +230,8 @@
     msg("dpStaffMsg", "HOD: " + (hod ? hod.name : "none yet") + " · Coordinator: " + (coordinator ? coordinator.name : "none yet") +
       " · " + (unlinked === 1 ? "1 teacher record is" : unlinked + " teacher records are") + " not linked to an account." +
       // Said here too, not only in the disabled buttons' tooltips, which phones never show.
-      (hod || (isAdmin && coordinator) ? " One HOD and one coordinator per department: to give the role to someone else, " +
+      // Only an admin changes a HOD (or a coordinator back to teacher), so only an admin is told how.
+      (isAdmin && (hod || coordinator) ? " One HOD and one coordinator per department: to give the role to someone else, " +
         "change the current one back to teacher first." : ""));
     $("dpStaffEmpty").hidden = users.length > 0;
     if (!users.length) return;
@@ -246,12 +255,15 @@
     if (u.id === me.id) {
       actions.appendChild(el("span", { className: "dp-you", text: "You" }));
     } else if (u.role === "teacher") {
-      const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
-      if (hod) {
-        makeHod.disabled = true;
-        makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
+      // The HOD is set by an admin only (a coordinator can't turn a HOD back to a teacher either).
+      if (isAdmin) {
+        const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
+        if (hod) {
+          makeHod.disabled = true;
+          makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
+        }
+        actions.appendChild(makeHod);
       }
-      actions.appendChild(makeHod);
       if (me.role === "coordinator") {
         actions.appendChild(button("Hand over coordinator", () => handOver(u)));
       } else if (isAdmin) {
@@ -262,8 +274,8 @@
         }
         actions.appendChild(make);
       }
-    } else {
-      // the HOD (for a coordinator or an admin), or the coordinator (for an admin)
+    } else if (isAdmin) {
+      // the HOD or the coordinator, for an admin. A coordinator gets no button on a HOD.
       actions.appendChild(button("Back to teacher", () => changeUser(u, { role: "teacher" }, u.name + " is a teacher again.")));
     }
 
@@ -538,6 +550,7 @@
     return promise;
   }
 
+
   /* ---- Rooms --------------------------------------------------------------- */
   const typeLabel = (t) => (t === "lab" ? "Lab" : "Lecture room");
 
@@ -556,19 +569,27 @@
     const ownFirst = (r) => (r.department_id === dept.id ? 0 : 1);
     rooms.sort((a, b) => (ownFirst(a) - ownFirst(b)) || a.name.localeCompare(b.name));
     $("dpRoomsEmpty").hidden = rooms.length > 0;
-    if (rooms.length) {
-      tableEl.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
-      tableEl.appendChild(el("tbody", {}, rooms.map(roomRow)));
-    }
+    // One table of every room (Wajiha's coordinator changes, point 8): no folded
+    // "not in the current timetable" part to show and hide.
+    const fill = (t, rows) => {
+      // "Belongs to" is an admin's column (Wajiha's coordinator changes, point 6): an upload
+      // gives every room it names to the department, so a coordinator saw CS labs as "SE".
+      // An admin keeps it, to see and fix that with Make shared / Give to.
+      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building"].concat(isAdmin ? ["Belongs to"] : [], [""])));
+      t.appendChild(el("tbody", {}, rows.map(roomRow)));
+    };
+    if (rooms.length) fill(tableEl, rooms);
   }
 
   function roomRow(r) {
     const own = r.department_id === dept.id;
     const belongs = own ? dept.code : "Shared";
-    if (!own && !isAdmin) {   // shared: every department may use it, an admin changes it
+    // Shared: every department may use it. An admin or a coordinator changes its seats,
+    // type and building (Wajiha's point 7); a HOD only reads it, as the backend says.
+    if (!own && !isAdmin && me.role !== "coordinator") {
       return el("tr", { className: "dp-shared" }, [
         el("td", {}, [el("strong", { text: r.name })]),
-        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell(belongs), cell("")
+        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell("")
       ]);
     }
     const cap = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Unknown",
@@ -579,6 +600,12 @@
 
     const actions = el("td", { className: "dp-row-actions" }, [button("Save", () => {
       const seats = cap.value.trim();
+      // Saved only with both the seats and the building: a room half filled in is not saved.
+      if (seats === "" || building.value.trim() === "") {
+        msg("dpRoomsMsg", r.name + ": enter the capacity (seats) and the building, then Save.", "error");
+        (seats === "" ? cap : building).focus();
+        return;
+      }
       if (seats !== "" && !/^\d+$/.test(seats)) {
         msg("dpRoomsMsg", "Capacity is a number of seats, 1 to 1000.", "error");
         return;
@@ -593,8 +620,8 @@
     }
     return el("tr", {}, [
       el("td", {}, [el("strong", { text: r.name })]),
-      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), cell(belongs), actions
-    ]);
+      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building])
+    ].concat(isAdmin ? [cell(belongs)] : [], [actions]));
   }
 
   async function saveRoom(r, body, done) {
@@ -695,6 +722,9 @@
 
   $("dpSectionsSaveAll").addEventListener("click", () => saveSections(sectionRows));
 
+  // Add a room: an admin's only (Wajiha's coordinator changes, point 5). A coordinator's
+  // rooms come from a rooms or timetable upload; the server refuses them too (POST /api/rooms).
+  $("dpRoomForm").hidden = !isAdmin;
   $("dpRoomForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = $("dpRoomName").value.trim();
@@ -707,7 +737,8 @@
     }
     const body = { name, capacity: Number(seats), room_type: $("dpRoomType").value, department_id: dept.id };
     const building = $("dpRoomBuilding").value.trim();
-    if (building) body.building = building;
+    if (!building) { msg("dpRoomMsg", "Enter the building.", "error"); $("dpRoomBuilding").focus(); return; }
+    body.building = building;
 
     const btn = $("dpRoomAdd");
     btn.disabled = true;
