@@ -103,6 +103,8 @@ class RoomsApiTest extends TestCase
         $this->putJson("/api/rooms/$rid", ['name' => 'R-1'])->assertStatus(409);
         $this->putJson("/api/rooms/$rid", ['name' => 'R-10'])->assertOk();   // its own name is fine
         $this->putJson('/api/rooms/999', ['capacity' => 10])->assertNotFound();
+        $this->putJson("/api/rooms/$rid", ['capacity' => 61])->assertStatus(422);   // 60 seats at most
+        $this->putJson("/api/rooms/$rid", ['capacity' => 60])->assertOk();
     }
 
     public function test_update_changes_only_the_fields_sent(): void

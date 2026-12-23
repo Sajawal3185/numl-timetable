@@ -60,11 +60,11 @@ class RoomsCapacitiesTest extends TestCase
         $ok = $this->room('Ok');
         $max = $this->room('Max');
 
-        $this->artisan('rooms:capacities', ['file' => $this->csv("name,capacity\nA,0\nB,-5\nC,abc\nD,12.5\nE,1001\nOk,30\nMax,1000\n")])
-            ->expectsOutputToContain("'E' has capacity '1001' (must be a whole number from 1 to 1000)")
+        $this->artisan('rooms:capacities', ['file' => $this->csv("name,capacity\nA,0\nB,-5\nC,abc\nD,12.5\nE,61\nOk,30\nMax,60\n")])
+            ->expectsOutputToContain("'E' has capacity '61' (must be a whole number from 1 to 60)")
             ->assertExitCode(1);
 
-        $this->assertSame(1000, $max->fresh()->capacity);   // same upper limit as PUT /api/rooms/{id}
+        $this->assertSame(60, $max->fresh()->capacity);   // same upper limit as PUT /api/rooms/{id}
         foreach ([$a, $b, $c, $d, $e] as $room) {
             $this->assertNull($room->fresh()->capacity);
         }

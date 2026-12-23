@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\Limits;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRoomRequest;
 use App\Http\Requests\UpdateRoomRequest;
@@ -230,7 +231,7 @@ class RoomController extends Controller
      */
     public function updateSection(Request $request, int $sectionId): JsonResponse
     {
-        $data = $request->validate(['student_count' => ['required', new NotBlankInteger, 'integer', 'min:1', 'max:1000']]);
+        $data = $request->validate(['student_count' => ['required', new NotBlankInteger, 'integer', 'min:1', 'max:'.Limits::MAX_SEATS]]);
         $section = Section::find($sectionId) ?? abort(404, 'Section not found');
         if (! Roles::managesDepartment($request->user(), $section->department_id)) {
             abort(403, "You can only change your own department's sections");

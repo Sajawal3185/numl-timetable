@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Limits;
 use App\Rules\NotBlankInteger;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,7 +17,7 @@ class UpdateRoomRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'min:1', 'max:50'],
-            'capacity' => ['sometimes', 'nullable', new NotBlankInteger, 'integer', 'min:1', 'max:1000'],
+            'capacity' => ['sometimes', 'nullable', new NotBlankInteger, 'integer', 'min:1', 'max:'.Limits::MAX_SEATS],
             'building' => ['sometimes', 'nullable', 'string', 'max:50'],
             'room_type' => ['sometimes', 'string', 'in:lecture,lab'],
             'department_id' => ['sometimes', 'nullable', new NotBlankInteger, 'integer'],
