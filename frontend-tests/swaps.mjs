@@ -31,11 +31,11 @@ const dept = teacher.me.department_id;
 
 /* ---- A known scenario around one of the teacher's classes (A) ----------- */
 // Two sections of the test's own, so the scenario doesn't depend on how busy the
-// seeded ones are: one class each on Saturday evening, no teacher, no room.
+// seeded ones are: one class each on Friday afternoon (no Saturday classes since #6), no teacher, no room.
 const deptCode = (await api("GET", "/api/departments", admin.token)).data.find((x) => x.id === dept).code;
 const csv = "Section,Day,Start,End,Course Code,Course Title,Teacher,Room\n" +
-  "SWAP-TEST-2,Saturday,19:00,19:50,ZZ-901,Swap Test One,,\n" +
-  "SWAP-TEST-3,Saturday,20:00,20:50,ZZ-902,Swap Test Two,,\n";
+  "SWAP-TEST-2,Friday,18:20,19:10,ZZ-901,Swap Test One,,\n" +
+  "SWAP-TEST-3,Friday,17:30,18:20,ZZ-902,Swap Test Two,,\n";
 const form = new FormData();
 form.append("department_code", deptCode);
 form.append("dry_run", "false");
@@ -68,8 +68,8 @@ const sameTime = await add({ section_id: S2.id, course_id: otherCourse, day_of_w
 const second = await add({ section_id: A.section_id, course_id: A.course_id, day_of_week: "Thursday", start_time: "17:00", end_time: "17:50" }, "a second session");
 // Also Thursday 17:00, another section: A would land where its own section has the second session.
 const clashing = await add({ section_id: S3.id, course_id: otherCourse, day_of_week: "Thursday", start_time: "17:00", end_time: "17:50" }, "a clashing target");
-// Saturday 18:00, nobody there; S3 is free at A's time: no clash either way.
-const free = await add({ section_id: S3.id, course_id: otherCourse, day_of_week: "Saturday", start_time: "18:00", end_time: "18:50" }, "a clash-free target");
+// Friday 16:00, nobody there; S3 is free at A's time: no clash either way.
+const free = await add({ section_id: S3.id, course_id: otherCourse, day_of_week: "Friday", start_time: "16:00", end_time: "16:50" }, "a clash-free target");
 
 console.log("1. The server's verdicts (before any request is pending)");
 const ask = (target) => api("POST", "/api/swap-requests", teacher.token, { entry_id: A.id, target_entry_id: target.id });
@@ -105,7 +105,7 @@ $(d, "swapTarget").value = String(free.id);
 $(d, "swapTarget").dispatchEvent(new w.Event("change"));
 check($(d, "swapMsg").textContent.trim() === "", "choosing another pair clears the old clashes");
 check(!$(d, "swapSubmit").disabled, "  and Send is on");
-check(/moves to Saturday 18:00–18:50/.test($(d, "swapPreview").textContent), "  the preview says where it goes: " + $(d, "swapPreview").textContent);
+check(/moves to Friday 16:00–16:50/.test($(d, "swapPreview").textContent), "  the preview says where it goes: " + $(d, "swapPreview").textContent);
 
 console.log("3. The clash-free pair is accepted by the server");
 submit(w, $(d, "swapForm"));
