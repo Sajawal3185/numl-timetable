@@ -18,6 +18,7 @@ use App\Services\TimetableImport\TimetableRow;
 use App\Support\DayTime;
 use App\Support\DryRun;
 use App\Support\OwnSection;
+use App\Support\Programs;
 use App\Support\Roles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -77,6 +78,10 @@ class TimetableController extends Controller
                 abort(403, "You can only view your own department's timetable");
             }
             $q['department_id'] = (int) $ownDepartmentId;
+            // and a coordinator only their own program (point 12): SE's coordinator BSSE
+            if ($program = Programs::forCoordinator($request->user())) {
+                $query->whereIn('section_id', Programs::sectionIds((int) $ownDepartmentId, $program));
+            }
         }
 
         OwnSection::limit($query, $request->user(), $q['section_id'] ?? null);

@@ -16,6 +16,7 @@ use App\Services\Notifier;
 use App\Services\SchedulerRules;
 use App\Support\DayTime;
 use App\Support\Fmt;
+use App\Support\Programs;
 use App\Support\Roles;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -173,6 +174,11 @@ class TimetableEntryController extends Controller
         $departmentId = Section::whereKey($sectionId)->value('department_id');
         if (! Roles::managesDepartment($request->user(), $departmentId)) {
             abort(403, "You can only change your own department's timetable");
+        }
+        // a coordinator adds classes to their own program only (point 12)
+        $program = Programs::forCoordinator($request->user());
+        if ($program && Programs::of(Section::whereKey($sectionId)->value('name')) !== $program) {
+            abort(403, "You can only change the {$program} timetable");
         }
     }
 

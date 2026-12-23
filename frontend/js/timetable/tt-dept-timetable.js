@@ -155,6 +155,10 @@
     let rawSections;
     [rawSections, courses, teachers, rooms, entries, names] = got;
     sections = rawSections.map((s) => Object.assign({}, s, parseSection(s.name)));
+    // A coordinator runs their own program only (Wajiha's point 12): SE's coordinator
+    // BSSE, CS's BSCS. The server sends only those classes and refuses adding to others.
+    const ownProgram = me.role === "coordinator" && dept.code ? "BS" + String(dept.code).toUpperCase() : null;
+    if (ownProgram && sections.some((s) => s.program === ownProgram)) sections = sections.filter((s) => s.program === ownProgram);
     sectionById = new Map(sections.map((s) => [s.id, s]));
     msg("");
     buildFilters(false);

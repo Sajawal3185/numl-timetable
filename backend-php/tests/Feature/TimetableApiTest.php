@@ -128,4 +128,31 @@ class TimetableApiTest extends TestCase
         $this->getJson('/api/timetable?skip=-1')->assertStatus(422);
         $this->assertCount(1, $this->getJson('/api/timetable?limit=1&skip=1')->json());
     }
+    public function test_a_coordinator_sees_and_adds_to_their_own_program_only(): void
+    {
+        // Wajiha's point 12: SE's file also has BSIT sections; SE's coordinator runs BSSE.
+        $bsse = Section::factory()->create(['name' => 'BSSE - B35 V-A-Mor', 'department_id' => $this->dept->id]);
+        $bsit = Section::factory()->create(['name' => 'BSIT - B9 - 3', 'department_id' => $this->dept->id]);
+        $mine = TimetableEntry::factory()->create(['section_id' => $bsse->id, 'day_of_week' => 'Monday']);
+        $theirs = TimetableEntry::factory()->create(['section_id' => $bsit->id, 'day_of_week' => 'Monday']);
+
+        $this->asRole('coordinator', ['department_id' => $this->dept->id]);
+        $ids = array_column($this->getJson('/api/timetable')->assertOk()->json(), 'id');
+        $this->assertContains($mine->id, $ids);
+        $this->assertNotContains($theirs->id, $ids);
+        $this->assertSame([], $this->getJson("/api/timetable?section_id={$bsit->id}")->assertOk()->json());
+        // the class's teacher still sees it (asked by teacher)
+        $this->assertContains($theirs->id, array_column($this->getJson('/api/timetable?teacher_id='.$theirs->teacher_id)->json(), 'id'));
+
+        $body = ['course_id' => $mine->course_id, 'day_of_week' => 'Friday', 'start_time' => '10:00', 'end_time' => '10:50'];
+        $this->postJson('/api/timetable', [...$body, 'section_id' => $bsit->id])->assertForbidden()
+            ->assertExactJson(['detail' => 'You can only change the BSSE timetable']);
+        $this->postJson('/api/timetable', [...$body, 'section_id' => $bsse->id])->assertCreated();
+
+        // an admin and the HOD see the whole department
+        $this->asRole('admin');
+        $this->assertContains($theirs->id, array_column($this->getJson('/api/timetable?department_id='.$this->dept->id)->json(), 'id'));
+        $this->asRole('hod', ['department_id' => $this->dept->id]);
+        $this->assertContains($theirs->id, array_column($this->getJson('/api/timetable')->json(), 'id'));
+    }
 }
