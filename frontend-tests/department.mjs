@@ -143,7 +143,8 @@ console.log("1. The coordinator's department page");
 
   // rooms: there is no Add a room form; change the capacity of the room the upload just made (R-950)
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  check(!$(d, "dpRoomForm") && !/Add a room/.test($(d, "dpRooms").textContent), "no Add a room form for a coordinator");
+  check($(d, "dpRoomForm").hidden, "no Add a room form for a coordinator");
+  check((await api("POST", "/api/rooms", (await login("crd-100302")).token, { name: "SE-LAB-9", capacity: 30 })).status === 403, "  and the server refuses a coordinator's new room");
   await until(() => !!rowOf(d, "dpRoomsTable", "R-950"));
   const lab = rowOf(d, "dpRoomsTable", "R-950");
   check(!!lab && lab.cells[4].textContent === "SE", "the uploaded room is SE's");
