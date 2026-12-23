@@ -203,8 +203,9 @@ class TimetableEditTest extends TestCase
         $put(['start_time' => '10:00', 'end_time' => '09:00'])->assertStatus(422)
             ->assertExactJson(['detail' => 'The end time must be after the start time, both within the day.']);
         $put(['day_of_week' => 'Funday'])->assertStatus(422)->assertExactJson(['detail' => "Unrecognised day: 'Funday'"]);
-        $put(['day_of_week' => 'Sunday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Sunday']);
-        $put(['day_of_week' => 'sun'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Sunday']);
+        $put(['day_of_week' => 'Sunday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
+        $put(['day_of_week' => 'sun'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
+        $put(['day_of_week' => 'Saturday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
         $put(['course_id' => 99999])->assertStatus(422)->assertExactJson(['detail' => 'Course not found']);
         $put(['teacher_id' => 99999])->assertStatus(422)->assertExactJson(['detail' => 'Teacher not found']);
         $put(['room_id' => 99999])->assertStatus(422)->assertExactJson(['detail' => 'Room not found']);

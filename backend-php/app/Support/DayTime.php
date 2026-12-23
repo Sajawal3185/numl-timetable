@@ -15,13 +15,14 @@ final class DayTime
     public const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
     /**
-     * The days classes may be on (decided 13 Dec: no Sunday classes). DAYS keeps
-     * Sunday so "Sun" is still read as a day, and a Sunday row can be refused by
-     * name rather than misread.
+     * The days classes may be on: Monday to Friday (13 Dec: no Sunday classes;
+     * 23 Dec: no Saturday classes either, the campus is closed). DAYS keeps the
+     * weekend so "Sat" and "Sun" are still read as days, and such a row can be
+     * refused by name rather than misread.
      */
-    public const CLASS_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    public const CLASS_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
-    public const NO_CLASSES_ON = 'There are no classes on Sunday';
+    public const NO_CLASSES_ON = 'There are no classes on Saturday or Sunday';
 
     private const TIME_RE = '/(?<!\d)(\d{1,2})\s*[:.]\s*(\d{2})\s*([ap]\.?m\.?)?|(?<!\d)(\d{1,2})\s*([ap]\.?m\.?)/i';
 
