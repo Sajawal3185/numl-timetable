@@ -127,7 +127,12 @@ class HodReadOnlyTest extends TestCase
 
     public function test_the_departments_coordinator_still_changes_a_class(): void
     {
+        // The coordinator adds a class; changing or removing one is an admin's (#17).
         $this->asRole(Roles::COORDINATOR, ['department_id' => $this->se->id]);
+        $this->postJson('/api/timetable', ['section_id' => $this->section->id, 'course_id' => $this->course->id,
+            'day_of_week' => 'Tuesday', 'start_time' => '08:30', 'end_time' => '10:00'])->assertCreated();
+        $this->putJson("/api/timetable/{$this->entry->id}", ['day_of_week' => 'Friday'])->assertForbidden();
+        $this->asRole(Roles::ADMIN);
         $this->putJson("/api/timetable/{$this->entry->id}", ['day_of_week' => 'Friday'])->assertOk();
         $this->assertSame('Friday', $this->entry->fresh()->day_of_week);
     }
@@ -166,14 +171,16 @@ class HodReadOnlyTest extends TestCase
 
     #[DataProvider('hods')]
     public function test_hod_cannot_upload_any_department_list(string $dept): void
-    {
+       {
         $this->asHod($dept);
         $before = $this->snapshot();
         $files = ['teachers' => "Name,Email\nMr. New,new@numl.edu.pk\n", 'courses' => "Code,Title\nSE-999,New\n",
             'sections' => "Section,Students\nBSSE-5A,45\n", 'rooms' => "Room,Capacity\nR-500,40\n"];
-        foreach ($files as $kind => $csv) {
-            $this->denied($this->post("/api/departments/{$this->se->id}/import/$kind",
-                ['dry_run' => 'false', 'file' => UploadedFile::fake()->createWithContent('list.csv', $csv)], ['Accept' => 'application/json']));
+        foreach ([$this->se->id, $this->cs->id] as $departmentId) {
+            foreach ($files as $kind => $csv) {
+                $this->denied($this->post("/api/departments/$departmentId/import/$kind",
+                    ['dry_run' => 'false', 'file' => UploadedFile::fake()->createWithContent('list.csv', $csv)], ['Accept' => 'application/json']));
+            }
         }
         $this->assertSame($before, $this->snapshot());
     }

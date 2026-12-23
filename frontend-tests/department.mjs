@@ -63,7 +63,6 @@ console.log("1. The coordinator's department page");
   const labels = [...d.querySelectorAll("nav a")].map((a) => a.textContent);
   check(labels.includes("Department"), "the nav has Department");
 
-  // the name cell also holds a "Rename" button (9508411): read the name alone
   const names = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent.replace(/Rename$/, ""));
   check(names[0] === "Mr. Kamran Shah" && names.includes("Ms. Sara Khan") && names.includes("Ms. New Teacher"),
     "staff, coordinator first: " + names.join(", "));
@@ -105,12 +104,18 @@ console.log("1. The coordinator's department page");
   // Another file or kind after the check: the check no longer applies.
   chooseFile(w, d, "other.csv", "Section,Semester,Students\nBSSE-9Z,9,10\n");
   check($(d, "dpSave").disabled && !$(d, "dpReportCard"), "a new file closes Save and clears the report");
+  check(/Check file again/.test(text(d, "dpUploadMsg")), "a new file asks for Check file again: " + text(d, "dpUploadMsg"));
   chooseFile(w, d, "sections.csv", "Section,Semester,Students\nBSSE-9A,9,41\nBSSE-9B,9,0\n");
   submit(w, $(d, "dpUploadForm"));
   await until(() => !$(d, "dpSave").disabled);
   $(d, "dpKind").value = "courses";
   $(d, "dpKind").dispatchEvent(new w.Event("change"));
   check($(d, "dpSave").disabled && !$(d, "dpReportCard"), "another kind closes Save too");
+  check(/category changed.*Check file again/.test(text(d, "dpUploadMsg")), "a new category asks for Check file again: " + text(d, "dpUploadMsg"));
+  $(d, "dpSave").disabled = false;   // even if Save were switched on by hand, an unchecked choice is not sent
+  $(d, "dpSave").click();
+  await sleep(300);
+  check(/Check file again/.test(text(d, "dpUploadMsg")) && $(d, "dpSave").disabled, "Save does nothing for a choice that was not checked");
   $(d, "dpKind").value = "sections";
   $(d, "dpKind").dispatchEvent(new w.Event("change"));
   submit(w, $(d, "dpUploadForm"));
@@ -121,6 +126,14 @@ console.log("1. The coordinator's department page");
   const after = (await api("GET", "/api/sections?department_id=" + se.id, admin.token)).data;
   check(after.length === before + 1 && after.some((s) => s.name === "BSSE-9A" && s.student_count === 41), "saved: BSSE-9A, 41 students");
   check($(d, "dpSave").disabled, "Save closes again until the next check");
+
+  // A list picked as the wrong kind: the server refuses it, the page shows why, nothing opens.
+  chooseFile(w, d, "teachers.csv", "Name,Email\nDr. Wrong Pick,wrong.pick@numl.edu.pk\n");
+  submit(w, $(d, "dpUploadForm"));
+  await until(() => /looks like a teachers list, not a sections list/.test(text(d, "dpUploadMsg")));
+  check(/Choose the matching category/.test(text(d, "dpUploadMsg")), "a teachers file picked as Sections is refused with the right kind named: " + text(d, "dpUploadMsg"));   // #26's wording
+  check($(d, "dpSave").disabled && !$(d, "dpReportCard"), "and Save stays closed with no report");
+  check(!$(d, "dpCheck").disabled, "and Check file can be used again");
 
   // the timetable goes to its own endpoint, with SE's code
   $(d, "dpKind").value = "timetable";
@@ -136,25 +149,25 @@ console.log("1. The coordinator's department page");
   const newRoom = (await api("GET", "/api/rooms?search=R-950", admin.token)).data[0];
   check(newRoom && newRoom.department_id === se.id && newRoom.capacity === null, "its new room is SE's, capacity unknown");
 
-  // rooms: add one, then change its capacity in the table
+  // rooms: there is no Add a room form; change the capacity of the room the upload just made (R-950)
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  $(d, "dpRoomName").value = "SE-LAB-9"; $(d, "dpRoomCap").value = "30"; $(d, "dpRoomType").value = "lab";
-  submit(w, $(d, "dpRoomForm"));
-  // A room no class uses yet is listed under "Show N rooms not in the current
-  // timetable" (c6c57fb), folded away: open the fold and find it there.
-  await until(() => !!rowOf(d, "dpRoomsOldTable", "SE-LAB-9"));
-  check(!rowOf(d, "dpRoomsTable", "SE-LAB-9") && !$(d, "dpRoomsOld").hidden, "an unused new room is folded under the timetable's rooms");
-  $(d, "dpRoomsOldToggle").click();
-  check(!$(d, "dpRoomsOldWrap").hidden, "the fold opens");
-  const lab = rowOf(d, "dpRoomsOldTable", "SE-LAB-9");
-  check(!!lab && lab.cells[4].textContent === "SE", "the new room is SE's");
+  check($(d, "dpRoomForm").hidden, "no Add a room form for a coordinator");
+  check((await api("POST", "/api/rooms", (await login("crd-100302")).token, { name: "SE-LAB-9", capacity: 30 })).status === 403, "  and the server refuses a coordinator's new room");
+  await until(() => !!rowOf(d, "dpRoomsTable", "R-950"));
+  const lab = rowOf(d, "dpRoomsTable", "R-950");
+  check(!!lab && newRoom.department_id === se.id, "the uploaded room is listed (SE's)");
+  check(![...$(d, "dpRoomsTable").querySelectorAll("th")].some((th) => th.textContent === "Belongs to"), "no Belongs to column for a coordinator");
   lab.querySelector("input[type=number]").value = "35";
+  buttonIn(lab, "Save").click();   // no building yet: not saved
+  check(/R-950: enter the capacity \(seats\) and the building/.test(text(d, "dpRoomsMsg")), "not saved without the building: " + text(d, "dpRoomsMsg"));
+  check((await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data.find((r) => r.name === "R-950").capacity === null, "  nothing was saved");
+  lab.querySelector("input[type=text]").value = "Block C";
   buttonIn(lab, "Save").click();
-  await until(() => /SE-LAB-9 saved/.test(text(d, "dpRoomsMsg")));
+  await until(() => /R-950 saved/.test(text(d, "dpRoomsMsg")));
   const rooms = (await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data;
-  check(rooms.find((r) => r.name === "SE-LAB-9").capacity === 35, "capacity saved: 35");
-  const shared = rows(d, "dpRoomsTable").find((tr) => tr.cells[4].textContent === "Shared");
-  check(!shared || !shared.querySelector("input"), "shared rooms are read-only for a coordinator");
+  check(rooms.find((r) => r.name === "R-950").capacity === 35, "capacity saved: 35");
+  check(!rows(d, "dpRoomsTable").some((tr) => tr.classList.contains("dp-shared")) &&
+    rows(d, "dpRoomsTable").every((tr) => !!tr.querySelector("input[type=number]")), "a coordinator can change every room's seats, shared ones too");
 
   // events: add, then delete
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Events").click();
@@ -239,7 +252,7 @@ console.log("3. An admin picks the department");
   check(/Department: Computer Science \(CS\)/.test(text(d, "dpTitle")), "switched to CS: " + text(d, "dpTitle"));
   check($(d, "dpSave").disabled && !$(d, "dpReportCard") && text(d, "dpUploadMsg") === "", "Save closed and the SE report gone");
   await until(() => !rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"));
-  const staff = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent);
+  const staff = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent.replace(/Rename$/, ""));
   check(!staff.some((n) => /Ahmed Raza|Kamran Shah|Sara Khan/.test(n)), "no SE staff left in the table: " + staff.join(", "));
   check(!rows(d, "dpRoomsTable").some((tr) => /R-950|SE-LAB-9/.test(tr.cells[0].textContent)), "no SE rooms left");
 }
@@ -340,9 +353,8 @@ console.log("3c. An admin moves rooms between shared and a department, and runs 
   const { w, d, errors } = await open("timetable/department.html?department=" + se.id, "adm-100001", { side: "timetable", wait: 2000 });
   await until(() => rows(d, "dpStaffTable").length > 0);
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  // Lab-2 is used by no class, so it is in the folded table (c6c57fb); a save
-  // redraws both tables, so look it up in either one each time.
-  const room = () => rowOf(d, "dpRoomsTable", "Lab-2") || rowOf(d, "dpRoomsOldTable", "Lab-2");
+  
+  const room = () => rowOf(d, "dpRoomsTable", "Lab-2");   // one table of every room (no folded part)
   await until(() => !!room());
   const lab2 = async () => (await api("GET", "/api/rooms?limit=500", admin.token)).data.find((r) => r.name === "Lab-2");
   check(room().cells[4].textContent === "Shared" && !!room().querySelector("input[type=number]"), "an admin may edit a shared room");
