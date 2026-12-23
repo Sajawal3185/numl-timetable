@@ -131,7 +131,9 @@ class DemoSeedTest extends TestCase
         // free
         $sid = $this->postJson('/api/swap-requests', ['entry_id' => $entry('BSSE-5A', 'Wednesday', '10:00'), 'target_entry_id' => $entry('BSSE-5B', 'Wednesday', '08:30')])
             ->assertCreated()->json('id');
-        $this->asUser($this->user('hod-100301'));
+        $this->asUser($this->user('hod-100301'));   // R34: the HOD no longer decides swaps
+        $this->postJson("/api/swap-requests/$sid/approve")->assertForbidden();
+        $this->asUser($this->user('crd-100302'));
         $this->postJson("/api/swap-requests/$sid/approve")->assertOk()->assertJsonPath('status', 'approved');
     }
 

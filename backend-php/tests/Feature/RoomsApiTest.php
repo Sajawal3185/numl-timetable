@@ -9,6 +9,7 @@ use App\Models\Room;
 use App\Models\Section;
 use App\Models\Teacher;
 use App\Models\TimetableEntry;
+use App\Support\Roles;
 use Carbon\CarbonImmutable;
 use Tests\TestCase;
 
@@ -87,10 +88,10 @@ class RoomsApiTest extends TestCase
             ->assertCreated()->assertJsonPath('department_id', $dept->id)->json('id');
 
         // A new room is an admin's only: a HOD or coordinator uploads a rooms list instead.
-        $this->asRole('hod', ['department_id' => $dept->id]);
+        $this->asRole('hod', ['department_id' => $dept->id]);   // Q7 (web_hod.docx): no rooms for the HOD
         $this->postJson('/api/rooms', ['name' => 'R-11', 'capacity' => 45])->assertForbidden();
-        $this->putJson("/api/rooms/$shared", ['capacity' => 55])->assertForbidden()   // shared: not a HOD's
-            ->assertExactJson(['detail' => "You can only manage your own department's rooms. Shared rooms and other departments' rooms are changed by an admin: ask one."]);
+        $this->putJson("/api/rooms/$shared", ['capacity' => 55])->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);
+        $this->putJson("/api/rooms/$rid", ['capacity' => 55])->assertForbidden()->assertExactJson(['detail' => Roles::DENIED]);   // not even their own
         $this->asRole('coordinator', ['department_id' => $dept->id]);
         $this->postJson('/api/rooms', ['name' => 'R-11', 'capacity' => 45])->assertForbidden();
         // a coordinator changes a shared room's details (Wajiha's point 7), but not who it belongs to
@@ -98,7 +99,7 @@ class RoomsApiTest extends TestCase
             ->assertJsonPath('capacity', 55)->assertJsonPath('department_id', null);
         $this->putJson("/api/rooms/$shared", ['department_id' => $dept->id])->assertForbidden();
         $this->assertNull(Room::find($shared)->department_id);
-        $this->putJson("/api/rooms/$rid", ['capacity' => 55])->assertOk()->assertJsonPath('capacity', 55);   // their own: still changed
+        $this->putJson("/api/rooms/$rid", ['capacity' => 55])->assertOk()->assertJsonPath('capacity', 55);   // a coordinator's own: still changed
         $this->putJson("/api/rooms/$rid", ['name' => 'R-1'])->assertStatus(409);
         $this->putJson("/api/rooms/$rid", ['name' => 'R-10'])->assertOk();   // its own name is fine
         $this->putJson('/api/rooms/999', ['capacity' => 10])->assertNotFound();

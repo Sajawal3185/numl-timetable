@@ -109,16 +109,19 @@ console.log("3. The makeup search works now");
     "an empty result explains itself: " + text(d, "mkMsg"));
 }
 
-console.log("4. A HOD has the tab too; a teacher can't change a count");
+console.log("4. Neither a HOD (Q7, web_hod.docx) nor a teacher changes a count");
 {
   const hod = await open("timetable/department.html?#sections", "hod-100301", { side: "timetable", wait: 2500 });
-  check(!hod.d.getElementById("dpTabSections").hidden && !hod.d.getElementById("dpSections").hidden, "the HOD sees Sections");
+  check(/not available for your role/.test(hod.d.getElementById("ttGate").textContent) && hod.d.getElementById("ttMain").hidden,
+    "the HOD gets the refusal card, no Sections tab");
   const id = (await seSections()).find((s) => s.name === NEW).id;
-  const teacher = await login("tr-100201");
-  const r = await fetch(API + "/api/sections/" + id, { method: "PUT",
-    headers: { Authorization: "Bearer " + teacher.token, Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ student_count: 5 }) });
-  check(r.status === 403, "a teacher's PUT is refused: " + r.status);
+  for (const who of ["hod-100301", "tr-100201"]) {
+    const user = await login(who);
+    const r = await fetch(API + "/api/sections/" + id, { method: "PUT",
+      headers: { Authorization: "Bearer " + user.token, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ student_count: 5 }) });
+    check(r.status === 403, who + "'s PUT is refused: " + r.status);
+  }
 }
 
 done();

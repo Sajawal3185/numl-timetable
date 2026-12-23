@@ -30,8 +30,9 @@
     { href: P.exemptions, label: "Exemption Requests", roles: ["teacher"] },
     { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
     { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
-    { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "hod", "coordinator", "admin"] },
-    { href: P.department, label: "Department", roles: ["hod", "coordinator", "admin"] },
+    // Not the HOD (Q7, web_hod.docx): no rooms, events, sections or uploads.
+    { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "coordinator", "admin"] },
+    { href: P.department, label: "Department", roles: ["coordinator", "admin"] },
     { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
     { href: P.admin, label: "Admin", roles: ["admin"] }
   ];
