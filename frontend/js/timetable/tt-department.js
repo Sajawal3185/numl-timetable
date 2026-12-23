@@ -6,16 +6,15 @@
               GET /api/admin/users?role=&department_id=   the department's staff
               GET /api/teachers?department_id=            its teacher records
               PUT /api/admin/users/{id}  {teacher_id}     link a record (their classes)
-                                         {role: "hod"}    one HOD per department
-                                         {role: "teacher"}   (these two: admins only
-                                                     in the page; a coordinator gets
-                                                     no Make HOD or Back to teacher)
                                          {name}  a corrected name (someone
                                                      signed up as "-1"); the
                                                      server checks it
-                                         {role: "coordinator"}  a coordinator hands
-                                                     over (and is a teacher after);
-                                                     an admin appoints one
+                                         {role}  admins only: one HOD and one
+                                                     coordinator per department.
+                                                     A coordinator sets no role
+                                                     (Q8, web_hod.docx): the HOD
+                                                     appoints the coordinator on
+                                                     Coordinator Management.
      Uploads  POST /api/timetable/import                  the week's classes
               POST /api/departments/{id}/import/{kind}    teachers, courses,
                                                           sections, rooms lists
@@ -57,14 +56,14 @@
   const el = TT.el;
   const $ = (id) => document.getElementById(id);
 
-  const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
+  const me = await TT.init({ allowed: ["coordinator", "admin"] });   // not the HOD since 18 Dec (Q7, web_hod.docx)
   if (!me) return;
 
   const isAdmin = me.role === "admin";
   const runsStaff = me.role === "coordinator" || isAdmin;   // the users screen is theirs
   if (runsStaff && !isAdmin) {
     $("dpStaffHint").textContent = "Teachers join by signing up with their NUML email. Link each one to their " +
-      "teacher record so their classes show up. The department's HOD is set by an admin.";
+      "teacher record so their classes show up. The HOD appoints the coordinator; an admin sets the HOD.";
   }
 
   const TYPE_LABEL = { deadline: "Deadline", event: "Event", holiday: "Holiday", department: "Department activity" };
@@ -81,6 +80,43 @@
     rooms: "Columns: room (its name), plus capacity, type (lab or lecture) and building. A shared room can only be " +
       "given to a department by an admin."
   };
+  /* "Download template": a small CSV per kind, with the column names the
+     backend reads (TimetableParser::HEADER_ALIASES, DepartmentImport::COLUMNS)
+     and example rows. Excel opens it; the example rows are replaced. */
+  const TEMPLATES = {
+    timetable: [
+      ["Section", "Day", "Start", "End", "Course Code", "Course", "Teacher", "Room"],
+      ["BSSE-5A", "Monday", "08:00", "09:30", "SE-311", "Software Design and Architecture", "Dr. Ahmed Raza", "R-101"],
+      ["BSSE-5A", "Monday", "09:30", "11:00", "SE-314", "Database Systems", "Mr. Bilal Ahmed", "R-201"],
+      ["BSSE-5B", "Tuesday", "15:30", "17:00", "SE-315", "Software Requirements Engineering", "Ms. Sara Khan", "R-102"]
+    ],
+    teachers: [
+      ["Name", "Email"],
+      ["Dr. Ahmed Raza", "ahmed.raza@numl.edu.pk"],
+      ["Mr. Bilal Ahmed", "bilal.ahmed@numl.edu.pk"]
+    ],
+    courses: [
+      ["Code", "Title", "Credit Hours", "Lab"],
+      ["SE-311", "Software Design and Architecture", "3", "no"],
+      ["SE-313", "Operating Systems Lab", "1", "yes"]
+    ],
+    sections: [
+      ["Section", "Semester", "Students"],
+      ["BSSE-5A", "5", "45"],
+      ["BSSE-5B", "5", "40"]
+    ],
+    rooms: [
+      ["Room", "Capacity", "Type", "Building"],
+      ["R-101", "50", "lecture", "Block A"],
+      ["Lab-1", "40", "lab", "Block B"]
+    ]
+  };
+
+  function templateCsv(kind) {
+    const cell = (v) => (/[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    return TEMPLATES[kind].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+  }
+
   const LIST_NOTE = " The header can be in any row near the top and the columns in any order; other columns are " +
     "ignored. An empty cell never clears a value.";
 
@@ -231,8 +267,8 @@
     msg("dpStaffMsg", "HOD: " + (hod ? hod.name : "none yet") + " · Coordinator: " + (coordinator ? coordinator.name : "none yet") +
       " · " + (unlinked === 1 ? "1 teacher record is" : unlinked + " teacher records are") + " not linked to an account." +
       // Said here too, not only in the disabled buttons' tooltips, which phones never show.
-      // Only an admin changes a HOD (or a coordinator back to teacher), so only an admin is told how.
-      (isAdmin && (hod || coordinator) ? " One HOD and one coordinator per department: to give the role to someone else, " +
+      (!isAdmin ? " The HOD appoints the coordinator and an admin sets the HOD." :
+        hod || coordinator ? " One HOD and one coordinator per department: to give the role to someone else, " +
         "change the current one back to teacher first." : ""));
     $("dpStaffEmpty").hidden = users.length > 0;
     if (!users.length) return;
@@ -255,28 +291,23 @@
     const actions = el("td", { className: "dp-row-actions" });
     if (u.id === me.id) {
       actions.appendChild(el("span", { className: "dp-you", text: "You" }));
+    } else if (!isAdmin) {
+      // a coordinator sets no role (Q8, web_hod.docx); the server refuses it too
     } else if (u.role === "teacher") {
-      // The HOD is set by an admin only (a coordinator can't turn a HOD back to a teacher either).
-      if (isAdmin) {
-        const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
-        if (hod) {
-          makeHod.disabled = true;
-          makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
-        }
-        actions.appendChild(makeHod);
+      const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
+      if (hod) {
+        makeHod.disabled = true;
+        makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
       }
-      if (me.role === "coordinator") {
-        actions.appendChild(button("Hand over coordinator", () => handOver(u)));
-      } else if (isAdmin) {
-        const make = button("Make coordinator", () => changeUser(u, { role: "coordinator" }, u.name + " is now the coordinator of " + dept.code + "."));
-        if (coordinator) {
-          make.disabled = true;
-          make.title = dept.code + " already has a coordinator (" + coordinator.name + "). Change them back to teacher first.";
-        }
-        actions.appendChild(make);
+      actions.appendChild(makeHod);
+      const make = button("Make coordinator", () => changeUser(u, { role: "coordinator" }, u.name + " is now the coordinator of " + dept.code + "."));
+      if (coordinator) {
+        make.disabled = true;
+        make.title = dept.code + " already has a coordinator (" + coordinator.name + "). Change them back to teacher first.";
       }
-    } else if (isAdmin) {
-      // the HOD or the coordinator, for an admin. A coordinator gets no button on a HOD.
+      actions.appendChild(make);
+    } else {
+      // the HOD or the coordinator, for an admin
       actions.appendChild(button("Back to teacher", () => changeUser(u, { role: "teacher" }, u.name + " is a teacher again.")));
     }
 
@@ -325,27 +356,14 @@
     msg("dpStaffMsg", done, "ok");
   }
 
-  /* A coordinator who makes someone else coordinator is a teacher from then on
-     (one step on the server), so this page is no longer theirs. */
-  async function handOver(u) {
-    if (!window.confirm("Make " + u.name + " the coordinator of " + dept.code + "?\n\n" +
-      "You will become a teacher straight away and can no longer open this page. Only the new " +
-      "coordinator or an admin can make you coordinator again.")) return;
-    msg("dpStaffMsg", "Handing over…");
-    try {
-      await api.request("PUT", "/api/admin/users/" + u.id, { body: { role: "coordinator" } });
-    } catch (err) {
-      fail("dpStaffMsg", err);
-      return;
-    }
-    stop("Done: " + u.name + " is the coordinator of " + dept.code + " now, and you are a teacher. Opening your timetable…");
-    setTimeout(() => window.location.replace(C.START_PAGE.teacher), 2500);
-  }
-
   /* ---- Uploads ------------------------------------------------------------- */
   function showKindHint() {
     const kind = $("dpKind").value;
     $("dpKindHint").textContent = UPLOAD_HINT[kind] + (kind === "timetable" ? "" : LIST_NOTE);
+    const link = $("dpTemplate");
+    link.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\ufeff" + templateCsv(kind));
+    link.download = kind + "-template.csv";
+    link.textContent = "Download " + $("dpKind").selectedOptions[0].textContent.replace(/ \(.*\)$/, "").toLowerCase() + " template";
     $("dpReplaceLabel").hidden = kind !== "timetable";
     if (kind !== "timetable") $("dpReplace").checked = false;
   }
@@ -423,7 +441,13 @@
       TT.clear($("dpReport"));
     }
     const replace = dryRun ? now.replace : checkedFor.replace;
-    if (!dryRun && replace && !window.confirm("Replace " + dept.code + "'s timetable? The " + checkedRemoves +
+    // R8, Q2 (web_hod.docx): a coordinator's timetable upload goes to the department's draft
+    const toDraft = kind === "timetable" && !isAdmin;
+    if (!dryRun && replace && toDraft && !window.confirm("Replace the classes in " + dept.code + "'s draft with the " +
+      "classes in " + file.name + "? The live timetable stays as it is until the HOD approves the draft.")) {
+      return;
+    }
+    if (!dryRun && replace && !toDraft && !window.confirm("Replace " + dept.code + "'s timetable? The " + checkedRemoves +
       " classes now in it are removed (and the swap requests about them), then the " +
       "classes in " + file.name + " are loaded. Teachers and students see the new timetable at once.")) {
       return;
@@ -494,7 +518,9 @@
     } else {
       checkedFile = null;
       checkedFor = null;   // saved: another save needs a new check
-      msg("dpUploadMsg", "Saved " + what + ".", "ok");
+      msg("dpUploadMsg", report.draft_id
+        ? "Saved " + what + " to draft #" + report.draft_id + ". Nothing is live yet: check it on Department Timetable and send it to the HOD."
+        : "Saved " + what + ".", "ok");
       if (kind === "timetable") useCache = null;   // the classes changed: work out again what they use
       if (kind === "rooms" || kind === "timetable") loadRooms();
       if (kind === "sections" || kind === "timetable") loadSections();
@@ -509,9 +535,14 @@
     if (kind === "timetable") {
       lines.push(r.rows_valid + " of " + r.rows_parsed + " classes can be loaded" +
         (r.sheets_read && r.sheets_read.length ? ", from " + r.sheets_read.length + " sheet" + (r.sheets_read.length === 1 ? "" : "s") : "") + ".");
-      if (r.replace && r.dry_run) {
-        lines.push("Replace: saving first removes the " + r.entries_to_remove + " classes now in " + dept.code +
-          "'s timetable, and the swap requests about them. Classes this file doesn't have are gone after that.");
+      if (r.replace && !r.dry_run && !isAdmin) {   // a coordinator's: into the draft (R8)
+        lines.push("Replaced in the draft: " + r.entries_removed + " classes dropped from it. Live is unchanged until the HOD approves.");
+      } else if (r.replace && r.dry_run) {
+        lines.push(isAdmin
+          ? "Replace: saving first removes the " + r.entries_to_remove + " classes now in " + dept.code +
+            "'s timetable, and the swap requests about them. Classes this file doesn't have are gone after that."
+          : "Replace: the draft keeps only this file's classes (the " + r.entries_to_remove + " in it now are dropped from it). " +
+            "Live changes only when the HOD approves the draft; then, as below:");
         // A server that cleans up after a replace lists the sections that go (an older one sends nothing).
         const gone = r.sections_to_remove || [];
         if (gone.length) {
@@ -536,7 +567,8 @@
       }
       if (!r.dry_run) {
         const rooms = r.rooms_created || [];
-        lines.push(r.entries_created + " classes added, " + r.entries_skipped_existing + " were already there. New: " +
+        lines.push(r.entries_created + " classes added" + (r.draft_id ? " to draft #" + r.draft_id : "") + ", " +
+          r.entries_skipped_existing + " were already there. New: " +
           r.sections_created + " sections, " + r.courses_created + " courses, " + r.teachers_created + " teachers, " +
           rooms.length + " rooms" + (rooms.length ? " (" + rooms.join(", ") + ": set their capacity under Rooms)" : "") + ".");
       }

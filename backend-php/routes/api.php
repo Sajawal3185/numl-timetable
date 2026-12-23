@@ -22,14 +22,16 @@ use App\Http\Controllers\Api\SignupController;
 use App\Http\Controllers\Api\SwapController;
 use App\Http\Controllers\Api\TeacherProfileController;
 use App\Http\Controllers\Api\TimetableController;
+use App\Http\Controllers\Api\TimetableDraftController;
 use App\Http\Controllers\Api\TimetableEntryController;
 use App\Services\DepartmentImport;
 use App\Support\Roles;
 use Illuminate\Support\Facades\Route;
 
 // --- admin: the users screen (new in PHP, not in FastAPI) ---------------------
-// Admins; coordinators for their own department's staff (RoleChange).
-Route::prefix('admin')->controller(AdminUserController::class)->middleware('role:'.Roles::ADMIN.','.Roles::COORDINATOR)->group(function () {
+// Admins; coordinators for their own department's staff (names, teacher records);
+// the HOD for their own department's coordinator (teacher <-> coordinator). RoleChange.
+Route::prefix('admin')->controller(AdminUserController::class)->middleware('role:'.Roles::list([Roles::ADMIN, Roles::COORDINATOR, Roles::HOD]))->group(function () {
     Route::get('/users', 'index');
     Route::put('/users/{userId}', 'update')->whereNumber('userId');
 });
@@ -51,7 +53,7 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
 });
 
 // --- department lists from a file (new in PHP) --------------------------------
-// The department's HOD or coordinator, or an admin (checked in the controller).
+// The department's coordinator, or an admin (checked in the controller). Not the HOD (Roles::ADMINS).
 Route::post('/departments/{departmentId}/import/{kind}', [DepartmentDataController::class, 'import'])
     ->whereNumber('departmentId')->whereIn('kind', DepartmentImport::KINDS)
     ->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
@@ -87,6 +89,12 @@ Route::prefix('makeup')->controller(MakeupController::class)->group(function () 
     Route::post('/find-slots', 'findSlots')->middleware('role:'.Roles::list(Roles::STAFF));
     Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::STAFF));
     Route::get('/', 'index')->middleware('jwt');
+    // R37, R38, R53; Q6, Q11 (web_hod.docx, 18 Dec): own makeups are requests the
+    // coordinator decides (the HOD the coordinator's own; MakeupController::canDecide)
+    Route::get('/requests', 'requests')->middleware('role:'.Roles::list(Roles::STAFF));
+    Route::post('/{makeupId}/approve', 'approve')->whereNumber('makeupId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{makeupId}/reject', 'reject')->whereNumber('makeupId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{makeupId}/cancel', 'cancel')->whereNumber('makeupId')->middleware('role:'.Roles::list(Roles::TEACHING));
 });
 
 // --- notifications (routers/notifications.py) --------------------------------
@@ -112,12 +120,17 @@ Route::controller(RoomController::class)->group(function () {
 });
 
 // --- swaps (routers/swaps.py) ------------------------------------------------
+// web_hod.docx R33-R36 and Q4/Q6 (18 Dec): anyone who teaches requests, cancels,
+// and accepts or declines a swap of their class; the coordinator decides, the
+// HOD only a swap the coordinator is part of (SwapService::canDecide).
 Route::prefix('swap-requests')->controller(SwapController::class)->group(function () {
-    Route::post('/', 'store')->middleware('role:'.Roles::TEACHER);
+    Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::TEACHING));
     Route::get('/', 'index')->middleware('role:'.Roles::list(Roles::STAFF));
-    Route::post('/{swapId}/approve', 'approve')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::post('/{swapId}/reject', 'reject')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::ADMINS));
-    Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::TEACHER);
+    Route::post('/{swapId}/accept', 'accept')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
+    Route::post('/{swapId}/decline', 'decline')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
+    Route::post('/{swapId}/approve', 'approve')->whereNumber('swapId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{swapId}/reject', 'reject')->whereNumber('swapId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{swapId}/cancel', 'cancel')->whereNumber('swapId')->middleware('role:'.Roles::list(Roles::TEACHING));
 });
 
 // --- teacher profile ----------------------------------------------------------
@@ -134,11 +147,29 @@ Route::prefix('teacher/profile')
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
 Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);
-// One class by hand (new in PHP): the department's HOD or coordinator, or an admin (checked in the controller).
+// One class by hand, live (new in PHP): an admin. A coordinator gets 403 naming the draft (R8, Q2;
+// checked in the controller, so the message is that one). Not the HOD.
 Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::list(Roles::ADMINS))->group(function () {
     Route::post('/timetable', 'store');
     Route::put('/timetable/{entryId}', 'update')->whereNumber('entryId');
     Route::delete('/timetable/{entryId}', 'destroy')->whereNumber('entryId');
+});
+// Timetable drafts (web_hod.docx R5, R8-R22; Q2, Q3, Q5): the coordinator changes and sends,
+// the department's HOD (or an admin) approves or rejects. Teachers and students: none (R22).
+Route::prefix('timetable-drafts')->controller(TimetableDraftController::class)->group(function () {
+    $readers = 'role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]);
+    $editors = 'role:'.Roles::list([Roles::COORDINATOR, Roles::ADMIN]);   // R5: not the HOD
+    $deciders = 'role:'.Roles::list([Roles::HOD, Roles::ADMIN]);          // R19: not the coordinator
+    Route::get('/', 'index')->middleware($readers);
+    Route::get('/{draftId}', 'show')->whereNumber('draftId')->middleware($readers);
+    Route::post('/', 'store')->middleware($editors);
+    Route::post('/{draftId}/entries', 'addEntry')->whereNumber('draftId')->middleware($editors);
+    Route::put('/{draftId}/entries/{entryId}', 'updateEntry')->whereNumber(['draftId', 'entryId'])->middleware($editors);
+    Route::delete('/{draftId}/entries/{entryId}', 'removeEntry')->whereNumber(['draftId', 'entryId'])->middleware($editors);
+    Route::post('/{draftId}/submit', 'submit')->whereNumber('draftId')->middleware($editors);
+    Route::post('/{draftId}/discard', 'discard')->whereNumber('draftId')->middleware($editors);
+    Route::post('/{draftId}/approve', 'approve')->whereNumber('draftId')->middleware($deciders);
+    Route::post('/{draftId}/reject', 'reject')->whereNumber('draftId')->middleware($deciders);
 });
 
 // --- teacher exemption requests ----------------------------------------------

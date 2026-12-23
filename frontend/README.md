@@ -90,13 +90,15 @@ Timetable** with the same token (`TTApi.studentToArchive`): no second login.
 | `timetable-login.html` | handed to the Archive | public | public | public | public |
 | `signup.html` (teachers; code by email) | pointed to the Archive's | public | public | public | public |
 | `forgot-password.html` (code by email; staff with an email) | Archive's own page | public | public | public | public |
-| `timetable.html` (week, Mon to Sun) | handed to the Archive | start | yes | yes | no |
-| `swaps.html` (request a swap) | no | yes | no (API is teacher-only) | no (same) | no |
-| `swap-approvals.html` (approve/reject, own department) | no | no | start | yes | yes |
-| `makeup.html` (find slots, book) | no | yes | yes | yes | no |
-| `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | yes | yes | yes |
-| `department.html` (My Department: staff, uploads, rooms, sections' student counts, events) | no | no | yes, without Staff | start | yes, any department |
-| `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | yes | yes | yes, any department |
+| `timetable.html` (week, Mon to Sun) | handed to the Archive | start | start: "HOD Dashboard", their week under four counts: weekly classes, department teachers, pending timetables, unread notifications (R29-R31, image 6) | yes | no |
+| `swaps.html` (request a swap; accept or decline one asked of you, R52) | no | yes | yes (R33, R40) | yes (Q6) | no |
+| `swap-approvals.html` ("Approvals": swaps once the other teacher accepted, and makeup requests, R53) | no | no | yes; only the coordinator's own swaps and makeups (Q6) | yes | yes |
+| `makeup.html` (find slots; ask for one: a request the coordinator approves, Q11; the HOD approves the coordinator's own, Q6) | no | yes | yes (R37) | yes | no |
+| `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | no (Q7, 18 Dec) | yes | yes |
+| `department.html` (My Department: staff, uploads, rooms, sections' student counts, events; role buttons for admins only, Q8) | no | no | no (Q7, 18 Dec: the HOD writes no department data) | start | yes, any department |
+| `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | view only (R2-R4), any department from the picker (R7, Q10) | yes, in a draft the HOD approves (R8, R50: start, change, send, discard; the HOD's note when rejected) | yes, live, any department (Q5) |
+| `timetable-review.html` (the coordinator's draft: the week with added and changed classes marked, what it removes; approve, or reject with a note; R49; PHP backend) | no | no | yes, own department (R11-R20) | no | yes, any department (Q5) |
+| `coordinator-management.html` (the department's teachers and coordinator; appoint or remove the coordinator; PHP backend) | no | no | yes (R23-R28) | no | no (My Department's Staff tab) |
 | `admin.html` (link to backend `/docs`) | no | no | no | no | start |
 
 Every page calls `TT.init({ allowed: [...] })` (`js/timetable/tt-layout.js`):
@@ -141,9 +143,11 @@ built and demoed before the backend runs. It still behaves like the API:
 | admin | `adm-100001` | `adminpass1` | |
 
 Try: as `tr-100201`, swap *Mon 08:30 SE-311* with *Mon 10:00 SE-312* (409:
-teacher clash), then *Wed 10:00 SE-311* with *Wed 08:30 SE-315* (pending). Log
-in as `hod-100301` and approve it; the teacher's week changes and the bell
-shows "approved".
+teacher clash), then *Wed 10:00 SE-311* with *Wed 08:30 SE-315* (pending). With
+the PHP backend, log in as `hod-100301` (that class is hers) and accept it under
+"Requests to you", then as `crd-100302` approve it; the teacher's week changes
+and the bell shows "approved". Mock mode skips the accept step and the
+coordinator approves straight away.
 
 ## Backend gaps the frontend works around
 
@@ -165,11 +169,13 @@ not the docs, and these need backend changes before real mode works:
 5. FastAPI has no `/api/sections` or `/api/teachers` endpoint, so there sections
    and teachers are shown as `Section #id` / `Teacher #id`. The PHP backend has
    both (and mock mode answers them), so names are shown.
-6. `POST /api/swap-requests` is teacher-only, so an HOD cannot request a swap.
+6. (PHP backend, 18 Dec) Anyone who teaches requests swaps: teacher, HOD, coordinator.
 7. A swap exchanges the times of two existing classes; there is no "move to a
    new day/time/room" request.
-8. Swap notifications go to both teachers and both sections' students, not to
-   the HOD who must approve. Booking a makeup sends no notification
+8. Swap notifications (PHP backend, 18 Dec, Q9): a request tells only the other
+   class's teacher, by name; an acceptance or decline tells the requester; a
+   rejection tells the two teachers; an approval the two teachers and both
+   sections' students. Booking a makeup sends no notification
    (`recipients_for_makeup` is never called).
 9. The makeup solver sorts rooms by capacity then name, so a lab can be the
    "recommended" room for a lecture course.

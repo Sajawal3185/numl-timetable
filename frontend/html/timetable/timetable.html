@@ -14,8 +14,8 @@
 
   <header class="page-head">
     <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
-    <h1>My Timetable</h1>
-    <p>Your weekly classes, Monday to Friday. Makeup classes are marked in purple.</p>
+    <h1 id="ttHeading">My Timetable</h1>
+    <p id="ttIntro">Your weekly classes, Monday to Friday. Makeup classes are marked in purple.</p>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -23,6 +23,8 @@
   </div>
 
   <main class="page-body tt-wide" id="ttMain" hidden>
+    <!-- the HOD's counts (web_hod.docx R31, image 6); tt-timetable.js fills them -->
+    <section class="tt-stats" id="ttStats" aria-label="Overview" hidden></section>
     <section class="filters tt-summary">
       <p class="section-description" id="ttSummary">Loading your week…</p>
     </section>
