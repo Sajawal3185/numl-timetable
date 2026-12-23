@@ -39,7 +39,9 @@
   const week = $("ttWeek");
 
   const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  const WEEKDAYS = DAYS.slice(0, 5);   // the week shown: no Saturday or Sunday
+  // The week shown: Monday to Friday, and Saturday when it has a class (the
+  // backend still allows Saturday classes). Never Sunday: the backend refuses it.
+  let WEEKDAYS = DAYS.slice(0, 5);
   const dayIndex = (d) => { const i = DAYS.indexOf(d); return i === -1 ? 99 : i; };
   const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
 
@@ -227,7 +229,8 @@
     .filter((m) => m.status === "scheduled")
     .map((m) => (dateOf(m) ? { ...m, day_of_week: weekdayOf(dateOf(m)) } : m));   // the date decides the column
   const thisWeek = shown.filter((m) => !dateOf(m) || (dateOf(m) >= weekStart && dateOf(m) <= weekEnd));
-  const later = shown.filter((m) => WEEKDAYS.includes(m.day_of_week) && dateOf(m) > weekEnd)
+  if (entries.concat(thisWeek).some((x) => x.day_of_week === "Saturday")) WEEKDAYS = DAYS.slice(0, 6);
+  const later = shown.filter((m) => m.day_of_week !== "Sunday" && dateOf(m) > weekEnd)
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.start_time).localeCompare(String(b.start_time)));
 
   // A day name the grid doesn't know would be dropped from it; it isn't counted either.
