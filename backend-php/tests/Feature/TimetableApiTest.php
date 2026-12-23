@@ -76,6 +76,21 @@ class TimetableApiTest extends TestCase
             ->assertJsonCount(2);
 
         $this->assertNotContains($otherEntry->id, array_column($rows, 'id'));
+        $this->getJson('/api/timetable?department_id=0')->assertOk()->assertJsonCount(2);   // 0: no filter, own department
+    }
+
+    public function test_a_hods_own_classes_in_another_department_still_show(): void
+    {
+        $otherDepartment = Department::factory()->create(['code' => 'CS']);
+        $otherSection = Section::factory()->create(['department_id' => $otherDepartment->id]);
+        $teaches = TimetableEntry::factory()->create(['section_id' => $otherSection->id, 'day_of_week' => 'Tuesday']);
+        $this->asRole('hod', ['department_id' => $this->dept->id]);
+
+        // My Timetable, the makeup page and swaps ask by teacher: every class of theirs comes back
+        $ids = array_column($this->getJson('/api/timetable?teacher_id='.$teaches->teacher_id)->assertOk()->json(), 'id');
+        $this->assertContains($teaches->id, $ids);
+        // browsing the department still shows only their own
+        $this->assertNotContains($teaches->id, array_column($this->getJson('/api/timetable')->json(), 'id'));
     }
 
     public function test_teacher_and_section_filters_for_the_personal_timetable(): void
