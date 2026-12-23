@@ -324,7 +324,8 @@ console.log("6. A coordinator gets the department pages");
   const labels = [...c.d.querySelectorAll("nav a")].map((a) => a.textContent);
   check(c.d.getElementById("ttGate").hidden, "the coordinator may open Swap Approvals");
   // Q6 (web_hod.docx, 18 Dec): coordinators teach, so they ask for swaps too
-  check(["My Timetable", "Swap Requests", "Swap Approvals", "Makeup Classes"].every((l) => labels.includes(l)),
+  // R53: the page holds makeup requests too, so its link says "Approvals"
+  check(["My Timetable", "Swap Requests", "Approvals", "Makeup Classes"].every((l) => labels.includes(l)),
     "nav: " + labels.join(", "));
   check(/Coordinator/.test(c.d.body.textContent) && /in your department/.test(text(c.d, "apprSummary")), "labelled Coordinator, department summary");
   // The Archive answers 403 to staff (#140): only an admin's logo leads there.

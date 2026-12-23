@@ -88,6 +88,12 @@ Route::prefix('makeup')->controller(MakeupController::class)->group(function () 
     Route::post('/find-slots', 'findSlots')->middleware('role:'.Roles::list(Roles::STAFF));
     Route::post('/', 'store')->middleware('role:'.Roles::list(Roles::STAFF));
     Route::get('/', 'index')->middleware('jwt');
+    // R37, R38, R53; Q6, Q11 (web_hod.docx, 18 Dec): own makeups are requests the
+    // coordinator decides (the HOD the coordinator's own; MakeupController::canDecide)
+    Route::get('/requests', 'requests')->middleware('role:'.Roles::list(Roles::STAFF));
+    Route::post('/{makeupId}/approve', 'approve')->whereNumber('makeupId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{makeupId}/reject', 'reject')->whereNumber('makeupId')->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
+    Route::post('/{makeupId}/cancel', 'cancel')->whereNumber('makeupId')->middleware('role:'.Roles::list(Roles::TEACHING));
 });
 
 // --- notifications (routers/notifications.py) --------------------------------

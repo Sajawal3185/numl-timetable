@@ -1,7 +1,7 @@
 
 /* ==========================================================================
-   tt-approvals.js - swap-approvals.html: swap approvals + teacher exemption
-   approvals. Roles: coordinator, HOD, admin.
+   tt-approvals.js - swap-approvals.html: swap, makeup and teacher
+   exemption approvals. Roles: coordinator, HOD, admin.
 
    Swaps: GET /api/swap-requests?scope=to_decide, the pending requests this
    person may decide (SwapService::canDecide):
@@ -11,6 +11,10 @@
      admin       -> all pending requests
    A request still waiting for the other class's teacher (stage
    awaiting_teacher, R35) can be rejected but not approved yet (Q4c).
+
+   Makeup requests (R53; Q6, Q11): GET /api/makeup/requests?scope=to_decide,
+   POST /api/makeup/{id}/approve | /reject {note}. The coordinator decides a
+   teacher's (and the HOD's), the HOD the coordinator's own, an admin any.
    ========================================================================== */
 
 (async function () {
@@ -429,9 +433,73 @@
     return;
   }
 
+  /* ---- Makeup requests (R53) ------------------------------------------ */
+  const mkList = document.getElementById("mkReqList");
+  const mkEmpty = document.getElementById("mkReqEmpty");
+  const mkMsg = document.getElementById("mkReqMsg");
+
+  async function decideMakeup(m, card, approve) {
+    const msg = card.querySelector(".form-msg");
+    const note = card.querySelector("input").value.trim();
+    if (!approve && !note) {
+      TT.showMsg(msg, "Write a note explaining the rejection first.", "error");
+      card.querySelector("input").focus();
+      return;
+    }
+    card.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try {
+      await window.TTApi.request("POST", "/api/makeup/" + m.id + (approve ? "/approve" : "/reject"),
+        approve ? {} : { body: { note } });
+      card.querySelector(".actions").remove();
+      card.querySelector("input").remove();
+      card.querySelector(".tt-note-field").remove();
+      TT.showMsg(msg, approve ? "Approved. The teacher and the section's students have been told."
+        : "Rejected. The teacher has been told.", "ok");
+    } catch (err) {
+      TT.showError(msg, err);   // 409: taken meanwhile, or already decided
+      card.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  function makeupCard(m) {
+    const noteId = "mk-note-" + m.id;
+    const approveBtn = TT.el("button", { className: "btn solid", text: "Approve", attrs: { type: "button" } });
+    const rejectBtn = TT.el("button", { className: "btn dark", text: "Reject", attrs: { type: "button" } });
+    const card = TT.el("article", { className: "paper-card" }, [
+      TT.el("span", { className: "tt-status pending", text: "Requested" }),
+      TT.el("h3", { text: names.courseLabel(m.course_id) + " · " + names.teacherLabel(m.teacher_id) }),
+      TT.el("p", { text: m.day_of_week + " " + TT.hhmm(m.start_time) + "–" + TT.hhmm(m.end_time) + (m.class_date ? " · " + m.class_date : "") }),
+      TT.el("p", { text: names.sectionLabel(m.section_id) + " · Room " + names.roomLabel(m.room_id) }),
+      m.reason ? TT.el("p", { text: "Reason: " + m.reason }) : null,
+      TT.el("label", { className: "tt-note-field", text: "Note", attrs: { for: noteId } }),
+      TT.el("input", { attrs: { type: "text", id: noteId, maxlength: "500", placeholder: "Note (required to reject)" } }),
+      TT.el("div", { className: "actions" }, [approveBtn, rejectBtn]),
+      TT.el("p", { className: "form-msg", attrs: { role: "alert" } })
+    ]);
+    approveBtn.addEventListener("click", () => decideMakeup(m, card, true));
+    rejectBtn.addEventListener("click", () => decideMakeup(m, card, false));
+    return card;
+  }
+
+  async function loadMakeups() {
+    if (window.TTApi.isMock) {   // Q13: mock mode books makeups at once, nothing to decide
+      mkEmpty.hidden = false;
+      return;
+    }
+    try {
+      const rows = await window.TTApi.request("GET", "/api/makeup/requests", { query: { scope: "to_decide" } });
+      TT.clear(mkList);
+      rows.forEach((m) => mkList.appendChild(makeupCard(m)));
+      mkEmpty.hidden = rows.length > 0;
+      TT.showMsg(mkMsg, "");
+    } catch (err) {
+      TT.showError(mkMsg, err);
+    }
+  }
+
   document.getElementById("apprReload").addEventListener("click", async () => {
-    await load();
+    await Promise.all([load(), loadMakeups()]);
   });
 
-  await load();
+  await Promise.all([load(), loadMakeups()]);
 })();

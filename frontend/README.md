@@ -92,8 +92,8 @@ Timetable** with the same token (`TTApi.studentToArchive`): no second login.
 | `forgot-password.html` (code by email; staff with an email) | Archive's own page | public | public | public | public |
 | `timetable.html` (week, Mon to Sun) | handed to the Archive | start | yes | yes | no |
 | `swaps.html` (request a swap; accept or decline one asked of you, R52) | no | yes | yes (R33, R40) | yes (Q6) | no |
-| `swap-approvals.html` (approve/reject once the other teacher accepted) | no | no | start; only swaps the coordinator is part of (Q6) | yes | yes |
-| `makeup.html` (find slots, book) | no | yes | yes | yes | no |
+| `swap-approvals.html` ("Approvals": swaps once the other teacher accepted, and makeup requests, R53) | no | no | start; only the coordinator's own swaps and makeups (Q6) | yes | yes |
+| `makeup.html` (find slots; ask for one: a request the coordinator approves, Q11; the HOD approves the coordinator's own, Q6) | no | yes | yes (R37) | yes | no |
 | `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | no (Q7, 18 Dec) | yes | yes |
 | `department.html` (My Department: staff, uploads, rooms, sections' student counts, events; role buttons for admins only, Q8) | no | no | no (Q7, 18 Dec: the HOD writes no department data) | start | yes, any department |
 | `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | view only (R2-R4) | yes | yes, any department |
