@@ -201,22 +201,45 @@ final class DepartmentImport
      */
     private function findHeader(array $cells): array
     {
+        return self::locateHeader($this->kind, $cells);
+    }
+
+    private static function locateHeader(string $kind, array $cells): array
+    {
         $best = [null, null];
         foreach (array_slice($cells, 0, self::HEADER_SEARCH_ROWS) as $r => $row) {
             $map = [];
             foreach ($row as $c => $text) {
                 $name = trim(preg_replace('/[\s._:]+/', ' ', mb_strtolower((string) $text)));
-                foreach (self::COLUMNS[$this->kind] as $column => $aliases) {
+                foreach (self::COLUMNS[$kind] as $column => $aliases) {
                     if (! isset($map[$column]) && in_array($name, $aliases, true)) {
                         $map[$column] = $c;
                         break;
                     }
                 }
             }
-            if (array_diff(self::REQUIRED[$this->kind], array_keys($map)) === []
+            if (array_diff(self::REQUIRED[$kind], array_keys($map)) === []
                 && ($best[0] === null || count($map) > count($best[0]))) {
                 $best = [$map, $r];
             }
+        }
+
+        return $best;
+    }
+
+    /**
+     * How well a file fits a kind: the most columns of that kind that one header row
+     * names, in any sheet; 0 when no sheet has a header with the columns the kind needs.
+     * UploadCategory uses it to tell a Teachers file from a Courses file.
+     *
+     * @param  list<Sheet>  $sheets
+     */
+    public static function headerScore(string $kind, array $sheets): int
+    {
+        $best = 0;
+        foreach ($sheets as $sheet) {
+            [$map] = self::locateHeader($kind, $sheet->cells);
+            $best = max($best, $map === null ? 0 : count($map));
         }
 
         return $best;

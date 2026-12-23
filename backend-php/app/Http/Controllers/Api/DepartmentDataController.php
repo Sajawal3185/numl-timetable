@@ -6,6 +6,7 @@ use App\Exceptions\UnreadableFile;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Services\DepartmentImport;
+use App\Services\UploadCategory;
 use App\Services\TimetableImport\SheetReader;
 use App\Support\DryRun;
 use App\Support\Roles;
@@ -61,6 +62,9 @@ class DepartmentDataController extends Controller
             Log::warning('Import: file not readable', ['file' => $originalName, 'error' => $e->getMessage()]);
             abort(400, SheetReader::UNREADABLE);
         }
+
+        // The page checks this too, but a request can skip the page: a file of another category stops here.
+        UploadCategory::assertMatches($kind, $sheets, $department->code);
 
         return response()->json(DepartmentImport::run($kind, $department, $sheets, $request->user(), $dryRun));
     }
