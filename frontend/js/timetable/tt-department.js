@@ -57,7 +57,7 @@
   const el = TT.el;
   const $ = (id) => document.getElementById(id);
 
-  const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
+  const me = await TT.init({ allowed: ["coordinator", "admin"] });   // not the HOD since 18 Dec (Q7, web_hod.docx)
   if (!me) return;
 
   const isAdmin = me.role === "admin";
@@ -81,6 +81,43 @@
     rooms: "Columns: room (its name), plus capacity, type (lab or lecture) and building. A shared room can only be " +
       "given to a department by an admin."
   };
+  /* "Download template": a small CSV per kind, with the column names the
+     backend reads (TimetableParser::HEADER_ALIASES, DepartmentImport::COLUMNS)
+     and example rows. Excel opens it; the example rows are replaced. */
+  const TEMPLATES = {
+    timetable: [
+      ["Section", "Day", "Start", "End", "Course Code", "Course", "Teacher", "Room"],
+      ["BSSE-5A", "Monday", "08:00", "09:30", "SE-311", "Software Design and Architecture", "Dr. Ahmed Raza", "R-101"],
+      ["BSSE-5A", "Monday", "09:30", "11:00", "SE-314", "Database Systems", "Mr. Bilal Ahmed", "R-201"],
+      ["BSSE-5B", "Tuesday", "15:30", "17:00", "SE-315", "Software Requirements Engineering", "Ms. Sara Khan", "R-102"]
+    ],
+    teachers: [
+      ["Name", "Email"],
+      ["Dr. Ahmed Raza", "ahmed.raza@numl.edu.pk"],
+      ["Mr. Bilal Ahmed", "bilal.ahmed@numl.edu.pk"]
+    ],
+    courses: [
+      ["Code", "Title", "Credit Hours", "Lab"],
+      ["SE-311", "Software Design and Architecture", "3", "no"],
+      ["SE-313", "Operating Systems Lab", "1", "yes"]
+    ],
+    sections: [
+      ["Section", "Semester", "Students"],
+      ["BSSE-5A", "5", "45"],
+      ["BSSE-5B", "5", "40"]
+    ],
+    rooms: [
+      ["Room", "Capacity", "Type", "Building"],
+      ["R-101", "50", "lecture", "Block A"],
+      ["Lab-1", "40", "lab", "Block B"]
+    ]
+  };
+
+  function templateCsv(kind) {
+    const cell = (v) => (/[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
+    return TEMPLATES[kind].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+  }
+
   const LIST_NOTE = " The header can be in any row near the top and the columns in any order; other columns are " +
     "ignored. An empty cell never clears a value.";
 
@@ -346,6 +383,10 @@
   function showKindHint() {
     const kind = $("dpKind").value;
     $("dpKindHint").textContent = UPLOAD_HINT[kind] + (kind === "timetable" ? "" : LIST_NOTE);
+    const link = $("dpTemplate");
+    link.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\ufeff" + templateCsv(kind));
+    link.download = kind + "-template.csv";
+    link.textContent = "Download " + $("dpKind").selectedOptions[0].textContent.replace(/ \(.*\)$/, "").toLowerCase() + " template";
     $("dpReplaceLabel").hidden = kind !== "timetable";
     if (kind !== "timetable") $("dpReplace").checked = false;
   }

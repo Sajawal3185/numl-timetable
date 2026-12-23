@@ -157,12 +157,15 @@ class SwapsApiTest extends TestCase
 
     // ------------------------------------------------------------ approve
 
-    public function test_hod_of_same_department_approves_and_times_are_exchanged(): void
+    public function test_coordinator_of_same_department_approves_and_times_are_exchanged(): void
     {
         $sid = $this->create()->json('id');
+        // R34 (web_hod.docx): the HOD is not a swap approver any more.
+        $this->as('hod')->postJson("/api/swap-requests/$sid/approve", ['note' => 'ok'])->assertForbidden();
+        $this->assertSame('pending', SwapRequest::find($sid)->status);
 
-        $r = $this->as('hod')->postJson("/api/swap-requests/$sid/approve", ['note' => 'ok'])->assertOk();
-        $this->assertSame(['approved', $this->users['hod']->id, 'ok'], [$r->json('status'), $r->json('decided_by'), $r->json('decision_note')]);
+        $r = $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve", ['note' => 'ok'])->assertOk();
+        $this->assertSame(['approved', $this->users['coordinator']->id, 'ok'], [$r->json('status'), $r->json('decided_by'), $r->json('decision_note')]);
         $this->assertNotNull($r->json('decided_at'));
 
         $a = $this->e['e1']->fresh();
@@ -174,7 +177,7 @@ class SwapsApiTest extends TestCase
         $this->assertNotSame($a->room_id, $b->room_id);
         $this->assertSame(3, Notification::where('type', 'swap_approved')->count());
         // cannot be decided twice
-        $this->as('hod')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409)
+        $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409)
             ->assertExactJson(['detail' => 'Swap request is already approved']);
     }
 
@@ -183,10 +186,11 @@ class SwapsApiTest extends TestCase
         $sid = $this->create()->json('id');
 
         $this->as('teacher')->postJson("/api/swap-requests/$sid/approve")->assertForbidden();   // role
-        $this->as('hod_cs')->postJson("/api/swap-requests/$sid/approve")->assertForbidden()     // other department
+        $this->as('coordinator_cs')->postJson("/api/swap-requests/$sid/approve")->assertForbidden()     // other department
             ->assertExactJson(['detail' => 'You may not decide this swap request']);
-        $this->as('hod')->postJson('/api/swap-requests/999/approve')->assertNotFound()
+        $this->as('coordinator')->postJson('/api/swap-requests/999/approve')->assertNotFound()
             ->assertExactJson(['detail' => 'Swap request not found']);
+        $this->as('hod')->postJson("/api/swap-requests/$sid/approve")->assertForbidden();      // R34: not the HOD
         $this->assertSame('Monday', $this->e['e1']->fresh()->day_of_week);                       // untouched
         $this->as('admin')->postJson("/api/swap-requests/$sid/approve")->assertOk();             // admin: any department
     }
@@ -217,9 +221,9 @@ class SwapsApiTest extends TestCase
         // R-2 becomes busy on Monday 09-10, so e3 can no longer move into e1's slot.
         $this->entry($this->secB, $this->c2, $this->t2, $this->r2, 'Monday', 9, 10);
 
-        $r = $this->as('hod')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);
+        $r = $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);
         $this->assertContains('room', array_column($r->json('detail.conflicts'), 'type'));
-        $this->assertSame('pending', $this->as('hod')->getJson('/api/swap-requests')->json('0.status'));
+        $this->assertSame('pending', $this->as('coordinator')->getJson('/api/swap-requests')->json('0.status'));
         $this->assertSame('Monday', $this->e['e1']->fresh()->day_of_week);
         $this->assertSame(0, Notification::where('type', 'swap_approved')->count());   // rolled back too
     }
@@ -230,14 +234,15 @@ class SwapsApiTest extends TestCase
     {
         $sid = $this->create()->json('id');
 
-        $this->as('hod')->postJson("/api/swap-requests/$sid/reject", [])->assertStatus(422);
-        $this->as('hod')->postJson("/api/swap-requests/$sid/reject", ['note' => '   '])->assertStatus(422);
-        $this->as('hod_cs')->postJson("/api/swap-requests/$sid/reject", ['note' => 'no'])->assertForbidden();
-        $r = $this->as('hod')->postJson("/api/swap-requests/$sid/reject", ['note' => '  Room needed '])->assertOk();
+        $this->as('coordinator')->postJson("/api/swap-requests/$sid/reject", [])->assertStatus(422);
+        $this->as('coordinator')->postJson("/api/swap-requests/$sid/reject", ['note' => '   '])->assertStatus(422);
+        $this->as('coordinator_cs')->postJson("/api/swap-requests/$sid/reject", ['note' => 'no'])->assertForbidden();
+        $this->as('hod')->postJson("/api/swap-requests/$sid/reject", ['note' => 'no'])->assertForbidden();   // R34: not the HOD
+        $r = $this->as('coordinator')->postJson("/api/swap-requests/$sid/reject", ['note' => '  Room needed '])->assertOk();
         $this->assertSame(['rejected', 'Room needed'], [$r->json('status'), $r->json('decision_note')]);
         $this->assertSame('Monday', $this->e['e1']->fresh()->day_of_week);
         $this->assertSame(3, Notification::where('type', 'swap_rejected')->count());
-        $this->as('hod')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);   // already rejected
+        $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);   // already rejected
     }
 
     public function test_cancel_is_for_the_requester_while_pending(): void
@@ -249,7 +254,7 @@ class SwapsApiTest extends TestCase
         $this->as('hod')->postJson("/api/swap-requests/$sid/cancel")->assertForbidden();   // role
         $this->as('teacher')->postJson("/api/swap-requests/$sid/cancel")->assertOk()->assertJsonPath('status', 'cancelled');
         $this->as('teacher')->postJson("/api/swap-requests/$sid/cancel")->assertStatus(409);
-        $this->as('hod')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);
+        $this->as('coordinator')->postJson("/api/swap-requests/$sid/approve")->assertStatus(409);
         $this->create()->assertCreated();   // the classes are free again
     }
 
@@ -259,7 +264,7 @@ class SwapsApiTest extends TestCase
     {
         $mine = $this->create()->json('id');                                                   // t1: e1 <-> e3
         $theirs = $this->create(who: 'teacher2', entry: 'e4', target: 'e6')->json('id');       // t2: e4 <-> e6
-        $this->as('hod')->postJson("/api/swap-requests/$theirs/reject", ['note' => 'no'])->assertOk();
+        $this->as('coordinator')->postJson("/api/swap-requests/$theirs/reject", ['note' => 'no'])->assertOk();
 
         $ids = fn (string $who) => array_column($this->as($who)->getJson('/api/swap-requests')->assertOk()->json(), 'id');
         $this->assertSame([$mine], $ids('teacher'));

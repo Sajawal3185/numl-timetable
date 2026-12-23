@@ -89,8 +89,8 @@ class TimetableApiTest extends TestCase
         // My Timetable, the makeup page and swaps ask by teacher: every class of theirs comes back
         $ids = array_column($this->getJson('/api/timetable?teacher_id='.$teaches->teacher_id)->assertOk()->json(), 'id');
         $this->assertContains($teaches->id, $ids);
-        // browsing the department still shows only their own
-        $this->assertNotContains($teaches->id, array_column($this->getJson('/api/timetable')->json(), 'id'));
+        // and a HOD may view any department (read-only, Amna's HOD doc)
+        $this->assertContains($teaches->id, array_column($this->getJson('/api/timetable?department_id='.$otherDepartment->id)->assertOk()->json(), 'id'));
     }
 
     public function test_teacher_and_section_filters_for_the_personal_timetable(): void
