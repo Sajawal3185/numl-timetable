@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Section;
 use App\Models\SwapRequest;
 use App\Models\TimetableEntry;
+use App\Services\TimetableDrafts;
 use App\Services\TimetableImport\DepartmentCleanup;
 use App\Services\TimetableImport\ImportIssue;
 use App\Services\TimetableImport\SheetReader;
@@ -27,6 +28,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
@@ -37,6 +39,11 @@ use Throwable;
  *                               replace=true: the department's current classes go first, and
  *                               afterwards what the new file doesn't use (DepartmentCleanup).
  * One class by hand: TimetableEntryController.
+ *
+ * A coordinator's upload (dry_run=false) goes to the department's draft, which
+ * the HOD approves (web_hod.docx R8, Q2): live is not touched, and replace
+ * empties the draft instead (the clean-up runs when it is approved). An
+ * admin's goes live as before (Q5).
  */
 class TimetableController extends Controller
 {
@@ -63,14 +70,15 @@ class TimetableController extends Controller
 
         $query = TimetableEntry::query();
 
-        // HODs and coordinators browse only their own department's timetable
+        // A coordinator browses only their own department's timetable
         // (Wajiha's coordinator changes, point 11), even when department_id is
         // left out, so a direct API request cannot list another department's week.
         // A teacher's classes (?teacher_id=) are not cut down: a HOD who teaches in
         // another department still sees that class in My Timetable, and the makeup
         // and swap pages still see every class of the teacher (Sajawal's review).
         // department_id=0 means "no filter", as everywhere else here.
-        if (in_array(Roles::of($request->user()), [Roles::HOD, Roles::COORDINATOR], true) && ! ($q['teacher_id'] ?? null)) {
+        // (A HOD is not limited: Amna's HOD doc, R7/Q10, lets them pick any department and view it.)
+        if (Roles::of($request->user()) === Roles::COORDINATOR && ! ($q['teacher_id'] ?? null)) {
             $ownDepartmentId = $request->user()->department_id;
             if ($ownDepartmentId === null) {
                 abort(403, 'Your account is not assigned to a department');
@@ -109,7 +117,7 @@ class TimetableController extends Controller
 
     /**
      * Upload a department timetable (.xlsx, .xls, .csv or .pdf). An admin for any
-     * department; a HOD or coordinator for their own only.
+     * department; a coordinator for their own only. Never the HOD (R1).
      * dry_run=true (the default) only previews: nothing is saved. With
      * dry_run=false the classes are split into sections, courses, teachers and
      * rooms and saved in one transaction (all or nothing).
@@ -139,6 +147,11 @@ class TimetableController extends Controller
         $departmentId = Department::whereRaw('LOWER(code) = ?', [strtolower($code)])->orderBy('id')->value('id');
         if (! Roles::managesDepartment($request->user(), $departmentId)) {
             abort(403, "You can only upload your own department's timetable");
+        }
+        $toDraft = Roles::of($request->user()) !== Roles::ADMIN;   // R8, Q2: a coordinator's
+        $draft = $toDraft ? TimetableDrafts::openDraft((int) $departmentId) : null;
+        if (! $dryRun && $draft?->status === 'pending') {
+            abort(409, "This draft is waiting for the HOD's decision");
         }
         if ($file->getSize() > self::MAX_IMPORT_MB * 1024 * 1024) {
             abort(413, 'File too large (max '.self::MAX_IMPORT_MB.' MB)');
@@ -184,7 +197,7 @@ class TimetableController extends Controller
             'rooms_created' => [],
             'replace' => $replace,
             // with replace: the department's classes (and swap requests on them) that go first
-            'entries_to_remove' => $replace ? self::departmentEntries($departmentId)->count() : 0,
+            'entries_to_remove' => ! $replace ? 0 : ($draft ? $draft->entries()->count() : self::departmentEntries($departmentId)->count()),
             'entries_removed' => 0,
             'swaps_removed' => 0,
             // with replace: the department's sections the file doesn't name, and their students
@@ -199,6 +212,9 @@ class TimetableController extends Controller
         }
 
         $removed = ['entries_removed' => 0, 'swaps_removed' => 0, ...self::NOTHING_CLEANED];
+        if ($toDraft) {
+            return response()->json(self::intoDraft($report, $removed, $good, $code, $replace, (int) $departmentId, $request));
+        }
         try {
             $summary = DB::transaction(function () use ($good, $code, $replace, $departmentId, &$removed) {
                 if ($replace) {
@@ -234,6 +250,43 @@ class TimetableController extends Controller
             'teachers_created' => $summary->teachersCreated,
             'rooms_created' => $summary->roomsCreated,
         ]);
+    }
+
+    /** A coordinator's upload, saved to the department's open draft (started if there is none). */
+    private static function intoDraft(array $report, array $removed, array $good, string $code, bool $replace, int $departmentId, Request $request): array
+    {
+        try {
+            [$summary, $draft] = DB::transaction(function () use ($good, $code, $replace, $departmentId, $request, &$removed) {
+                $draft = TimetableDrafts::forUpload($departmentId, $request->user());
+                if ($replace) {   // the draft keeps only the file's classes; the clean-up waits for the approval
+                    $removed['entries_removed'] = $draft->entries()->delete();
+                    $draft->replaces = true;
+                }
+                $summary = TimetableLoader::load($good, $code, $draft);
+                $draft->touch();
+                $draft->save();
+
+                return [$summary, $draft];
+            });
+        } catch (HttpExceptionInterface $e) {
+            throw $e;   // 409: waiting for the HOD
+        } catch (Throwable $e) {
+            report($e);
+            abort(500, 'Import failed and was rolled back: '.$e->getMessage());
+        }
+        Log::info('Timetable upload saved to a draft', ['department' => $code, 'draft_id' => $draft->id, 'replace' => $replace, 'by' => $request->user()->id]);
+
+        return [
+            ...$report,
+            ...$removed,
+            'draft_id' => $draft->id,
+            'entries_created' => $summary->entriesCreated,
+            'entries_skipped_existing' => $summary->entriesSkippedExisting,
+            'sections_created' => $summary->sectionsCreated,
+            'courses_created' => $summary->coursesCreated,
+            'teachers_created' => $summary->teachersCreated,
+            'rooms_created' => $summary->roomsCreated,
+        ];
     }
 
     /** The classes of every section of the department (none when it doesn't exist yet). */

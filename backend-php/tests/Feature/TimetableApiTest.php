@@ -48,6 +48,28 @@ class TimetableApiTest extends TestCase
         $this->getJson('/api/timetable?day=xyz')->assertStatus(422)->assertExactJson(['detail' => "Unrecognised day: 'xyz'"]);
     }
 
+    /**
+     * R6, R7, Q10 (web_hod.docx): the HOD reads their own department's week
+     * and picks any other department's, read-only (the writes are refused in
+     * HodReadOnlyTest).
+     */
+    public function test_a_hod_reads_their_own_and_another_departments_timetable(): void
+    {
+        $cs = Department::factory()->create(['code' => 'CS']);
+        $csSection = Section::factory()->create(['department_id' => $cs->id]);
+        TimetableEntry::factory()->create(['section_id' => $csSection->id, 'day_of_week' => 'Wednesday']);
+        $this->asRole('hod', ['department_id' => $this->dept->id]);
+
+        $own = $this->getJson("/api/timetable?department_id={$this->dept->id}")->assertOk()->json();
+        $this->assertCount(2, $own);
+        $this->assertSame([$this->section->id], array_values(array_unique(array_column($own, 'section_id'))));
+
+        $other = $this->getJson("/api/timetable?department_id={$cs->id}")->assertOk()->json();
+        $this->assertSame([$csSection->id], array_column($other, 'section_id'));
+        $this->assertSame([$csSection->id], array_column(
+            $this->getJson("/api/sections?department_id={$cs->id}")->assertOk()->json(), 'id'));
+    }
+
     public function test_coordinator_can_only_view_their_own_department_timetable(): void
     {
         $otherDepartment = Department::factory()->create(['code' => 'CS']);
@@ -89,8 +111,8 @@ class TimetableApiTest extends TestCase
         // My Timetable, the makeup page and swaps ask by teacher: every class of theirs comes back
         $ids = array_column($this->getJson('/api/timetable?teacher_id='.$teaches->teacher_id)->assertOk()->json(), 'id');
         $this->assertContains($teaches->id, $ids);
-        // browsing the department still shows only their own
-        $this->assertNotContains($teaches->id, array_column($this->getJson('/api/timetable')->json(), 'id'));
+        // and a HOD may view any department (read-only, Amna's HOD doc)
+        $this->assertContains($teaches->id, array_column($this->getJson('/api/timetable?department_id='.$otherDepartment->id)->assertOk()->json(), 'id'));
     }
 
     public function test_teacher_and_section_filters_for_the_personal_timetable(): void
@@ -144,10 +166,12 @@ class TimetableApiTest extends TestCase
         // the class's teacher still sees it (asked by teacher)
         $this->assertContains($theirs->id, array_column($this->getJson('/api/timetable?teacher_id='.$theirs->teacher_id)->json(), 'id'));
 
+        // a coordinator adds classes in the department's draft (#36), for their own program only
         $body = ['course_id' => $mine->course_id, 'day_of_week' => 'Friday', 'start_time' => '10:00', 'end_time' => '10:50'];
-        $this->postJson('/api/timetable', [...$body, 'section_id' => $bsit->id])->assertForbidden()
+        $draft = $this->postJson('/api/timetable-drafts', ['department_id' => $this->dept->id])->assertCreated()->json('id');
+        $this->postJson("/api/timetable-drafts/$draft/entries", [...$body, 'section_id' => $bsit->id])->assertForbidden()
             ->assertExactJson(['detail' => 'You can only change the BSSE timetable']);
-        $this->postJson('/api/timetable', [...$body, 'section_id' => $bsse->id])->assertCreated();
+        $this->postJson("/api/timetable-drafts/$draft/entries", [...$body, 'section_id' => $bsse->id])->assertCreated();
 
         // an admin and the HOD see the whole department
         $this->asRole('admin');

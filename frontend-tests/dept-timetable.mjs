@@ -2,7 +2,9 @@
 // (html/timetable/dept-timetable.html): SE's coordinator replaces the seeded
 // timetable with a new version, then sees it by program, semester, shift and
 // section, adds, changes and removes a class, and the student's My Timetable in
-// the Archive shows it. Needs the demo seed (SE: BSSE-5A with 7 classes and
+// the Archive shows it. Since web_hod.docx R8 (Q2) the coordinator's upload and
+// changes go to a draft that the HOD approves (here through the API; the page
+// is timetable-review.mjs's); only then are they live. Needs the demo seed (SE: BSSE-5A with 7 classes and
 // BSSE-5B with 5; CS: BSCS-3A with 2) on a fresh database, and the backend's
 // TimetableEntryController and replace=true.
 import { open, check, done, submit, sleep, login, choose, API } from "./lib.mjs";
@@ -31,6 +33,13 @@ const admin = await login("adm-100001");
 const depts = (await api("GET", "/api/departments", admin.token)).data;
 const se = depts.find((x) => x.code === "SE");
 const cs = depts.find((x) => x.code === "CS");
+const sara = await login("hod-100301");
+/* The HOD approves SE's open draft (the API; the Timetable Review page is timetable-review.mjs's). */
+async function hodApproves() {
+  const open = (await api("GET", "/api/timetable-drafts?status=pending", sara.token)).data;
+  const r = await api("POST", "/api/timetable-drafts/" + open[0].id + "/approve", sara.token);
+  check(r.status === 200, "the HOD approves draft #" + open[0].id + ": " + r.status);
+}
 const seClasses = async () => (await api("GET", "/api/timetable?limit=2000&department_id=" + se.id, admin.token)).data;
 const csClasses = async () => (await api("GET", "/api/timetable?limit=2000&department_id=" + cs.id, admin.token)).data;
 
@@ -61,7 +70,8 @@ console.log("1. Replace: a new version of SE's timetable");
   $(d, "dpReplace").dispatchEvent(new w.Event("change"));
   submit(w, $(d, "dpUploadForm"));
   await until(() => !$(d, "dpSave").disabled);
-  check(/saving first removes the 12 classes now in SE's timetable/.test(text(d, "dpReport")), "the check says 12 go: " + text(d, "dpReport").slice(0, 160));
+  // R8: into the draft, which starts as a copy of live's 12
+  check(/the draft keeps only this file's classes \(the 12 in it now are dropped from it\)/.test(text(d, "dpReport")), "the check says 12 go: " + text(d, "dpReport").slice(0, 160));
   check(/Sections not in this file are removed too \(1 section\): BSSE-5B\./.test(text(d, "dpReport")),
     "the check names the section that goes: " + text(d, "dpReport").slice(0, 400));
   check((await seClasses()).length === 12, "a check removes nothing");
@@ -79,17 +89,22 @@ console.log("1. Replace: a new version of SE's timetable");
   w.confirm = (m) => { asked = m; return false; };
   $(d, "dpSave").click();
   await sleep(500);
-  check(/Replace SE's timetable\? The 12 classes now in it are removed/.test(asked), "Save asks first: " + asked.slice(0, 80));
+  check(/^Replace the classes in SE's draft with the classes in se-v2\.csv\? The live timetable stays as it is until the HOD approves/.test(asked), "Save asks first: " + asked.slice(0, 120));
   check((await seClasses()).length === 12 && !$(d, "dpSave").disabled, "No keeps everything, Save stays open");
 
   w.confirm = () => true;
   $(d, "dpSave").click();
   await until(() => /^Saved/.test(text(d, "dpUploadMsg")), 10000);
-  check(/Replaced: 12 old classes removed/.test(text(d, "dpReport")) && /4 classes added/.test(text(d, "dpReport")),
+  check(/to draft #\d+\. Nothing is live yet/.test(text(d, "dpUploadMsg")), "saved to the draft: " + text(d, "dpUploadMsg"));
+  check(/Replaced in the draft: 12 classes dropped/.test(text(d, "dpReport")) && /4 classes added to draft #\d+/.test(text(d, "dpReport")),
     "the report: " + text(d, "dpReport").slice(0, 200));
+  check((await seClasses()).length === 12, "live keeps its 12 until the HOD approves");
+  const coordinator = await login("crd-100302");
+  const draft = (await api("GET", "/api/timetable-drafts?status=open", coordinator.token)).data[0];
+  check((await api("POST", "/api/timetable-drafts/" + draft.id + "/submit", coordinator.token)).status === 200, "the coordinator sends it");
+  await hodApproves();
   const now = await seClasses();
   check(now.length === 4, "SE has the new version's 4 classes: " + now.length);
-  check(/No longer used, so removed: 1 section[,.]/.test(text(d, "dpReport")), "the report says what else went: " + text(d, "dpReport").slice(0, 400));
   const left = (await api("GET", "/api/sections?department_id=" + se.id, admin.token)).data.map((s) => s.name).sort();
   check(left.join() === "BSSE - B33 VII-A-Eve,BSSE - B35 V-A-Mor,BSSE-5A", "SE keeps only the new version's sections: " + left.join());
   check((await csClasses()).length === 2, "CS's classes are untouched");
@@ -133,6 +148,11 @@ console.log("3. Add, change and remove a class");
   const b35 = sections.find((s) => s.name === "BSSE - B35 V-A-Mor");
   const { w, d, errors } = await open("timetable/dept-timetable.html", "crd-100302", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(text(d, "dtSummary")));
+  // R8: live first, read-only; changes go to a draft
+  check($(d, "dtAdd").hidden && !d.querySelector("#dtWeek button"), "live: no Add, Change or Remove");
+  $(d, "dtDraftStart").click();
+  await until(() => /^Draft #\d+ started/.test(text(d, "dtDraftMsg")));
+  check(!$(d, "dtAdd").hidden, "in the draft: Add a class: " + text(d, "dtDraftMsg"));
   choose(d, "dtSection", "B35");
 
   $(d, "dtAdd").click();
@@ -155,23 +175,12 @@ console.log("3. Add, change and remove a class");
   $(d, "dtfStart").value = "09:00"; $(d, "dtfEnd").value = "09:50";
   submit(w, $(d, "dtForm"));
   await until(() => /^Added/.test(text(d, "dtMsg")));
-  check(/Added: SE-315 for BSSE - B35 V-A-Mor on Monday 09:00–09:50/.test(text(d, "dtMsg")) && $(d, "dtForm").hidden, "added: " + text(d, "dtMsg"));
+  check(/^Added to draft #\d+: SE-315 for BSSE - B35 V-A-Mor on Monday 09:00–09:50\. Nobody is told/.test(text(d, "dtMsg")) && $(d, "dtForm").hidden, "added: " + text(d, "dtMsg"));
   const monday = [...d.querySelector("#dtWeek [aria-label=Monday]").querySelectorAll(".tt-class")].map((c) => c.textContent);
   check(monday.length === 2 && /SE-315/.test(monday[1]), "it shows on Monday");
   const ahmed = await login("tr-100201");
-  const told = (await api("GET", "/api/notifications", ahmed.token)).data;
-  check(told.some((n) => /Class added to the timetable: SE-315 for BSSE - B35 V-A-Mor on Monday 09:00-09:50 in R-101/.test(n.message)),
-    "the teacher is told");
-  check(!d.querySelector("#dtWeek .dt-actions") && ![...d.querySelectorAll("#dtWeek button")].some((b) => /Change|Remove/.test(b.textContent)),
-    "a coordinator gets no Change or Remove (an admin's)");
-  check(errors.length === 0, "no page errors " + errors.join("; "));
-}
-
-console.log("3b. An admin changes and removes a class");
-{
-  const { w, d, errors } = await open("timetable/dept-timetable.html?department=" + se.id, "adm-100001", { side: "timetable", wait: 2500 });
-  await until(() => /a week/.test(text(d, "dtSummary")));
-  choose(d, "dtSection", "B35");
+  const told = async () => (await api("GET", "/api/notifications", ahmed.token)).data;
+  check(!(await told()).some((n) => /SE-315 for BSSE - B35/.test(n.message)) && (await seClasses()).length === 4, "not live, nobody told yet");
 
   // change: Tuesday's SE-312 moves to Wednesday in R-201
   const tuesday = d.querySelector("#dtWeek [aria-label=Tuesday] .tt-class");
@@ -186,8 +195,7 @@ console.log("3b. An admin changes and removes a class");
   await until(() => /^Changed/.test(text(d, "dtMsg")));
   check(!d.querySelector("#dtWeek [aria-label=Tuesday] .tt-class") &&
     /SE-312/.test(d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class").textContent), "it moved to Wednesday");
-  const moved = (await seClasses()).find((e) => e.day_of_week === "Wednesday");
-  check(moved && moved.start_time === "09:00:00", "saved: Wednesday 09:00");
+  check(!(await seClasses()).some((e) => e.day_of_week === "Wednesday"), "in the draft only");
 
   // remove it (No first)
   let asked = "";
@@ -195,11 +203,22 @@ console.log("3b. An admin changes and removes a class");
   const wed = d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class");
   [...wed.querySelectorAll("button")].find((b) => b.textContent === "Remove").click();
   await sleep(300);
-  check(/^Remove SE-312 for BSSE - B35 V-A-Mor on Wednesday/.test(asked) && (await seClasses()).length === 5, "asks first; No keeps it");
+  check(/^Remove SE-312 for BSSE - B35 V-A-Mor on Wednesday 09:00–09:50 from draft #\d+\?/.test(asked) &&
+    d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class") !== null, "asks first; No keeps it: " + asked);
   w.confirm = () => true;
   [...wed.querySelectorAll("button")].find((b) => b.textContent === "Remove").click();
   await until(() => /^Removed/.test(text(d, "dtMsg")));
-  check(!d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class") && (await seClasses()).length === 4, "removed");
+  check(!d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class") && (await seClasses()).length === 4, "removed from the draft; live as it was");
+
+  // sent to the HOD; approved, it is live and the teacher is told
+  $(d, "dtDraftSubmit").click();
+  await until(() => /^Sent to the HOD/.test(text(d, "dtDraftMsg")));
+  check(/waiting for the HOD/.test(text(d, "dtDraftTitle")) && $(d, "dtAdd").hidden && !d.querySelector("#dtWeek button"), "pending: nothing can be changed");
+  await hodApproves();
+  const live = await seClasses();
+  check(live.length === 4 && live.some((e) => e.day_of_week === "Monday" && e.start_time === "09:00:00") &&
+    !live.some((e) => e.day_of_week === "Tuesday" && e.start_time === "09:00:00"), "live: SE-315 added, SE-312 gone");
+  check((await told()).some((n) => /The SE timetable was updated/.test(n.message)), "the teacher is told");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
@@ -208,8 +227,10 @@ console.log("4. A change shows in the student's My Timetable (the Archive)");
   const fiveA = sections.find((s) => s.name === "BSSE-5A");
   const { w, d } = await open("timetable/dept-timetable.html", "crd-100302", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(text(d, "dtSummary")));
+  $(d, "dtDraftStart").click();
+  await until(() => /^Draft #\d+ started/.test(text(d, "dtDraftMsg")));
   choose(d, "dtSection", "BSSE-5A");
-  check(text(d, "dtSummary") === "BSSE-5A: 1 class a week.", "BSSE-5A has only the new version's class");
+  check(/^Draft #\d+ · BSSE-5A: 1 class a week\.$/.test(text(d, "dtSummary")), "BSSE-5A has only the new version's class: " + text(d, "dtSummary"));
   $(d, "dtAdd").click();
   check($(d, "dtfSection").value === String(fiveA.id), "the form opens on BSSE-5A");
   choose(d, "dtfCourse", "SE-314");
@@ -218,6 +239,9 @@ console.log("4. A change shows in the student's My Timetable (the Archive)");
   submit(w, $(d, "dtForm"));
   await until(() => /^Added/.test(text(d, "dtMsg")));
   check(/No teacher/.test(d.querySelector("#dtWeek .tt-class").textContent), "a class with no teacher yet: " + text(d, "dtMsg"));
+  $(d, "dtDraftSubmit").click();
+  await until(() => /^Sent to the HOD/.test(text(d, "dtDraftMsg")));
+  await hodApproves();
 
   const archive = await open("my-timetable.html", "se-9244330", { wait: 2500 });
   const summary = archive.d.getElementById("ttSummary") ? archive.d.getElementById("ttSummary").textContent : archive.d.body.textContent;
@@ -234,6 +258,16 @@ console.log("5. Who can open it");
   const hod = await open("timetable/dept-timetable.html", "hod-100301", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(hod.d.getElementById("dtSummary").textContent));
   check(/classes a week/.test(hod.d.getElementById("dtSummary").textContent), "the HOD sees SE's week");
+  // R2-R4 (web_hod.docx): the HOD views, never changes. No Add, no Change or Remove on a class,
+  // and the API says no too (the page is only what is shown; the 403 is the real check).
+  check(hod.d.getElementById("dtAdd").hidden, "the HOD has no Add a class");
+  const hodButtons = [...hod.d.querySelectorAll("#dtWeek button")].map((b) => b.textContent);
+  check(!hodButtons.includes("Change") && !hodButtons.includes("Remove"), "no Change or Remove on a class: " + hodButtons.join());
+  check(/read-only|only view/i.test(hod.d.getElementById("dtNotice").textContent) && !hod.d.getElementById("dtNotice").hidden,
+    "a notice says the HOD's view is read-only: " + hod.d.getElementById("dtNotice").textContent);
+  const anyClass = (await api("GET", "/api/timetable?department_id=" + se.id + "&limit=1", (await login("hod-100301")).token)).data[0];
+  const asHod = await api("PUT", "/api/timetable/" + anyClass.id, (await login("hod-100301")).token, { day_of_week: "Friday" });
+  check(asHod.status === 403, "the API refuses the HOD's change: " + asHod.status);
 
   const adm = await open("timetable/dept-timetable.html?department=" + cs.id, "adm-100001", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(adm.d.getElementById("dtSummary").textContent));
