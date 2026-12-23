@@ -68,7 +68,7 @@ console.log("2. The coordinator types the number on the Sections tab");
   inputOf(NEW).value = "0";
   [...rowOf(NEW).querySelectorAll("button")].find((b) => b.textContent === "Save").click();
   await sleep(200);
-  check(/1 to 1000/.test(text(d, "dpSectionsMsg")), "0 refused in the page: " + text(d, "dpSectionsMsg"));
+  check(/1 to 60/.test(text(d, "dpSectionsMsg")), "0 refused in the page: " + text(d, "dpSectionsMsg"));
 
   // two at once: the new one, and BSSE-5B's corrected
   inputOf(NEW).value = "42";

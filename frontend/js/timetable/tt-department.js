@@ -61,6 +61,7 @@
   if (!me) return;
 
   const isAdmin = me.role === "admin";
+  const MAX = TT_CONFIG.MAX_SEATS;   // the largest room or section: 60
   const runsStaff = me.role === "coordinator" || isAdmin;   // the users screen is theirs
   if (runsStaff && !isAdmin) {
     $("dpStaffHint").textContent = "Teachers join by signing up with their NUML email. Link each one to their " +
@@ -612,7 +613,7 @@
         cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell(belongs), cell("")
       ]);
     }
-    const cap = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Unknown",
+    const cap = el("input", { attrs: { type: "number", min: "1", max: String(MAX), placeholder: "Unknown",
       value: r.capacity == null ? "" : String(r.capacity), "aria-label": "Capacity of " + r.name } });
     const type = el("select", { attrs: { "aria-label": "Type of " + r.name } },
       [option("lecture", "Lecture room", r.room_type !== "lab"), option("lab", "Lab", r.room_type === "lab")]);
@@ -621,7 +622,7 @@
     const actions = el("td", { className: "dp-row-actions" }, [button("Save", () => {
       const seats = cap.value.trim();
       if (seats !== "" && !/^\d+$/.test(seats)) {
-        msg("dpRoomsMsg", "Capacity is a number of seats, 1 to 1000.", "error");
+        msg("dpRoomsMsg", "Capacity is a number of seats, 1 to " + MAX + ".", "error");
         return;
       }
       saveRoom(r, { capacity: seats === "" ? null : Number(seats), room_type: type.value, building: building.value.trim() || null },
@@ -686,7 +687,7 @@
   }
 
   function sectionRow(s) {
-    const input = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Not set",
+    const input = el("input", { attrs: { type: "number", min: "1", max: String(MAX), placeholder: "Not set",
       value: s.student_count == null ? "" : String(s.student_count), "aria-label": "Students in " + s.name } });
     const row = { section: s, input };
     sectionRows.push(row);
@@ -707,9 +708,9 @@
   async function saveSections(rows) {
     const todo = rows.filter(changed);
     if (!todo.length) { msg("dpSectionsMsg", "Nothing changed."); return; }
-    const bad = todo.find((r) => !/^\d+$/.test(countOf(r)) || Number(countOf(r)) < 1 || Number(countOf(r)) > 1000);
+    const bad = todo.find((r) => !/^\d+$/.test(countOf(r)) || Number(countOf(r)) < 1 || Number(countOf(r)) > MAX);
     if (bad) {
-      msg("dpSectionsMsg", bad.section.name + ": the number of students is 1 to 1000 (a number can't be cleared).", "error");
+      msg("dpSectionsMsg", bad.section.name + ": the number of students is 1 to " + MAX + " (a number can't be cleared).", "error");
       bad.input.focus();
       return;
     }
@@ -744,8 +745,8 @@
     const name = $("dpRoomName").value.trim();
     const seats = $("dpRoomCap").value.trim();
     if (!name) { msg("dpRoomMsg", "Enter the room's name.", "error"); $("dpRoomName").focus(); return; }
-    if (!/^\d+$/.test(seats) || Number(seats) < 1 || Number(seats) > 1000) {
-      msg("dpRoomMsg", "Capacity is the number of seats, 1 to 1000.", "error");
+    if (!/^\d+$/.test(seats) || Number(seats) < 1 || Number(seats) > MAX) {
+      msg("dpRoomMsg", "Capacity is the number of seats, 1 to " + MAX + ".", "error");
       $("dpRoomCap").focus();
       return;
     }
