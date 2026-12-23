@@ -2136,6 +2136,11 @@ body.tt-page {
 .gpa-page .record-table td:first-child,
 .gpa-page .record-table th:first-child { width: auto; white-space: nowrap; }
 
+/* Timetable Review (tt-review.js, R49): what the draft adds or changes against live */
+.tt-page .tt-class.tr-added { border-left: 4px solid #2e7d32; }
+.tt-page .tt-class.tr-changed { border-left: 4px solid #ef6c00; }
+.tt-page #trRemoved li { margin: 4px 0; }
+.tt-page #trNote { width: 100%; }
 /* =========================================================
    TEACHER PROFILE PAGE
    Scoped styles: profile-page only

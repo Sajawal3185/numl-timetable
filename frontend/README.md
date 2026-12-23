@@ -96,7 +96,8 @@ Timetable** with the same token (`TTApi.studentToArchive`): no second login.
 | `makeup.html` (find slots; ask for one: a request the coordinator approves, Q11; the HOD approves the coordinator's own, Q6) | no | yes | yes (R37) | yes | no |
 | `empty-rooms.html` (free rooms at a time: no class, no makeup) | no | yes | no (Q7, 18 Dec) | yes | yes |
 | `department.html` (My Department: staff, uploads, rooms, sections' student counts, events; role buttons for admins only, Q8) | no | no | no (Q7, 18 Dec: the HOD writes no department data) | start | yes, any department |
-| `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | view only (R2-R4) | yes | yes, any department |
+| `dept-timetable.html` (the department's week by program, semester, shift, section; add, change, remove a class; PHP backend) | no | no | view only (R2-R4) | yes, in a draft the HOD approves (R8, R50: start, change, send, discard; the HOD's note when rejected) | yes, live, any department (Q5) |
+| `timetable-review.html` (the coordinator's draft: the week with added and changed classes marked, what it removes; approve, or reject with a note; R49; PHP backend) | no | no | yes, own department (R11-R20) | no | yes, any department (Q5) |
 | `coordinator-management.html` (the department's teachers and coordinator; appoint or remove the coordinator; PHP backend) | no | no | yes (R23-R28) | no | no (My Department's Staff tab) |
 | `admin.html` (link to backend `/docs`) | no | no | no | no | start |
 
