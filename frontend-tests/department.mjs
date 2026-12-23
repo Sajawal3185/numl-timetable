@@ -147,13 +147,14 @@ console.log("1. The coordinator's department page");
   check((await api("POST", "/api/rooms", (await login("crd-100302")).token, { name: "SE-LAB-9", capacity: 30 })).status === 403, "  and the server refuses a coordinator's new room");
   await until(() => !!rowOf(d, "dpRoomsTable", "R-950"));
   const lab = rowOf(d, "dpRoomsTable", "R-950");
-  check(!!lab && lab.cells[4].textContent === "SE", "the uploaded room is SE's");
+  check(!!lab && newRoom.department_id === se.id, "the uploaded room is listed (SE's)");
+  check(![...$(d, "dpRoomsTable").querySelectorAll("th")].some((th) => th.textContent === "Belongs to"), "no Belongs to column for a coordinator");
   lab.querySelector("input[type=number]").value = "35";
   buttonIn(lab, "Save").click();
   await until(() => /R-950 saved/.test(text(d, "dpRoomsMsg")));
   const rooms = (await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data;
   check(rooms.find((r) => r.name === "R-950").capacity === 35, "capacity saved: 35");
-  const shared = rows(d, "dpRoomsTable").find((tr) => tr.cells[4].textContent === "Shared");
+  const shared = rows(d, "dpRoomsTable").find((tr) => tr.classList.contains("dp-shared"));
   check(!shared || !shared.querySelector("input"), "shared rooms are read-only for a coordinator");
 
   // events: add, then delete

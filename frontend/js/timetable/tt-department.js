@@ -596,7 +596,10 @@
     $("dpRoomsEmpty").hidden = rooms.length > 0;
     const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
     const fill = (t, rows) => {
-      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
+      // "Belongs to" is an admin's column (Wajiha's coordinator changes, point 6): an upload
+      // gives every room it names to the department, so a coordinator saw CS labs as "SE".
+      // An admin keeps it, to see and fix that with Make shared / Give to.
+      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building"].concat(isAdmin ? ["Belongs to"] : [], [""])));
       t.appendChild(el("tbody", {}, rows.map(roomRow)));
     };
     if (current.length) fill(tableEl, current);
@@ -609,7 +612,7 @@
     if (!own && !isAdmin) {   // shared: every department may use it, an admin changes it
       return el("tr", { className: "dp-shared" }, [
         el("td", {}, [el("strong", { text: r.name })]),
-        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell(belongs), cell("")
+        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell("")
       ]);
     }
     const cap = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Unknown",
@@ -634,8 +637,8 @@
     }
     return el("tr", {}, [
       el("td", {}, [el("strong", { text: r.name })]),
-      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), cell(belongs), actions
-    ]);
+      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building])
+    ].concat(isAdmin ? [cell(belongs)] : [], [actions]));
   }
 
   async function saveRoom(r, body, done) {
