@@ -24,6 +24,17 @@ final class DayTime
 
     public const NO_CLASSES_ON = 'There are no classes on Saturday or Sunday';
 
+    /**
+     * The hours the university works: the morning shift from 08:00, the afternoon
+     * shift until 19:10. A class added or changed by hand must fit inside them.
+     * The frontend has the same hours in tt-config.js (WORKING_HOURS): keep both in step.
+     */
+    public const WORKING_START = '08:00:00';
+
+    public const WORKING_END = '19:10:00';
+
+    public const OUTSIDE_HOURS = 'Classes are between 08:00 and 19:10, the hours the university works.';
+
     private const TIME_RE = '/(?<!\d)(\d{1,2})\s*[:.]\s*(\d{2})\s*([ap]\.?m\.?)?|(?<!\d)(\d{1,2})\s*([ap]\.?m\.?)/i';
 
     /** "mon", "MONDAY", "Mon." -> "Monday"; null if it isn't a day. */
