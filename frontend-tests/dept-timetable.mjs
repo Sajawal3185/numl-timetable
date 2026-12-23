@@ -128,7 +128,7 @@ let sections;
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
-console.log("3. Add a class; existing classes have no change/remove actions");
+console.log("3. Add, change and remove a class");
 {
   const b35 = sections.find((s) => s.name === "BSSE - B35 V-A-Mor");
   const { w, d, errors } = await open("timetable/dept-timetable.html", "crd-100302", { side: "timetable", wait: 2500 });
@@ -162,11 +162,44 @@ console.log("3. Add a class; existing classes have no change/remove actions");
   const told = (await api("GET", "/api/notifications", ahmed.token)).data;
   check(told.some((n) => /Class added to the timetable: SE-315 for BSSE - B35 V-A-Mor on Monday 09:00-09:50 in R-101/.test(n.message)),
     "the teacher is told");
+  check(!d.querySelector("#dtWeek .dt-actions") && ![...d.querySelectorAll("#dtWeek button")].some((b) => /Change|Remove/.test(b.textContent)),
+    "a coordinator gets no Change or Remove (an admin's)");
+  check(errors.length === 0, "no page errors " + errors.join("; "));
+}
 
-  // Existing classes are view-only: changing and removing them is not available here.
-  const existingCards = [...d.querySelectorAll("#dtWeek .tt-class")];
-  check(existingCards.length > 0 && existingCards.every((card) => card.querySelectorAll("button").length === 0),
-    "existing timetable cards have no Change or Remove actions");
+console.log("3b. An admin changes and removes a class");
+{
+  const { w, d, errors } = await open("timetable/dept-timetable.html?department=" + se.id, "adm-100001", { side: "timetable", wait: 2500 });
+  await until(() => /a week/.test(text(d, "dtSummary")));
+  choose(d, "dtSection", "B35");
+
+  // change: Tuesday's SE-312 moves to Wednesday in R-201
+  const tuesday = d.querySelector("#dtWeek [aria-label=Tuesday] .tt-class");
+  [...tuesday.querySelectorAll("button")].find((b) => b.textContent === "Change").click();
+  check(/^Change SE-312 for BSSE - B35 V-A-Mor on Tuesday 09:00–09:50/.test(text(d, "dtFormTitle")) &&
+    $(d, "dtfStart").value === "09:00" && options(d, "dtfTeacher")[$(d, "dtfTeacher").selectedIndex] === "Ms. Sara Khan",
+    "the form holds the class: " + text(d, "dtFormTitle"));
+  check(d.querySelector("#dtWeek .tt-class.editing") !== null, "the card being changed is marked");
+  $(d, "dtfDay").value = "Wednesday";
+  choose(d, "dtfRoom", "R-201");
+  submit(w, $(d, "dtForm"));
+  await until(() => /^Changed/.test(text(d, "dtMsg")));
+  check(!d.querySelector("#dtWeek [aria-label=Tuesday] .tt-class") &&
+    /SE-312/.test(d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class").textContent), "it moved to Wednesday");
+  const moved = (await seClasses()).find((e) => e.day_of_week === "Wednesday");
+  check(moved && moved.start_time === "09:00:00", "saved: Wednesday 09:00");
+
+  // remove it (No first)
+  let asked = "";
+  w.confirm = (m) => { asked = m; return false; };
+  const wed = d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class");
+  [...wed.querySelectorAll("button")].find((b) => b.textContent === "Remove").click();
+  await sleep(300);
+  check(/^Remove SE-312 for BSSE - B35 V-A-Mor on Wednesday/.test(asked) && (await seClasses()).length === 5, "asks first; No keeps it");
+  w.confirm = () => true;
+  [...wed.querySelectorAll("button")].find((b) => b.textContent === "Remove").click();
+  await until(() => /^Removed/.test(text(d, "dtMsg")));
+  check(!d.querySelector("#dtWeek [aria-label=Wednesday] .tt-class") && (await seClasses()).length === 4, "removed");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 

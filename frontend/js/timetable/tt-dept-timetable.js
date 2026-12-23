@@ -262,9 +262,14 @@
       e.group_label ? el("span", { className: "tt-tag dt-group", text: e.group_label }) : null,
       el("span", { text: teacherName(e.teacher_id) }),
       el("span", { text: "Room: " + names.roomLabel(e.room_id) }),
-
+      // Change and Remove are an admin's (Wajiha's coordinator changes, point 10; the
+      // server refuses anyone else). A coordinator adds a class, an admin fixes one.
+      isAdmin ? el("div", { className: "dt-actions" }, [
+        button("Change", () => openForm(e)),
+        button("Remove", () => remove(e))
+      ]) : null
     ];
-    const node = el("article", { className: "tt-class",
+    const node = el("article", { className: "tt-class" + (editing && editing.id === e.id ? " editing" : ""),
       attrs: { "data-entry": String(e.id) } }, lines);
     return node;
   }
@@ -291,20 +296,35 @@
     fill($("dtfRoom"), roomOpts);
   }
 
-  function openForm() {
+  function openForm(e) {
     if (!sections.length) { msg("Add the department's sections first (upload its timetable or sections list).", "error"); return; }
-    formOptions();
-    const one = $("dtSection").value;
-    const first = shownSections()[0];
-    $("dtfSection").value = one !== NONE ? one : (first ? String(first.id) : $("dtfSection").value);
-    $("dtfTeacher").value = NONE;
-    $("dtfRoom").value = NONE;
-    $("dtfDay").value = "Monday";
-    $("dtfStart").value = "";
-    $("dtfEnd").value = "";
-    $("dtfGroup").value = "";
+    editing = e || null;
+    formOptions(e);
+    $("dtFormTitle").textContent = e ? "Change " + describe(e) : "Add a class";
+    $("dtSave").textContent = e ? "Save changes" : "Add class";
+    if (e) {
+      $("dtfSection").value = String(e.section_id);
+      $("dtfCourse").value = String(e.course_id);
+      $("dtfTeacher").value = e.teacher_id == null ? NONE : String(e.teacher_id);
+      $("dtfRoom").value = e.room_id == null ? NONE : String(e.room_id);
+      $("dtfDay").value = e.day_of_week;
+      $("dtfStart").value = TT.hhmm(e.start_time);
+      $("dtfEnd").value = TT.hhmm(e.end_time);
+      $("dtfGroup").value = e.group_label || "";
+    } else {
+      const one = $("dtSection").value;
+      const first = shownSections()[0];
+      $("dtfSection").value = one !== NONE ? one : (first ? String(first.id) : $("dtfSection").value);
+      $("dtfTeacher").value = NONE;
+      $("dtfRoom").value = NONE;
+      $("dtfDay").value = "Monday";
+      $("dtfStart").value = "";
+      $("dtfEnd").value = "";
+      $("dtfGroup").value = "";
+    }
     formMsg("");
     $("dtForm").hidden = false;
+    render();   // marks the class being changed
     $("dtForm").scrollIntoView({ block: "nearest" });
     $("dtfSection").focus();
   }
@@ -363,11 +383,29 @@
     try {
       await reloadEntries();
     } catch (err) {
-      entries = entries.concat([saved]);   // show it anyway
+      entries = entries.filter((e) => !was || e.id !== was.id).concat([saved]);   // show it anyway
       render();
     }
-    msg("Added: " + describe(saved) + (saved.teacher_id == null ? ". Its students are told." : ". Its teacher and students are told."), "ok");
+    msg((was ? "Changed: " : "Added: ") + describe(saved) + (saved.teacher_id == null ? ". Its students are told." : ". Its teacher and students are told."), "ok");
   });
+
+  async function remove(e) {
+    if (!window.confirm("Remove " + describe(e) + "? Its teacher and students are told, and swap requests " +
+      "about this class are deleted.")) return;
+    const run = loadRun;
+    msg("Removing…");
+    try {
+      await api.request("DELETE", "/api/timetable/" + e.id);
+    } catch (err) {
+      TT.showError($("dtMsg"), err);
+      return;
+    }
+    if (run !== loadRun) return;
+    if (editing && editing.id === e.id) closeForm();
+    entries = entries.filter((x) => x.id !== e.id);
+    render();
+    msg("Removed: " + describe(e) + ".", "ok");
+  }
 
   /* ---- Which department ---------------------------------------------------- */
   try {
