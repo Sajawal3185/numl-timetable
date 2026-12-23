@@ -609,7 +609,9 @@
   function roomRow(r) {
     const own = r.department_id === dept.id;
     const belongs = own ? dept.code : "Shared";
-    if (!own && !isAdmin) {   // shared: every department may use it, an admin changes it
+    // Shared: every department may use it. An admin or a coordinator changes its seats,
+    // type and building (Wajiha's point 7); a HOD only reads it, as the backend says.
+    if (!own && !isAdmin && me.role !== "coordinator") {
       return el("tr", { className: "dp-shared" }, [
         el("td", {}, [el("strong", { text: r.name })]),
         cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell("")
@@ -623,6 +625,12 @@
 
     const actions = el("td", { className: "dp-row-actions" }, [button("Save", () => {
       const seats = cap.value.trim();
+      // Saved only with both the seats and the building: a room half filled in is not saved.
+      if (seats === "" || building.value.trim() === "") {
+        msg("dpRoomsMsg", r.name + ": enter the capacity (seats) and the building, then Save.", "error");
+        (seats === "" ? cap : building).focus();
+        return;
+      }
       if (seats !== "" && !/^\d+$/.test(seats)) {
         msg("dpRoomsMsg", "Capacity is a number of seats, 1 to 1000.", "error");
         return;
@@ -754,7 +762,8 @@
     }
     const body = { name, capacity: Number(seats), room_type: $("dpRoomType").value, department_id: dept.id };
     const building = $("dpRoomBuilding").value.trim();
-    if (building) body.building = building;
+    if (!building) { msg("dpRoomMsg", "Enter the building.", "error"); $("dpRoomBuilding").focus(); return; }
+    body.building = building;
 
     const btn = $("dpRoomAdd");
     btn.disabled = true;
