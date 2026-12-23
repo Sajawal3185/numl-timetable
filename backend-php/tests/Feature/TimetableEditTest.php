@@ -202,6 +202,10 @@ class TimetableEditTest extends TestCase
 
         $put(['start_time' => '10:00', 'end_time' => '09:00'])->assertStatus(422)
             ->assertExactJson(['detail' => 'The end time must be after the start time, both within the day.']);
+        $put(['start_time' => '22:00', 'end_time' => '23:00'])->assertStatus(422)
+            ->assertExactJson(['detail' => 'Classes are between 08:00 and 19:10, the hours the university works.']);
+        $put(['start_time' => '07:00', 'end_time' => '08:30'])->assertStatus(422)
+            ->assertExactJson(['detail' => 'Classes are between 08:00 and 19:10, the hours the university works.']);
         $put(['day_of_week' => 'Funday'])->assertStatus(422)->assertExactJson(['detail' => "Unrecognised day: 'Funday'"]);
         $put(['day_of_week' => 'Sunday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
         $put(['day_of_week' => 'sun'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
@@ -214,6 +218,14 @@ class TimetableEditTest extends TestCase
         $this->postJson('/api/timetable', ['section_id' => $this->a->id])->assertStatus(422);
         $this->putJson('/api/timetable/99999', ['day_of_week' => 'Friday'])->assertNotFound();
         $this->assertSame(['Monday', '08:00:00'], [$this->monday->fresh()->day_of_week, $this->monday->fresh()->start_time]);
+    }
+
+    public function test_a_class_can_end_when_the_university_closes(): void
+    {
+        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+
+        $this->putJson("/api/timetable/{$this->monday->id}", ['start_time' => '18:20', 'end_time' => '19:10'])->assertOk();
+        $this->assertSame('19:10:00', $this->monday->fresh()->end_time);
     }
 
     // ------------------------------------------------------------ an upload that replaces
