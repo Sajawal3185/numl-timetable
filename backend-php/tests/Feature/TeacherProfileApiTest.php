@@ -68,9 +68,10 @@ class TeacherProfileApiTest extends TestCase
             'name' => 'Dr. Ahmed',
         ]);
 
+        // The teacher record keeps the timetable's name, so the next upload still finds it.
         $this->assertDatabaseHas('teachers', [
             'user_id' => $this->teacher->id,
-            'name' => 'Dr. Ahmed',
+            'name' => 'Dr. Ali',
         ]);
     }
 

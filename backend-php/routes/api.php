@@ -130,6 +130,7 @@ Route::prefix('teacher/profile')
         Route::put('/', 'update');
         Route::post('/password', 'changePassword');
     });
+
 // --- timetable (routers/timetable.py) ----------------------------------------
 Route::get('/timetable', [TimetableController::class, 'index'])->middleware('jwt');
 Route::post('/timetable/import', [TimetableController::class, 'import'])->middleware(['role:'.Roles::list(Roles::ADMINS), 'throttle:imports']);

@@ -45,17 +45,11 @@ class TeacherProfileController extends Controller
             abort(422, 'Name cannot be empty.');
         }
 
-        DB::transaction(function () use ($user, $name) {
-            $user->forceFill(['name' => $name])->save();
-
-            // Keep the linked teacher record's name in sync.
-            $teacher = $user->teacher;
-
-            if ($teacher) {
-                $teacher->name = $name;
-                $teacher->save();
-            }
-        });
+        // Only the account's name changes. The linked teacher record keeps the
+        // name the timetable sheet uses: a timetable upload finds teachers by
+        // that exact name, so renaming it would give the teacher's classes to
+        // a new record with no login.
+        $user->forceFill(['name' => $name])->save();
 
         $user->refresh();
         $user->loadMissing('teacher');
