@@ -81,12 +81,18 @@
     return TT.el("article", { className: "tt-class" + (isMakeup ? " makeup" : "") }, lines);
   }
 
+  // Monday to Friday only: weekend classes are neither shown nor counted.
+  const weekdays = TT.DAYS.slice(0, 5);
+  const onWeekday = (x) => weekdays.includes(x.day_of_week);
+  entries = entries.filter(onWeekday);
+  makeups = makeups.filter(onWeekday);
+
   const all = entries.map((e) => ({ item: e, makeup: false }))
     .concat(makeups.map((m) => ({ item: m, makeup: true })))
     .sort((a, b) => TT.byDayTime(a.item, b.item));
 
   TT.clear(week);
-  TT.DAYS.forEach((day) => {
+  weekdays.forEach((day) => {
     const today = all.filter((x) => x.item.day_of_week === day);
     const col = TT.el("section", { className: "tt-day", attrs: { "aria-label": day } }, [
       TT.el("h2", { text: day })
