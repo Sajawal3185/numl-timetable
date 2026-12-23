@@ -95,7 +95,7 @@ class TimetableEditTest extends TestCase
 
     public function test_a_class_is_moved_to_another_day_room_and_teacher(): void
     {
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // changing or removing a class is an admin's
 
         $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Wednesday', 'room_id' => $this->lab->id, 'teacher_id' => $this->abbas->id])
             ->assertOk()->assertJson(['day_of_week' => 'Wednesday', 'room_id' => $this->lab->id, 'teacher_id' => $this->abbas->id,
@@ -115,7 +115,7 @@ class TimetableEditTest extends TestCase
         $other = $this->entry(['section_id' => $this->b->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->abbas->id,
             'day_of_week' => 'Tuesday', 'start_time' => '08:00:00', 'end_time' => '08:50:00']);
         SwapRequest::create(['requester_teacher_id' => $this->qazi->id, 'entry_id' => $this->monday->id, 'target_entry_id' => $other->id, 'status' => 'pending']);
-        $this->asRole('hod', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // removing a class is an admin's
 
         $this->deleteJson("/api/timetable/{$this->monday->id}")->assertNoContent();
 
@@ -132,7 +132,7 @@ class TimetableEditTest extends TestCase
     {
         $this->entry(['section_id' => $this->b->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->abbas->id, 'room_id' => $this->lab->id,
             'day_of_week' => 'Tuesday', 'start_time' => '10:45:00', 'end_time' => '11:35:00']);
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // changing or removing a class is an admin's
         $move = fn (array $body) => $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Tuesday', 'start_time' => '11:00', 'end_time' => '11:50', ...$body]);
 
         $move(['teacher_id' => $this->abbas->id, 'room_id' => $this->r9->id])->assertStatus(409)
@@ -195,16 +195,34 @@ class TimetableEditTest extends TestCase
         $this->assertSame('Monday', $this->monday->fresh()->day_of_week);
     }
 
-    public function test_bad_input_is_refused(): void
+    public function test_only_an_admin_changes_or_removes_a_class(): void
     {
         $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->putJson("/api/timetable/{$this->monday->id}", ['room_id' => null])->assertForbidden()
+            ->assertExactJson(['detail' => 'Only an admin can change or remove a class: ask one.']);
+        $this->deleteJson("/api/timetable/{$this->monday->id}")->assertForbidden();
+        $this->assertNotNull($this->monday->fresh());
+
+        $this->asRole('admin');
+        $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Tuesday'])->assertOk();
+        $this->deleteJson("/api/timetable/{$this->monday->id}")->assertNoContent();
+    }
+
+    public function test_bad_input_is_refused(): void
+    {
+        $this->asRole('admin');   // changing or removing a class is an admin's
         $put = fn (array $body) => $this->putJson("/api/timetable/{$this->monday->id}", $body);
 
         $put(['start_time' => '10:00', 'end_time' => '09:00'])->assertStatus(422)
             ->assertExactJson(['detail' => 'The end time must be after the start time, both within the day.']);
+        $put(['start_time' => '22:00', 'end_time' => '23:00'])->assertStatus(422)
+            ->assertExactJson(['detail' => 'Classes are between 08:00 and 19:10, the hours the university works.']);
+        $put(['start_time' => '07:00', 'end_time' => '08:30'])->assertStatus(422)
+            ->assertExactJson(['detail' => 'Classes are between 08:00 and 19:10, the hours the university works.']);
         $put(['day_of_week' => 'Funday'])->assertStatus(422)->assertExactJson(['detail' => "Unrecognised day: 'Funday'"]);
-        $put(['day_of_week' => 'Sunday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Sunday']);
-        $put(['day_of_week' => 'sun'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Sunday']);
+        $put(['day_of_week' => 'Sunday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
+        $put(['day_of_week' => 'sun'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
+        $put(['day_of_week' => 'Saturday'])->assertStatus(422)->assertExactJson(['detail' => 'There are no classes on Saturday or Sunday']);
         $put(['course_id' => 99999])->assertStatus(422)->assertExactJson(['detail' => 'Course not found']);
         $put(['teacher_id' => 99999])->assertStatus(422)->assertExactJson(['detail' => 'Teacher not found']);
         $put(['room_id' => 99999])->assertStatus(422)->assertExactJson(['detail' => 'Room not found']);
@@ -213,6 +231,14 @@ class TimetableEditTest extends TestCase
         $this->postJson('/api/timetable', ['section_id' => $this->a->id])->assertStatus(422);
         $this->putJson('/api/timetable/99999', ['day_of_week' => 'Friday'])->assertNotFound();
         $this->assertSame(['Monday', '08:00:00'], [$this->monday->fresh()->day_of_week, $this->monday->fresh()->start_time]);
+    }
+
+    public function test_a_class_can_end_when_the_university_closes(): void
+    {
+        $this->asRole('admin');   // changing or removing a class is an admin's
+
+        $this->putJson("/api/timetable/{$this->monday->id}", ['start_time' => '18:20', 'end_time' => '19:10'])->assertOk();
+        $this->assertSame('19:10:00', $this->monday->fresh()->end_time);
     }
 
     // ------------------------------------------------------------ an upload that replaces

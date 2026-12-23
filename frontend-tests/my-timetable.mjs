@@ -25,18 +25,12 @@ console.log("1. A student sees their section's week, with the Archive login only
   check(cards.every((c) => /\d\d:\d\d – \d\d:\d\d/.test(c.querySelector(".tt-time").textContent)), "times shown as HH:MM – HH:MM");
 
   const days = [...d.querySelectorAll("#ttWeek .tt-day h2")].map((h) => h.textContent.replace(" (today)", ""));
-  check(days.slice(0, 5).join() === DAYS.slice(0, 5).join(), "Monday to Friday, in order: " + days.join(", "));
-  if (!withMakeups) {   // BSSE-5A has no weekend classes
-    check(days.includes("Saturday") === (todayName === "Saturday") && !days.includes("Sunday"),
-      "Saturday only when it is today, Sunday never: " + days.join(", "));
-  }
+  check(days.join() === DAYS.slice(0, 5).join(), "Monday to Friday, in order: " + days.join(", "));
   const todayCol = d.querySelector("#ttWeek .tt-day.today");
-  check(todayName === "Sunday" ? !todayCol : todayCol && todayCol.getAttribute("aria-label") === todayName,
-    "today's column is marked (none on Sunday, which has no column): " + todayName);
+  check(["Saturday", "Sunday"].includes(todayName) ? !todayCol : todayCol && todayCol.getAttribute("aria-label") === todayName, "today's column is marked: " + todayName);
 
   // The Today box holds exactly today's weekly classes (as cards), or says there are none.
-  // On Sunday there is no column and no class: the box says so.
-  const todaysWeekly = todayCol ? todayCol.querySelectorAll(".tt-class:not(.makeup)").length : todayName === "Sunday" ? 0 : -1;
+  const todaysWeekly = todayCol ? todayCol.querySelectorAll(".tt-class:not(.makeup)").length : -1;
   const boxWeekly = d.querySelectorAll("#ttTodayList .tt-class:not(.makeup)").length;
   check(!$(d, "ttToday").hidden && boxWeekly === todaysWeekly &&
     (todaysWeekly > 0 || /No classes today/.test($(d, "ttTodayList").textContent)),
@@ -65,7 +59,7 @@ console.log("1. A student sees their section's week, with the Archive login only
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
-console.log("1b. This week's makeups from Monday on; weekend days only when needed (Amna's review of #134)");
+console.log("1b. This week's makeups from Monday on; no weekend days (Amna's review of #134)");
 {
   // The makeup list is stubbed: the API refuses to book a date that has passed,
   // and these need one earlier this week and one in the week before.
@@ -95,9 +89,9 @@ console.log("1b. This week's makeups from Monday on; weekend days only when need
   const col = (day) => d.querySelector(`#ttWeek .tt-day[aria-label="${day}"]`);
   check(!!col("Monday") && /Makeup on Monday/.test(col("Monday").textContent), "this week's Monday makeup is in Monday's column, even after Monday");
   check(!/Makeup last Sunday/.test(d.body.textContent), "the Sunday before this week is left out");
-  check(!!col("Saturday") && /Makeup on Saturday/.test(col("Saturday").textContent), "Saturday shows when it has a class");
-  check(!col("Sunday"), "Sunday never shows: there are no classes on Sunday");
-  check(/and 4 makeup classes this week/.test($(d, "ttSummary").textContent), "summary: " + $(d, "ttSummary").textContent);
+  check(!col("Saturday") && !/Makeup on Saturday/.test(d.body.textContent), "Saturday is not shown");
+  check(!col("Sunday"), "Sunday is not shown");
+  check(/and 3 makeup classes this week/.test($(d, "ttSummary").textContent), "summary: " + $(d, "ttSummary").textContent);
   const undated = [...col("Tuesday").querySelectorAll(".tt-class.makeup")].find((c) => /Makeup with no date/.test(c.textContent));
   check(!!undated && /Every Tuesday \(no date set\)/.test(undated.textContent), "an undated makeup is in Tuesday's column, 'Every Tuesday (no date set)'");
   const inToday = /Makeup with no date/.test($(d, "ttTodayList").textContent);

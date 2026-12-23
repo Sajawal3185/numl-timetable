@@ -52,8 +52,17 @@
     return node;
   }
 
-  /* "2026-12-03T10:15:00" -> "2026-12-03 10:15" (no timezone guessing). */
-  const when = (iso) => (iso ? String(iso).replace("T", " ").slice(0, 16) : "");
+  /* The API sends times in UTC with no zone: "2026-12-15T07:50:12". Show them
+     in Pakistan time (UTC+5, no daylight saving): "2026-12-15 12:50".
+     A time that already names its zone (Z or +05:00) is read as it says. */
+  const PK_OFFSET_MS = 5 * 60 * 60 * 1000;
+  const when = (iso) => {
+    if (!iso) return "";
+    const s = String(iso);
+    const ms = Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : s + "Z");
+    if (Number.isNaN(ms)) return s.replace("T", " ").slice(0, 16);
+    return new Date(ms + PK_OFFSET_MS).toISOString().replace("T", " ").slice(0, 16);
+  };
 
   function injectStyles() {
     if (document.getElementById("numl-bell-style")) return;

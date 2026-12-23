@@ -39,6 +39,7 @@
   const week = $("ttWeek");
 
   const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const WEEKDAYS = DAYS.slice(0, 5);   // the week shown: no Saturday or Sunday
   const dayIndex = (d) => { const i = DAYS.indexOf(d); return i === -1 ? 99 : i; };
   const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
 
@@ -226,11 +227,11 @@
     .filter((m) => m.status === "scheduled")
     .map((m) => (dateOf(m) ? { ...m, day_of_week: weekdayOf(dateOf(m)) } : m));   // the date decides the column
   const thisWeek = shown.filter((m) => !dateOf(m) || (dateOf(m) >= weekStart && dateOf(m) <= weekEnd));
-  const later = shown.filter((m) => dateOf(m) > weekEnd)
+  const later = shown.filter((m) => WEEKDAYS.includes(m.day_of_week) && dateOf(m) > weekEnd)
     .sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || String(a.start_time).localeCompare(String(b.start_time)));
 
   // A day name the grid doesn't know would be dropped from it; it isn't counted either.
-  const known = (x) => DAYS.includes(x.day_of_week);
+  const known = (x) => WEEKDAYS.includes(x.day_of_week);
   const weekly = entries.filter(known);
   const all = weekly.map((e) => ({ item: e, makeup: false }))
     .concat(thisWeek.filter(known).map((m) => ({ item: m, makeup: true })))
@@ -251,12 +252,8 @@
     return box;
   }
 
-  // Monday to Friday always; Saturday only when it has classes or is today. Never
-  // Sunday: there are no classes on Sunday. (DAYS keeps it for the date sums above.)
-  const shownDays = DAYS.filter((d) => d !== "Sunday" &&
-    (d === todayName || all.some((x) => x.item.day_of_week === d) || dayIndex(d) < 5));
   week.replaceChildren();
-  shownDays.forEach((day) => {
+  WEEKDAYS.forEach((day) => {
     const col = el("section", "tt-day" + (day === todayName ? " today" : ""));
     col.setAttribute("aria-label", day);
     col.appendChild(el("h2", null, day === todayName ? day + " (today)" : day));

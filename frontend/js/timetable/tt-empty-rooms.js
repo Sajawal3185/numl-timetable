@@ -18,18 +18,27 @@
   const el = TT.el;
   const $ = (id) => document.getElementById(id);
   const two = (n) => String(n).padStart(2, "0");
+  // Working hours (tt-config.js): "08:00" -> 8, for the defaults; the strings compare as they are.
+  const OPEN = TT_CONFIG.WORKING_HOURS.start;
+  const CLOSE = TT_CONFIG.WORKING_HOURS.end;
+  const openHour = parseInt(OPEN, 10);
+  const closeHour = parseInt(CLOSE, 10);
 
   let deptById = new Map();
 
-  /* Today, from the next full hour to the hour after (within 08:00 to 21:00). */
+  /* Today (Monday on a Saturday or Sunday: no classes then), from the next full
+     hour to the hour after, always inside the working hours. */
   function setDefaults() {
     const now = new Date();
-    const day = TT.DAYS[(now.getDay() + 6) % 7] || TT.DAYS[0];   // getDay(): 0 = Sunday, no classes: show Monday
-    const hour = Math.min(Math.max(now.getHours() + 1, 8), 20);
+    const today = TT.DAYS[(now.getDay() + 6) % 7];   // getDay(): 0 = Sunday
+    const day = TT.DAYS.slice(0, 5).includes(today) ? today : "Monday";
+    const hour = Math.min(Math.max(now.getHours() + 1, openHour), closeHour - 1);
     $("erDay").value = day;
     $("erStart").value = two(hour) + ":00";
     $("erEnd").value = two(hour + 1) + ":00";
   }
+
+  $("erHours").textContent = "Working hours: " + OPEN + " to " + CLOSE + ".";
 
   if (me.department_id == null) {
     $("erScope").value = "all";
@@ -42,6 +51,10 @@
     const end = $("erEnd").value;
     const seats = $("erSeats").value.trim();
     if (!start || !end) { TT.showMsg($("erMsg"), "Choose the start and end time.", "error"); return; }
+    if (start < OPEN || end > CLOSE || start >= CLOSE) {
+      TT.showMsg($("erMsg"), "Choose a time between " + OPEN + " and " + CLOSE + ", the hours the university works.", "error");
+      return;
+    }
     if (end <= start) { TT.showMsg($("erMsg"), "The end time must be after the start time.", "error"); return; }
     if (seats && !/^\d+$/.test(seats)) { TT.showMsg($("erMsg"), "Seats is a whole number.", "error"); return; }
 
