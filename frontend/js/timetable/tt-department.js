@@ -625,6 +625,12 @@
 
     const actions = el("td", { className: "dp-row-actions" }, [button("Save", () => {
       const seats = cap.value.trim();
+      // Saved only with both the seats and the building: a room half filled in is not saved.
+      if (seats === "" || building.value.trim() === "") {
+        msg("dpRoomsMsg", r.name + ": enter the capacity (seats) and the building, then Save.", "error");
+        (seats === "" ? cap : building).focus();
+        return;
+      }
       if (seats !== "" && !/^\d+$/.test(seats)) {
         msg("dpRoomsMsg", "Capacity is a number of seats, 1 to 1000.", "error");
         return;
@@ -756,7 +762,8 @@
     }
     const body = { name, capacity: Number(seats), room_type: $("dpRoomType").value, department_id: dept.id };
     const building = $("dpRoomBuilding").value.trim();
-    if (building) body.building = building;
+    if (!building) { msg("dpRoomMsg", "Enter the building.", "error"); $("dpRoomBuilding").focus(); return; }
+    body.building = building;
 
     const btn = $("dpRoomAdd");
     btn.disabled = true;

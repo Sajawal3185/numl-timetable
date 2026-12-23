@@ -150,6 +150,10 @@ console.log("1. The coordinator's department page");
   check(!!lab && newRoom.department_id === se.id, "the uploaded room is listed (SE's)");
   check(![...$(d, "dpRoomsTable").querySelectorAll("th")].some((th) => th.textContent === "Belongs to"), "no Belongs to column for a coordinator");
   lab.querySelector("input[type=number]").value = "35";
+  buttonIn(lab, "Save").click();   // no building yet: not saved
+  check(/R-950: enter the capacity \(seats\) and the building/.test(text(d, "dpRoomsMsg")), "not saved without the building: " + text(d, "dpRoomsMsg"));
+  check((await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data.find((r) => r.name === "R-950").capacity === null, "  nothing was saved");
+  lab.querySelector("input[type=text]").value = "Block C";
   buttonIn(lab, "Save").click();
   await until(() => /R-950 saved/.test(text(d, "dpRoomsMsg")));
   const rooms = (await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data;
