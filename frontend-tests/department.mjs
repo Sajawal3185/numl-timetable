@@ -324,7 +324,8 @@ console.log("3c. An admin moves rooms between shared and a department, and runs 
   await until(() => rows(d, "dpStaffTable").length > 0);
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
   
-  const room = () => rowOf(d, "dpRoomsTable", "Lab-2") || rowOf(d, "dpRoomsOldTable", "Lab-2"); await until(() => !!room());
+  const room = () => rowOf(d, "dpRoomsTable", "Lab-2");   // one table of every room (no folded part)
+  await until(() => !!room());
   const lab2 = async () => (await api("GET", "/api/rooms?limit=500", admin.token)).data.find((r) => r.name === "Lab-2");
   check(room().cells[4].textContent === "Shared" && !!room().querySelector("input[type=number]"), "an admin may edit a shared room");
   room().querySelector("input[type=number]").value = "32";

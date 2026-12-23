@@ -97,17 +97,10 @@
         <p class="form-msg" id="dpRoomMsg" role="status"></p>
       </form>
       <div class="view-heading"><h2>Rooms your classes can use</h2></div>
-      <p class="dp-hint">The rooms your department's current timetable uses: your own, then the shared ones. Makeup classes only use rooms with a capacity.
+      <p class="dp-hint">Every room your department can use: your own, then the shared ones (from any upload, a rooms list or added by an admin). Makeup classes only use rooms with a capacity.
         A coordinator can change a shared room's seats, type and building; only an admin gives it to a department.</p>
       <p class="form-msg" id="dpRoomsMsg" role="status"></p>
       <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsTable"></table></div>
-      <div class="dp-old" id="dpRoomsOld" hidden>
-        <button type="button" class="btn small dark" id="dpRoomsOldToggle" aria-expanded="false" aria-controls="dpRoomsOldWrap"></button>
-        <div id="dpRoomsOldWrap" hidden>
-          <p class="dp-hint">No class in the current timetable uses these rooms: they came from an older upload, a rooms list or were added by hand. Makeup classes can still use them.</p>
-          <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsOldTable"></table></div>
-        </div>
-      </div>
       <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Upload a rooms list under Uploads.</p>
     </section>
 

@@ -550,27 +550,6 @@
     return promise;
   }
 
-  /* The folded "not in the current timetable" part under the Rooms table. */
-  function showOld(prefix, rows, noun, fill) {
-    const box = $(prefix + "Old");
-    const wrap = $(prefix + "OldWrap");
-    const toggle = $(prefix + "OldToggle");
-    TT.clear($(prefix + "OldTable"));
-    box.hidden = rows.length === 0;
-    wrap.hidden = true;
-    if (!rows.length) return;
-    const label = (open) => (open ? "Hide " : "Show ") + rows.length + " " + noun + (rows.length === 1 ? "" : "s") +
-      " not in the current timetable";
-    toggle.textContent = label(false);
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.onclick = () => {
-      const open = wrap.hidden;
-      wrap.hidden = !open;
-      toggle.textContent = label(open);
-      toggle.setAttribute("aria-expanded", String(open));
-    };
-    fill($(prefix + "OldTable"), rows);
-  }
 
   /* ---- Rooms --------------------------------------------------------------- */
   const typeLabel = (t) => (t === "lab" ? "Lab" : "Lecture room");
@@ -580,12 +559,8 @@
     const forDept = dept;
     TT.clear(tableEl);
     let rooms;
-    let use;
     try {
-      [rooms, use] = await Promise.all([
-        api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } }),
-        timetableUse(forDept)
-      ]);
+      rooms = await api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } });
     } catch (err) {
       if (forDept === dept) fail("dpRoomsMsg", err);
       return;
@@ -594,7 +569,8 @@
     const ownFirst = (r) => (r.department_id === dept.id ? 0 : 1);
     rooms.sort((a, b) => (ownFirst(a) - ownFirst(b)) || a.name.localeCompare(b.name));
     $("dpRoomsEmpty").hidden = rooms.length > 0;
-    const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
+    // One table of every room (Wajiha's coordinator changes, point 8): no folded
+    // "not in the current timetable" part to show and hide.
     const fill = (t, rows) => {
       // "Belongs to" is an admin's column (Wajiha's coordinator changes, point 6): an upload
       // gives every room it names to the department, so a coordinator saw CS labs as "SE".
@@ -602,8 +578,7 @@
       t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building"].concat(isAdmin ? ["Belongs to"] : [], [""])));
       t.appendChild(el("tbody", {}, rows.map(roomRow)));
     };
-    if (current.length) fill(tableEl, current);
-    showOld("dpRooms", use ? rooms.filter((r) => !use.rooms.has(r.id)) : [], "room", fill);
+    if (rooms.length) fill(tableEl, rooms);
   }
 
   function roomRow(r) {
