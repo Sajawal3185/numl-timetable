@@ -18,6 +18,7 @@ use App\Services\TimetableImport\TimetableRow;
 use App\Support\DayTime;
 use App\Support\DryRun;
 use App\Support\OwnSection;
+use App\Support\Programs;
 use App\Support\Roles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -60,17 +61,30 @@ class TimetableController extends Controller
         ]);
 
         $query = TimetableEntry::query();
-        OwnSection::limit($query, $request->user(), $q['section_id'] ?? null);
 
-        // The SE coordinator may view only BSSE sections, even when a request
-        // supplies another section_id or department_id directly.
-        $user = $request->user();
-        if ($user && Roles::of($user) === Roles::COORDINATOR
-            && strtoupper((string) $user->department?->code) === 'SE') {
-            $query->whereIn('section_id', Section::query()
-                ->select('id')
-                ->whereRaw('UPPER(LTRIM(name)) LIKE ?', ['BSSE%']));
+        // HODs and coordinators browse only their own department's timetable
+        // (Wajiha's coordinator changes, point 11), even when department_id is
+        // left out, so a direct API request cannot list another department's week.
+        // A teacher's classes (?teacher_id=) are not cut down: a HOD who teaches in
+        // another department still sees that class in My Timetable, and the makeup
+        // and swap pages still see every class of the teacher (Sajawal's review).
+        // department_id=0 means "no filter", as everywhere else here.
+        if (in_array(Roles::of($request->user()), [Roles::HOD, Roles::COORDINATOR], true) && ! ($q['teacher_id'] ?? null)) {
+            $ownDepartmentId = $request->user()->department_id;
+            if ($ownDepartmentId === null) {
+                abort(403, 'Your account is not assigned to a department');
+            }
+            if (($q['department_id'] ?? null) && (int) $q['department_id'] !== (int) $ownDepartmentId) {
+                abort(403, "You can only view your own department's timetable");
+            }
+            $q['department_id'] = (int) $ownDepartmentId;
+            // and a coordinator only their own program (point 12): SE's coordinator BSSE
+            if ($program = Programs::forCoordinator($request->user())) {
+                $query->whereIn('section_id', Programs::sectionIds((int) $ownDepartmentId, $program));
+            }
         }
+
+        OwnSection::limit($query, $request->user(), $q['section_id'] ?? null);
         foreach (['section_id', 'teacher_id', 'room_id', 'course_id'] as $column) {
             if ($q[$column] ?? null) {   // 0 means "no filter", as in Python
                 $query->where($column, $q[$column]);
