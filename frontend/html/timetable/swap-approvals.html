@@ -16,10 +16,9 @@
   <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
 
   <header class="page-head">
-    <a href="../index.html" class="back-link" hidden>← Back to the home page</a>
-
-    <h1>Request Approvals</h1>
-    <p>Review and manage swap requests and teacher exemption requests.</p>
+    <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
+    <h1>Approvals</h1>
+    <p>Swap, makeup and teacher exemption requests you decide. For a swap, the other class's teacher accepts first; approving updates the timetable.</p>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -52,6 +51,14 @@
         No pending swap requests.
       </p>
     </section>
+
+    <div class="view-heading">
+      <h2>Makeup requests</h2>
+      <p>Teachers asking for a makeup class. Approving books the room and tells the teacher and the section's students.</p>
+    </div>
+    <p class="form-msg" id="mkReqMsg" role="alert"></p>
+    <div class="papers-grid" id="mkReqList"></div>
+    <p class="empty" id="mkReqEmpty" hidden>No makeup requests waiting.</p>
 
     <!-- TEACHER EXEMPTION APPROVALS -->
     <section class="tt-card">

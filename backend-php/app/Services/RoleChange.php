@@ -14,50 +14,81 @@ use App\Support\Roles;
  *  - Only teacher, HOD and coordinator accounts move, and only between those
  *    three. Students keep their role (their email proves it); admins are made
  *    and kept by the `admin:create` command, never through the API.
- *  - Nobody changes their own role, except a coordinator handing over (below).
+ *  - Nobody changes their own role.
  *  - One HOD and one coordinator per department, and a HOD or coordinator must
  *    have a department. A second one is refused with the name of the first:
  *    change them back to teacher first.
- *  - An admin may do this for every department. A coordinator only for the
- *    staff of their own department, and only role and teacher record.
- *  - The HOD is an admin's alone: a coordinator can neither make a HOD nor
- *    send one back to teacher (403). A coordinator can only hand over the
- *    coordinator role.
- *  - Handing over: a coordinator who makes someone else coordinator becomes a
- *    teacher in the same step, so a department is never left without one and
- *    never has two.
+ *  - An admin may do this for every department, any of the three roles.
+ *  - The HOD (web_hod.docx, R23-R25): only the role, only of their own
+ *    department's teachers and coordinator, and only teacher <-> coordinator.
+ *    So the HOD appoints and removes the coordinator, and nothing else.
+ *  - A coordinator (Q8, decided 18 Dec): no role at all, only names and teacher
+ *    records of their department's staff. Before 18 Dec a coordinator could
+ *    also set the HOD and hand over their own role; both went, because a
+ *    coordinator who could demote the HOD reviewing their timetable would make
+ *    the HOD's review mean nothing. HODs are set by an admin only.
  */
 final class RoleChange
 {
     /** Fields a coordinator may change on the users screen; the rest is for admins. */
-    public const COORDINATOR_FIELDS = ['name', 'role', 'teacher_id'];
+    public const COORDINATOR_FIELDS = ['name', 'teacher_id'];
+
+    /** The one field a HOD may change: the role (teacher <-> coordinator). */
+    public const HOD_FIELDS = ['role'];
+
+    /** The roles a HOD moves an account between. */
+    public const HOD_ROLES = [Roles::TEACHER, Roles::COORDINATOR];
+
+    /** Which fields each non-admin role may send (an admin may send any). */
+    public static function allowedFields(User $actor): ?array
+    {
+        return match (Roles::of($actor)) {
+            Roles::ADMIN => null,   // every field
+            Roles::HOD => self::HOD_FIELDS,
+            default => self::COORDINATOR_FIELDS,
+        };
+    }
+
+    /** The 403 message for a field outside allowedFields(). */
+    public static function fieldsRefusal(User $actor): string
+    {
+        return Roles::of($actor) === Roles::HOD
+            ? 'A HOD can change only role'
+            : 'A coordinator can change only name and teacher_id';
+    }
 
     private const LABELS = [Roles::HOD => 'a HOD', Roles::COORDINATOR => 'a coordinator'];
 
     /** May $actor see and change this account on the users screen? */
     public static function canManage(User $actor, User $user): bool
     {
+        $ownDepartment = $actor->department_id !== null && (int) $user->department_id === (int) $actor->department_id;
+
         return match (Roles::of($actor)) {
             Roles::ADMIN => true,
-            Roles::COORDINATOR => in_array($user->role, Roles::DEPARTMENT_STAFF, true)
-                && $actor->department_id !== null && (int) $user->department_id === (int) $actor->department_id,
+            // the department's teachers and its coordinator: whom the HOD appoints from and removes
+            Roles::HOD => $ownDepartment && in_array($user->role, self::HOD_ROLES, true),
+            // the department's staff, for names and teacher records (no roles: Q8)
+            Roles::COORDINATOR => $ownDepartment && in_array($user->role, Roles::DEPARTMENT_STAFF, true),
             default => false,
         };
     }
 
     /**
-     * Sets $newRole on $user (not saved). When a coordinator hands over, $actor is
-     * made a teacher here too (not saved either): the caller saves $actor before
-     * checkLead() and before saving $user, so neither sees two coordinators.
-     * Returns whether it handed over.
+     * Sets $newRole on $user (not saved). The caller then runs checkLead() (one
+     * HOD and one coordinator per department) and saves.
      */
-    public static function apply(User $actor, User $user, string $newRole): bool
+    public static function apply(User $actor, User $user, string $newRole): void
     {
         if ($newRole === $user->role) {
-            return false;
+            return;
         }
         if ($user->id === $actor->id) {
             abort(400, "You can't change your own role");
+        }
+        if (Roles::of($actor) === Roles::HOD
+            && ! (in_array($user->role, self::HOD_ROLES, true) && in_array($newRole, self::HOD_ROLES, true))) {
+            abort(403, 'A HOD can only make a teacher coordinator, or a coordinator teacher');
         }
         if (! in_array($user->role, Roles::DEPARTMENT_STAFF, true)) {
             abort(400, 'Only teacher, HOD and coordinator accounts can change role');
@@ -71,14 +102,6 @@ final class RoleChange
             abort(403, 'Only an admin can make someone a HOD or send a HOD back to teacher');
         }
         $user->role = $newRole;
-
-        if ($newRole === Roles::COORDINATOR && Roles::of($actor) === Roles::COORDINATOR) {
-            $actor->role = Roles::TEACHER;   // hand over
-
-            return true;
-        }
-
-        return false;
     }
 
     /**

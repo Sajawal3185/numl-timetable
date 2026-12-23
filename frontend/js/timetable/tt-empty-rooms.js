@@ -12,7 +12,7 @@
 (async function () {
   "use strict";
 
-  const me = await TT.init({ allowed: ["teacher", "hod", "coordinator"] });
+  const me = await TT.init({ allowed: ["teacher", "coordinator"] });   // not the HOD (Q7), not the admin (books no makeups)
   if (!me) return;
 
   const el = TT.el;

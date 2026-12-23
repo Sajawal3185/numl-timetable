@@ -1,8 +1,20 @@
 
 /* ==========================================================================
-   tt-approvals.js
-   Swap approvals + Teacher exemption approvals
-   Roles: HOD, Coordinator, Admin
+   tt-approvals.js - swap-approvals.html: swap, makeup and teacher
+   exemption approvals. Roles: coordinator, HOD, admin.
+
+   Swaps: GET /api/swap-requests?scope=to_decide, the pending requests this
+   person may decide (SwapService::canDecide):
+     coordinator -> their department's, unless the coordinator is part of it
+     hod         -> their department's that the coordinator IS part of (Q6,
+                    web_hod.docx answers of 18 Dec); never their own
+     admin       -> all pending requests
+   A request still waiting for the other class's teacher (stage
+   awaiting_teacher, R35) can be rejected but not approved yet (Q4c).
+
+   Makeup requests (R53; Q6, Q11): GET /api/makeup/requests?scope=to_decide,
+   POST /api/makeup/{id}/approve | /reject {note}. The coordinator decides a
+   teacher's (and the HOD's), the HOD the coordinator's own, an admin any.
    ========================================================================== */
 
 (async function () {
@@ -44,9 +56,11 @@
     summary.textContent =
       pendingCount + " pending swap request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod" || me.role === "coordinator"
-        ? " in your department."
-        : " across all departments.");
+      (me.role === "hod"
+        ? " that the coordinator is part of: as HOD you decide only these."
+        : me.role === "coordinator"
+          ? " in your department."
+          : " across all departments.");
 
     empty.hidden = pendingCount > 0;
   }
@@ -112,13 +126,12 @@
         await loadSwaps();
       }
     } catch (err) {
+      // A plain-string 409 detail: the request changed meanwhile (decided by
+      // someone else, or the other teacher's answer no longer counts). A clash
+      // 409 has an object detail, so it stays on the card.
       if (err.status === 409 && typeof err.detail === "string") {
         await loadSwaps();
-        TT.showMsg(
-          pageMsg,
-          "This request was already decided. The list has been refreshed.",
-          "error"
-        );
+        TT.showMsg(pageMsg, err.detail + ". The list has been refreshed.", "error");
       } else {
         TT.showError(msg, err);
         card.querySelectorAll("button").forEach((b) => {
@@ -129,10 +142,12 @@
   }
 
   function swapCard(s) {
+    const target = entryById.get(Number(s.target_entry_id));
+    const stage = TT.swapStage(s, target && target.teacher_id != null ? names.teacherLabel(target.teacher_id) : null);
     const card = TT.el("article", { className: "paper-card" }, [
       TT.el("span", {
-        className: "tt-status " + s.status,
-        text: s.status
+        className: "tt-status " + stage.css,
+        text: stage.text
       }),
       TT.el("h3", { text: "Swap Request #" + s.id }),
       TT.el("p", {
@@ -175,6 +190,12 @@
         attrs: { type: "button" }
       });
 
+      if (s.stage === "awaiting_teacher") {
+        // R35: not before the other teacher accepts; rejecting is fine (Q4c)
+        approveBtn.disabled = true;
+        approveBtn.title = stage.text + " first.";
+        card.appendChild(TT.el("p", { className: "tt-hint", text: "Approve opens once the other teacher accepts. You can reject it now." }));
+      }
       approveBtn.addEventListener("click", () => decideSwap(s, card, true));
       rejectBtn.addEventListener("click", () => decideSwap(s, card, false));
 
@@ -200,7 +221,8 @@
     try {
       const swaps = await window.TTApi.request(
         "GET",
-        "/api/swap-requests"
+        "/api/swap-requests",
+        { query: { scope: "to_decide" } }
       );
 
       if (versionAtStart !== decisionVersion) {
@@ -411,9 +433,73 @@
     return;
   }
 
+  /* ---- Makeup requests (R53) ------------------------------------------ */
+  const mkList = document.getElementById("mkReqList");
+  const mkEmpty = document.getElementById("mkReqEmpty");
+  const mkMsg = document.getElementById("mkReqMsg");
+
+  async function decideMakeup(m, card, approve) {
+    const msg = card.querySelector(".form-msg");
+    const note = card.querySelector("input").value.trim();
+    if (!approve && !note) {
+      TT.showMsg(msg, "Write a note explaining the rejection first.", "error");
+      card.querySelector("input").focus();
+      return;
+    }
+    card.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try {
+      await window.TTApi.request("POST", "/api/makeup/" + m.id + (approve ? "/approve" : "/reject"),
+        approve ? {} : { body: { note } });
+      card.querySelector(".actions").remove();
+      card.querySelector("input").remove();
+      card.querySelector(".tt-note-field").remove();
+      TT.showMsg(msg, approve ? "Approved. The teacher and the section's students have been told."
+        : "Rejected. The teacher has been told.", "ok");
+    } catch (err) {
+      TT.showError(msg, err);   // 409: taken meanwhile, or already decided
+      card.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  function makeupCard(m) {
+    const noteId = "mk-note-" + m.id;
+    const approveBtn = TT.el("button", { className: "btn solid", text: "Approve", attrs: { type: "button" } });
+    const rejectBtn = TT.el("button", { className: "btn dark", text: "Reject", attrs: { type: "button" } });
+    const card = TT.el("article", { className: "paper-card" }, [
+      TT.el("span", { className: "tt-status pending", text: "Requested" }),
+      TT.el("h3", { text: names.courseLabel(m.course_id) + " · " + names.teacherLabel(m.teacher_id) }),
+      TT.el("p", { text: m.day_of_week + " " + TT.hhmm(m.start_time) + "–" + TT.hhmm(m.end_time) + (m.class_date ? " · " + m.class_date : "") }),
+      TT.el("p", { text: names.sectionLabel(m.section_id) + " · Room " + names.roomLabel(m.room_id) }),
+      m.reason ? TT.el("p", { text: "Reason: " + m.reason }) : null,
+      TT.el("label", { className: "tt-note-field", text: "Note", attrs: { for: noteId } }),
+      TT.el("input", { attrs: { type: "text", id: noteId, maxlength: "500", placeholder: "Note (required to reject)" } }),
+      TT.el("div", { className: "actions" }, [approveBtn, rejectBtn]),
+      TT.el("p", { className: "form-msg", attrs: { role: "alert" } })
+    ]);
+    approveBtn.addEventListener("click", () => decideMakeup(m, card, true));
+    rejectBtn.addEventListener("click", () => decideMakeup(m, card, false));
+    return card;
+  }
+
+  async function loadMakeups() {
+    if (window.TTApi.isMock) {   // Q13: mock mode books makeups at once, nothing to decide
+      mkEmpty.hidden = false;
+      return;
+    }
+    try {
+      const rows = await window.TTApi.request("GET", "/api/makeup/requests", { query: { scope: "to_decide" } });
+      TT.clear(mkList);
+      rows.forEach((m) => mkList.appendChild(makeupCard(m)));
+      mkEmpty.hidden = rows.length > 0;
+      TT.showMsg(mkMsg, "");
+    } catch (err) {
+      TT.showError(mkMsg, err);
+    }
+  }
+
   document.getElementById("apprReload").addEventListener("click", async () => {
-    await load();
+    await Promise.all([load(), loadMakeups()]);
   });
 
-  await load();
+  await Promise.all([load(), loadMakeups()]);
 })();

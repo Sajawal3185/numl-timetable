@@ -131,7 +131,15 @@ class DemoSeedTest extends TestCase
         // free
         $sid = $this->postJson('/api/swap-requests', ['entry_id' => $entry('BSSE-5A', 'Wednesday', '10:00'), 'target_entry_id' => $entry('BSSE-5B', 'Wednesday', '08:30')])
             ->assertCreated()->json('id');
+        $this->asUser($this->user('hod-100301'));   // R34: the HOD no longer decides swaps
+        $this->postJson("/api/swap-requests/$sid/approve")->assertForbidden();
+        // R35, R45: the 5B class is Ms. Sara Khan's (the HOD): she accepts first, like any teacher
+        $this->asUser($this->user('crd-100302'));
+        $this->postJson("/api/swap-requests/$sid/approve")->assertStatus(409)
+            ->assertExactJson(['detail' => 'Ms. Sara Khan has not accepted this swap yet']);
         $this->asUser($this->user('hod-100301'));
+        $this->postJson("/api/swap-requests/$sid/accept")->assertOk()->assertJsonPath('stage', 'awaiting_approval');
+        $this->asUser($this->user('crd-100302'));
         $this->postJson("/api/swap-requests/$sid/approve")->assertOk()->assertJsonPath('status', 'approved');
     }
 

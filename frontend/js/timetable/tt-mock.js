@@ -294,15 +294,18 @@
     });
   }
 
-  /* core/permissions.can_decide_swap */
+  /* SwapService::canDecide, simplified (mock mode, Q13): the department's
+     coordinator, or its HOD when the requester is the coordinator (Q6); an
+     admin any. Mock mode has no "other teacher accepts" step (R35): the real
+     backend does. */
   function canDecideSwap(db, user, swap) {
     const requester = byId(db.teachers, swap.requester_teacher_id);
     if (!requester || requester.user_id === user.id) return false;
     if (user.role === "admin") return true;
-    if (user.role === "hod" || user.role === "coordinator") {
-      return user.department_id != null && user.department_id === requester.department_id;
-    }
-    return false;
+    if (user.department_id == null || user.department_id !== requester.department_id) return false;
+    const requesterUser = requester.user_id != null ? byId(db.users, requester.user_id) : null;
+    const byCoordinator = !!requesterUser && requesterUser.role === "coordinator";
+    return user.role === "coordinator" ? !byCoordinator : user.role === "hod" && byCoordinator;
   }
 
   /* ---- Route handlers -------------------------------------------------- */
@@ -535,7 +538,7 @@
   // routers/swaps.py create_swap()
   route("POST", /^\/api\/swap-requests$/, (db, req) => {
     const user = currentUser(db, req.token);
-    requireRoles(user, ["teacher"]);
+    requireRoles(user, ["teacher", "hod", "coordinator"]);
     const b = req.body || {};
     const entryId = toInt(b.entry_id, "entry_id", true);
     const targetId = toInt(b.target_entry_id, "target_entry_id", true);
@@ -568,17 +571,13 @@
     const user = currentUser(db, req.token);
     requireRoles(user, STAFF);
     let rows = [];
-    if (user.role === "teacher") {
+    const scope = req.query.scope || (user.role === "teacher" ? "mine" : "to_decide");
+    if (scope === "mine") {
       const t = teacherOfUser(db, user);
       rows = t ? db.swap_requests.filter((s) => s.requester_teacher_id === t.id) : [];
-    } else if (user.role === "hod" || user.role === "coordinator") {
-      rows = db.swap_requests.filter((s) => {
-        const t = byId(db.teachers, s.requester_teacher_id);
-        return s.status === "pending" && t && t.department_id === user.department_id;
-      });
-    } else {
-      rows = db.swap_requests.filter((s) => s.status === "pending");
-    }
+    } else if (scope === "to_decide") {
+      rows = db.swap_requests.filter((s) => s.status === "pending" && canDecideSwap(db, user, s));
+    }   // "to_me": mock mode has no accept step, so nothing to answer
     rows = rows.slice().sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
     return { status: 200, data: rows.map((s) => pick(s, SHAPES.SwapRequestOut)) };
   });
@@ -619,7 +618,7 @@
   // routers/swaps.py cancel_swap()
   route("POST", /^\/api\/swap-requests\/(\d+)\/cancel$/, (db, req) => {
     const user = currentUser(db, req.token);
-    requireRoles(user, ["teacher"]);
+    requireRoles(user, ["teacher", "hod", "coordinator"]);
     const swap = byId(db.swap_requests, req.params[1]);
     if (!swap) throw new HttpError(404, "Swap request not found");
     const requester = byId(db.teachers, swap.requester_teacher_id);
