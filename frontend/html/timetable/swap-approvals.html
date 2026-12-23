@@ -1,13 +1,16 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Approvals | NUML Timetable Automation</title>
+
   <link rel="stylesheet" href="../../css/master.css">
   <link rel="stylesheet" href="../../css/app.css">
   <link rel="preload" as="image" href="../../images/numl.webp">
 </head>
+
 <body class="tt-page">
 
   <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
@@ -15,21 +18,39 @@
   <header class="page-head">
     <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
     <h1>Approvals</h1>
-    <p>Swap and makeup requests you decide. For a swap, the other class's teacher accepts first; approving updates the timetable.</p>
+    <p>Swap, makeup and teacher exemption requests you decide. For a swap, the other class's teacher accepts first; approving updates the timetable.</p>
   </header>
 
   <div class="page-body" id="ttGate">
-    <section class="tt-card"><p>Checking your session…</p></section>
+    <section class="tt-card">
+      <p>Checking your session…</p>
+    </section>
   </div>
 
   <main class="page-body" id="ttMain" hidden>
-    <section class="filters">
-      <p class="section-description" id="apprSummary">Loading pending requests…</p>
-      <button type="button" class="btn dark" id="apprReload">Reload list</button>
+
+    <!-- SWAP APPROVALS -->
+    <section class="tt-card">
+      <h2>Swap Requests</h2>
+
+      <div class="filters">
+        <p class="section-description" id="apprSummary">
+          Loading pending swap requests…
+        </p>
+
+        <button type="button" class="btn dark" id="apprReload">
+          Reload All Requests
+        </button>
+      </div>
+
+      <p class="form-msg" id="apprMsg" role="alert"></p>
+
+      <div class="papers-grid" id="apprList"></div>
+
+      <p class="empty" id="apprEmpty" hidden>
+        No pending swap requests.
+      </p>
     </section>
-    <p class="form-msg" id="apprMsg" role="alert"></p>
-    <div class="papers-grid" id="apprList"></div>
-    <p class="empty" id="apprEmpty" hidden>No pending swap requests.</p>
 
     <div class="view-heading">
       <h2>Makeup requests</h2>
@@ -38,6 +59,30 @@
     <p class="form-msg" id="mkReqMsg" role="alert"></p>
     <div class="papers-grid" id="mkReqList"></div>
     <p class="empty" id="mkReqEmpty" hidden>No makeup requests waiting.</p>
+
+    <!-- TEACHER EXEMPTION APPROVALS -->
+    <section class="tt-card">
+      <h2>Teacher Exemption Requests</h2>
+
+      <p class="section-description" id="exemptApprSummary">
+        Loading exemption requests…
+      </p>
+
+      <p class="form-msg" id="exemptApprMsg" role="alert"></p>
+
+      <div class="papers-grid" id="exemptApprList"></div>
+
+      <p class="empty" id="exemptApprEmpty" hidden>
+        No pending teacher exemption requests.
+      </p>
+
+      <p class="section-description">
+        Note: Approving an exemption records the teacher's unavailability
+        for that date. It does not automatically cancel or change the class
+        in the timetable.
+      </p>
+    </section>
+
   </main>
 
   <script src="../../js/timetable/tt-config.js"></script>
@@ -46,5 +91,6 @@
   <script src="../../js/timetable/tt-layout.js"></script>
   <script src="../../js/timetable/tt-bell.js"></script>
   <script src="../../js/timetable/tt-approvals.js"></script>
+
 </body>
 </html>

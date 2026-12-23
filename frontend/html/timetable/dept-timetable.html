@@ -69,12 +69,10 @@
             <option>Wednesday</option>
             <option>Thursday</option>
             <option>Friday</option>
-            <option>Saturday</option>
-            <option>Sunday</option>
           </select>
         </label>
-        <label>From *<input type="time" id="dtfStart" step="300"></label>
-        <label>To *<input type="time" id="dtfEnd" step="300"></label>
+        <label>From *<input type="time" id="dtfStart" step="300" min="08:00" max="19:10"></label>
+        <label>To *<input type="time" id="dtfEnd" step="300" min="08:00" max="19:10"></label>
         <label>Group (a lab split in two)<input type="text" id="dtfGroup" maxlength="20" placeholder="Whole section"></label>
       </div>
       <div class="dt-bar">
@@ -88,7 +86,7 @@
     <section class="filters tt-summary">
       <p class="section-description" id="dtSummary">Loading the timetable…</p>
     </section>
-    <div class="tt-week" id="dtWeek"></div>
+    <div class="tt-week weekdays" id="dtWeek"></div>
   </main>
 
   <script src="../../js/timetable/tt-config.js"></script>

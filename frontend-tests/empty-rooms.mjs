@@ -47,7 +47,7 @@ const { w, d, errors } = await open("timetable/empty-rooms.html", teacher, { sid
   await search(w, d, "Monday", "08:30", "10:00");
   const monday = roomNames(d);
   check(monday.length > 0 && !monday.includes("R-101"), "R-101 is busy Monday 08:30: " + monday.join(", "));
-  await search(w, d, "Monday", "07:00", "08:30");
+  await search(w, d, "Monday", "08:00", "08:30");
   check(roomNames(d).includes("R-101"), "and free just before");
 
   await search(w, d, "Monday", "08:30", "10:00", { seats: "1000" });
@@ -56,8 +56,25 @@ const { w, d, errors } = await open("timetable/empty-rooms.html", teacher, { sid
   await search(w, d, "Monday", "10:00", "09:00");
   check(/end time must be after/.test(text(d, "erMsg")), "end before start is refused in the page");
 
+  // Night hours are not working hours (the screenshot of 00:00 to 22:00): refused in the page, nothing asked
+  const shown = $(d, "erTable").innerHTML;
+  const before = [];
+  const asked = w.fetch;
+  w.fetch = (url, opts) => { if (/\/api\/rooms\/empty/.test(String(url))) before.push(url); return asked(url, opts); };
+  for (const [from, to] of [["00:00", "22:00"], ["07:00", "09:00"], ["18:00", "20:00"], ["19:10", "20:00"], ["22:00", "23:00"]]) {
+    await search(w, d, "Monday", from, to);
+    check(/between 08:00 and 19:10/.test(text(d, "erMsg")) && /error/.test($(d, "erMsg").className),
+      from + " to " + to + " is refused: " + text(d, "erMsg"));
+  }
+  check(before.length === 0 && $(d, "erTable").innerHTML === shown, "a refused time asks nothing and leaves the table as it was");
+  await search(w, d, "Monday", "08:00", "19:10");
+  check(/free on Monday, 08:00 to 19:10/.test(text(d, "erMsg")), "the whole working day is allowed: " + text(d, "erMsg"));
+  w.fetch = asked;
+  check($(d, "erStart").min === "08:00" && $(d, "erEnd").max === "19:10" && /08:00 to 19:10/.test(text(d, "erHours")),
+    "the time pickers and the note show the working hours");
+
   // a failed search doesn't leave the last table under its error (review of #149)
-  await search(w, d, "Monday", "07:00", "08:30");
+  await search(w, d, "Monday", "08:00", "08:30");
   const realFetch = w.fetch;
   w.fetch = (url, opts) => (/\/api\/rooms\/empty/.test(String(url)) ? Promise.reject(new TypeError("offline")) : realFetch(url, opts));
   await search(w, d, "Monday", "08:30", "10:00");
@@ -83,9 +100,9 @@ console.log("3. My department's rooms, or all");
   const cs = (await api("GET", "/api/departments", admin.token)).data.find((x) => x.code === "CS");
   const made = await api("POST", "/api/rooms", admin.token, { name: "CS-LAB-7", capacity: 40, room_type: "lab", department_id: cs.id });
   check(made.status === 201, "a CS room exists");
-  await search(w, d, "Sunday", "10:00", "11:00", { scope: "mine" });
+  await search(w, d, "Friday", "18:00", "19:00", { scope: "mine" });
   check(!roomNames(d).includes("CS-LAB-7") && roomNames(d).length > 0, "SE's teacher: CS's room is not among theirs");
-  await search(w, d, "Sunday", "10:00", "11:00", { scope: "all" });
+  await search(w, d, "Friday", "18:00", "19:00", { scope: "all" });
   const row = [...$(d, "erTable").querySelectorAll("tbody tr")].find((tr) => tr.textContent.startsWith("CS-LAB-7"));
   check(!!row && /Lab/.test(row.textContent) && /CS$/.test(row.textContent), "All rooms: CS-LAB-7, a lab of CS");
   check(errors.length === 0, "no page errors " + errors.join("; "));

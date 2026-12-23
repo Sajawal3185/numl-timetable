@@ -91,6 +91,14 @@ class CoordinatorManagementTest extends TestCase
             $this->putRole($this->hod, $target, ['role' => Roles::TEACHER])->assertNotFound()
                 ->assertExactJson(['detail' => 'User not found']);
         }
+        // A disallowed field must not reveal whether an inaccessible account exists.
+        $this->putRole($this->hod, $usman, ['department_id' => $this->cs->id])
+            ->assertNotFound();
+
+$this->asUser($this->hod)
+    ->putJson('/api/admin/users/999999', ['department_id' => $this->cs->id])
+    ->assertNotFound();
+
         // their own role: never
         $this->putRole($this->hod, $this->hod, ['role' => Roles::TEACHER])->assertNotFound();
         // only teacher <-> coordinator: not HOD, not admin, not student

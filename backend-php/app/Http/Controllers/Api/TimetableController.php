@@ -16,9 +16,11 @@ use App\Services\TimetableImport\SheetReader;
 use App\Services\TimetableImport\TimetableLoader;
 use App\Services\TimetableImport\TimetableParser;
 use App\Services\TimetableImport\TimetableRow;
+use App\Services\UploadCategory;
 use App\Support\DayTime;
 use App\Support\DryRun;
 use App\Support\OwnSection;
+use App\Support\Programs;
 use App\Support\Roles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -67,6 +69,30 @@ class TimetableController extends Controller
         ]);
 
         $query = TimetableEntry::query();
+
+        // A coordinator browses only their own department's timetable
+        // (Wajiha's coordinator changes, point 11), even when department_id is
+        // left out, so a direct API request cannot list another department's week.
+        // A teacher's classes (?teacher_id=) are not cut down: a HOD who teaches in
+        // another department still sees that class in My Timetable, and the makeup
+        // and swap pages still see every class of the teacher (Sajawal's review).
+        // department_id=0 means "no filter", as everywhere else here.
+        // (A HOD is not limited: Amna's HOD doc, R7/Q10, lets them pick any department and view it.)
+        if (Roles::of($request->user()) === Roles::COORDINATOR && ! ($q['teacher_id'] ?? null)) {
+            $ownDepartmentId = $request->user()->department_id;
+            if ($ownDepartmentId === null) {
+                abort(403, 'Your account is not assigned to a department');
+            }
+            if (($q['department_id'] ?? null) && (int) $q['department_id'] !== (int) $ownDepartmentId) {
+                abort(403, "You can only view your own department's timetable");
+            }
+            $q['department_id'] = (int) $ownDepartmentId;
+            // and a coordinator only their own program (point 12): SE's coordinator BSSE
+            if ($program = Programs::forCoordinator($request->user())) {
+                $query->whereIn('section_id', Programs::sectionIds((int) $ownDepartmentId, $program));
+            }
+        }
+
         OwnSection::limit($query, $request->user(), $q['section_id'] ?? null);
         foreach (['section_id', 'teacher_id', 'room_id', 'course_id'] as $column) {
             if ($q[$column] ?? null) {   // 0 means "no filter", as in Python
@@ -145,6 +171,8 @@ class TimetableController extends Controller
         }
 
         $parsed = TimetableParser::parse($sheets, $code);
+        // A teachers, courses, sections or rooms list is not a timetable, whatever the request says.
+        UploadCategory::assertMatches('timetable', $sheets, $code, $parsed->rows !== []);
         [$good, $validationIssues] = TimetableParser::validate($parsed->rows);
         $issues = [...$parsed->issues, ...$validationIssues];
 
