@@ -26,7 +26,9 @@
               load; the check says how many (entries_to_remove), and Save asks
               first. One class is changed on the Department Timetable page.
      Rooms    GET /api/rooms?department_id=   the department's rooms + shared ones
-              POST /api/rooms, PUT /api/rooms/{id}   own rooms (an admin: all)
+              POST /api/rooms (an admin only: the Add a room form),
+              PUT /api/rooms/{id}   own rooms (an admin: all). A coordinator's
+              rooms come from a rooms or timetable upload.
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
@@ -59,6 +61,10 @@
 
   const isAdmin = me.role === "admin";
   const runsStaff = me.role === "coordinator" || isAdmin;   // the users screen is theirs
+  if (runsStaff && !isAdmin) {
+    $("dpStaffHint").textContent = "Teachers join by signing up with their NUML email. Link each one to their " +
+      "teacher record so their classes show up. The department's HOD is set by an admin.";
+  }
 
   const TYPE_LABEL = { deadline: "Deadline", event: "Event", holiday: "Holiday", department: "Department activity" };
 
@@ -79,6 +85,7 @@
 
   let dept = null;
   let checkedFile = null;   // the file that passed "Check file", for Save
+  let checkedFor = null;    // what that check was for: {kind, deptId, replace, file}; Save only sends exactly this
   let checkedRemoves = 0;   // with Replace: how many classes that check said would go
   let uploadRun = 0;        // bumped by every check, save and reset: a late answer to an older one is dropped
   let editing = null;       // the event being edited, or null
@@ -250,10 +257,14 @@
     } else if (!isAdmin) {
       // a coordinator sets no role (Q8, web_hod.docx); the server refuses it too
     } else if (u.role === "teacher") {
-      const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
-      if (hod) {
-        makeHod.disabled = true;
-        makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
+      // The HOD is set by an admin only (a coordinator can't turn a HOD back to a teacher either).
+      if (isAdmin) {
+        const makeHod = button("Make HOD", () => changeUser(u, { role: "hod" }, u.name + " is now the HOD of " + dept.code + "."));
+        if (hod) {
+          makeHod.disabled = true;
+          makeHod.title = dept.code + " already has a HOD (" + hod.name + "). Change them back to teacher first.";
+        }
+        actions.appendChild(makeHod);
       }
       actions.appendChild(makeHod);
       const make = button("Make coordinator", () => changeUser(u, { role: "coordinator" }, u.name + " is now the coordinator of " + dept.code + "."));
@@ -320,19 +331,48 @@
     if (kind !== "timetable") $("dpReplace").checked = false;
   }
 
-  /* A new file, kind or department: the last check no longer applies. */
-  function resetUpload() {
+  /* What is chosen on screen right now. Save is only allowed for a check made for exactly this. */
+  function currentChoice() {
+    const f = $("dpFile").files[0] || null;
+    return {
+      kind: $("dpKind").value,
+      deptId: dept ? dept.id : null,
+      replace: $("dpKind").value === "timetable" && $("dpReplace").checked,
+      file: f
+    };
+  }
+
+  /* The same File object, and the same name, size and last-modified time: a file that was
+     picked again or changed on disk after the check is not the file that was checked. */
+  function sameChoice(a, b) {
+    if (!a || !b || !a.file || !b.file) return false;
+    return a.kind === b.kind && a.deptId === b.deptId && a.replace === b.replace &&
+      a.file === b.file && a.file.name === b.file.name && a.file.size === b.file.size &&
+      a.file.lastModified === b.file.lastModified;
+  }
+
+  /* A new file, kind or department: the last check no longer applies. The old report is
+     cleared and Save stays off until "Check file" has succeeded again for what is chosen now.
+     `why` is shown only when there was a check to throw away (a first pick says nothing). */
+  function resetUpload(why) {
+    const hadCheck = checkedFor !== null || $("dpReport").childNodes.length > 0;
     uploadRun++;
     checkedFile = null;
+    checkedFor = null;
     $("dpSave").disabled = true;
     $("dpCheck").disabled = false;
     TT.clear($("dpReport"));
-    msg("dpUploadMsg", "");
+    msg("dpUploadMsg", hadCheck && typeof why === "string" ? why : "");
   }
 
-  $("dpKind").addEventListener("change", () => { showKindHint(); resetUpload(); });
-  $("dpFile").addEventListener("change", resetUpload);
-  $("dpReplace").addEventListener("change", resetUpload);   // the check's report depends on it
+  const CHANGED = " Click Check file again before saving.";
+  $("dpKind").addEventListener("change", () => {
+    showKindHint();
+    resetUpload("The category changed, so the last check no longer applies." + CHANGED);
+  });
+  $("dpFile").addEventListener("change", () => resetUpload("The file changed, so the last check no longer applies." + CHANGED));
+  // the check's report depends on it
+  $("dpReplace").addEventListener("change", () => resetUpload("The Replace option changed, so the last check no longer applies." + CHANGED));
   $("dpUploadForm").addEventListener("submit", (event) => { event.preventDefault(); upload(true); });
   $("dpSave").addEventListener("click", () => upload(false));
   showKindHint();
@@ -344,13 +384,26 @@
   }
 
   async function upload(dryRun) {
-    const kind = $("dpKind").value;
-    const file = dryRun ? $("dpFile").files[0] : checkedFile;
+    const now = currentChoice();
+    if (!dryRun && !sameChoice(checkedFor, now)) {
+      // Save must never send something that was not checked: whatever changed since, check again.
+      resetUpload();
+      msg("dpUploadMsg", "The category, file or department is not the one that was checked." + CHANGED, "error");
+      return;
+    }
+    const kind = dryRun ? now.kind : checkedFor.kind;
+    const file = dryRun ? now.file : checkedFor.file;
     if (!file) {
       msg("dpUploadMsg", "Choose a file first.", "error");
       return;
     }
-    const replace = kind === "timetable" && $("dpReplace").checked;
+    if (dryRun) {
+      // A new check starts from nothing: the old preview and its Save are gone before the answer comes.
+      checkedFile = null;
+      checkedFor = null;
+      TT.clear($("dpReport"));
+    }
+    const replace = dryRun ? now.replace : checkedFor.replace;
     if (!dryRun && replace && !window.confirm("Replace " + dept.code + "'s timetable? The " + checkedRemoves +
       " classes now in it are removed (and the swap requests about them), then the " +
       "classes in " + file.name + " are loaded. Teachers and students see the new timetable at once.")) {
@@ -391,6 +444,7 @@
         fail("dpUploadMsg", { message: "Not saved: " + what + ". " + err.message });
       }
       $("dpCheck").disabled = false;
+      if (dryRun) { checkedFile = null; checkedFor = null; }   // a failed check leaves nothing to save
       $("dpSave").disabled = dryRun || !checkedFile;   // a failed save may be tried again
       return;
     }
@@ -405,12 +459,14 @@
       // A backend without Replace (FastAPI) doesn't answer "replace": saving would only add.
       if (replace && report.replace !== true) {
         checkedFile = null;
+        checkedFor = null;
         msg("dpUploadMsg", "This server can't replace a timetable, only add to it. Untick Replace, or remove the " +
           "old classes on the Department Timetable page.", "error");
         return;
       }
       const savable = kind === "timetable" ? report.rows_valid > 0 : report.created + report.updated > 0;
       checkedFile = savable ? file : null;
+      checkedFor = savable ? now : null;
       checkedRemoves = replace ? report.entries_to_remove : 0;
       $("dpSave").disabled = !savable;
       msg("dpUploadMsg", savable ? "Nothing is saved yet. Read the report below, then click Save."
@@ -418,6 +474,7 @@
         savable ? "" : "error");
     } else {
       checkedFile = null;
+      checkedFor = null;   // saved: another save needs a new check
       msg("dpUploadMsg", "Saved " + what + ".", "ok");
       if (kind === "timetable") useCache = null;   // the classes changed: work out again what they use
       if (kind === "rooms" || kind === "timetable") loadRooms();
@@ -521,27 +578,6 @@
     return promise;
   }
 
-  /* The folded "not in the current timetable" part under the Rooms table. */
-  function showOld(prefix, rows, noun, fill) {
-    const box = $(prefix + "Old");
-    const wrap = $(prefix + "OldWrap");
-    const toggle = $(prefix + "OldToggle");
-    TT.clear($(prefix + "OldTable"));
-    box.hidden = rows.length === 0;
-    wrap.hidden = true;
-    if (!rows.length) return;
-    const label = (open) => (open ? "Hide " : "Show ") + rows.length + " " + noun + (rows.length === 1 ? "" : "s") +
-      " not in the current timetable";
-    toggle.textContent = label(false);
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.onclick = () => {
-      const open = wrap.hidden;
-      wrap.hidden = !open;
-      toggle.textContent = label(open);
-      toggle.setAttribute("aria-expanded", String(open));
-    };
-    fill($(prefix + "OldTable"), rows);
-  }
 
   /* ---- Rooms --------------------------------------------------------------- */
   const typeLabel = (t) => (t === "lab" ? "Lab" : "Lecture room");
@@ -551,12 +587,8 @@
     const forDept = dept;
     TT.clear(tableEl);
     let rooms;
-    let use;
     try {
-      [rooms, use] = await Promise.all([
-        api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } }),
-        timetableUse(forDept)
-      ]);
+      rooms = await api.request("GET", "/api/rooms", { query: { department_id: forDept.id, limit: 500 } });
     } catch (err) {
       if (forDept === dept) fail("dpRoomsMsg", err);
       return;
@@ -565,22 +597,27 @@
     const ownFirst = (r) => (r.department_id === dept.id ? 0 : 1);
     rooms.sort((a, b) => (ownFirst(a) - ownFirst(b)) || a.name.localeCompare(b.name));
     $("dpRoomsEmpty").hidden = rooms.length > 0;
-    const current = use ? rooms.filter((r) => use.rooms.has(r.id)) : rooms;
+    // One table of every room (Wajiha's coordinator changes, point 8): no folded
+    // "not in the current timetable" part to show and hide.
     const fill = (t, rows) => {
-      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building", "Belongs to", ""]));
+      // "Belongs to" is an admin's column (Wajiha's coordinator changes, point 6): an upload
+      // gives every room it names to the department, so a coordinator saw CS labs as "SE".
+      // An admin keeps it, to see and fix that with Make shared / Give to.
+      t.appendChild(headRow(["Room", "Capacity (seats)", "Type", "Building"].concat(isAdmin ? ["Belongs to"] : [], [""])));
       t.appendChild(el("tbody", {}, rows.map(roomRow)));
     };
-    if (current.length) fill(tableEl, current);
-    showOld("dpRooms", use ? rooms.filter((r) => !use.rooms.has(r.id)) : [], "room", fill);
+    if (rooms.length) fill(tableEl, rooms);
   }
 
   function roomRow(r) {
     const own = r.department_id === dept.id;
     const belongs = own ? dept.code : "Shared";
-    if (!own && !isAdmin) {   // shared: every department may use it, an admin changes it
+    // Shared: every department may use it. An admin or a coordinator changes its seats,
+    // type and building (Wajiha's point 7); a HOD only reads it, as the backend says.
+    if (!own && !isAdmin && me.role !== "coordinator") {
       return el("tr", { className: "dp-shared" }, [
         el("td", {}, [el("strong", { text: r.name })]),
-        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell(belongs), cell("")
+        cell(r.capacity == null ? "Unknown" : r.capacity), cell(typeLabel(r.room_type)), cell(r.building), cell("")
       ]);
     }
     const cap = el("input", { attrs: { type: "number", min: "1", max: "1000", placeholder: "Unknown",
@@ -591,6 +628,12 @@
 
     const actions = el("td", { className: "dp-row-actions" }, [button("Save", () => {
       const seats = cap.value.trim();
+      // Saved only with both the seats and the building: a room half filled in is not saved.
+      if (seats === "" || building.value.trim() === "") {
+        msg("dpRoomsMsg", r.name + ": enter the capacity (seats) and the building, then Save.", "error");
+        (seats === "" ? cap : building).focus();
+        return;
+      }
       if (seats !== "" && !/^\d+$/.test(seats)) {
         msg("dpRoomsMsg", "Capacity is a number of seats, 1 to 1000.", "error");
         return;
@@ -605,8 +648,8 @@
     }
     return el("tr", {}, [
       el("td", {}, [el("strong", { text: r.name })]),
-      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building]), cell(belongs), actions
-    ]);
+      el("td", {}, [cap]), el("td", {}, [type]), el("td", {}, [building])
+    ].concat(isAdmin ? [cell(belongs)] : [], [actions]));
   }
 
   async function saveRoom(r, body, done) {
@@ -707,6 +750,9 @@
 
   $("dpSectionsSaveAll").addEventListener("click", () => saveSections(sectionRows));
 
+  // Add a room: an admin's only (Wajiha's coordinator changes, point 5). A coordinator's
+  // rooms come from a rooms or timetable upload; the server refuses them too (POST /api/rooms).
+  $("dpRoomForm").hidden = !isAdmin;
   $("dpRoomForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = $("dpRoomName").value.trim();
@@ -719,7 +765,8 @@
     }
     const body = { name, capacity: Number(seats), room_type: $("dpRoomType").value, department_id: dept.id };
     const building = $("dpRoomBuilding").value.trim();
-    if (building) body.building = building;
+    if (!building) { msg("dpRoomMsg", "Enter the building.", "error"); $("dpRoomBuilding").focus(); return; }
+    body.building = building;
 
     const btn = $("dpRoomAdd");
     btn.disabled = true;
