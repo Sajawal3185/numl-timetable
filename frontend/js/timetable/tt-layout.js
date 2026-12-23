@@ -25,6 +25,7 @@
      follow this one list. */
   const NAV_ITEMS = [
     { href: P.timetable, label: "My Timetable", roles: ["teacher", "hod", "coordinator"] },
+    { href: P.profile, label: "My Profile", roles: ["teacher"] },
     { href: P.swaps, label: "Swap Requests", roles: ["teacher"] },
     { href: P.exemptions, label: "Exemption Requests", roles: ["teacher"] },
     { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
