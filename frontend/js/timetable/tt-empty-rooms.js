@@ -26,10 +26,12 @@
 
   let deptById = new Map();
 
-  /* Today, from the next full hour to the hour after, always inside the working hours. */
+  /* Today (Monday on a Saturday or Sunday: no classes then), from the next full
+     hour to the hour after, always inside the working hours. */
   function setDefaults() {
     const now = new Date();
-    const day = TT.DAYS[(now.getDay() + 6) % 7];   // getDay(): 0 = Sunday
+    const today = TT.DAYS[(now.getDay() + 6) % 7];   // getDay(): 0 = Sunday
+    const day = TT.DAYS.slice(0, 5).includes(today) ? today : "Monday";
     const hour = Math.min(Math.max(now.getHours() + 1, openHour), closeHour - 1);
     $("erDay").value = day;
     $("erStart").value = two(hour) + ":00";
