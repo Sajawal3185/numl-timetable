@@ -155,6 +155,10 @@
     let rawSections;
     [rawSections, courses, teachers, rooms, entries, names] = got;
     sections = rawSections.map((s) => Object.assign({}, s, parseSection(s.name)));
+    // A coordinator runs their own program only (Wajiha's point 12): SE's coordinator
+    // BSSE, CS's BSCS. The server sends only those classes and refuses adding to others.
+    const ownProgram = me.role === "coordinator" && dept.code ? "BS" + String(dept.code).toUpperCase() : null;
+    if (ownProgram && sections.some((s) => s.program === ownProgram)) sections = sections.filter((s) => s.program === ownProgram);
     sectionById = new Map(sections.map((s) => [s.id, s]));
     msg("");
     buildFilters(false);
@@ -209,7 +213,10 @@
     const shifts = ["Morning", "Evening"].filter((s) => list.some((x) => x.shift === s));
     if (list.some((x) => !x.shift) && shifts.length) shifts.push(NOT_STATED);
     // a department whose names never say a shift doesn't need the filter
-    $("dtShiftLabel").hidden = !sections.some((s) => s.shift);
+    // Only worth showing when there is a choice: a department whose sections are
+    // all one shift (only morning sections uploaded) would offer "Both shifts" and
+    // "Morning", which show the same classes and read like a broken filter.
+    $("dtShiftLabel").hidden = new Set(sections.map((s) => s.shift || "")).size < 2;
     fill($("dtShift"), [option(NONE, "Both shifts")].concat(shifts.map((s) =>
       option(s, s === NOT_STATED ? "Not stated" : s))), keep);
     buildSectionList(keep);
@@ -262,10 +269,12 @@
       e.group_label ? el("span", { className: "tt-tag dt-group", text: e.group_label }) : null,
       el("span", { text: teacherName(e.teacher_id) }),
       el("span", { text: "Room: " + names.roomLabel(e.room_id) }),
-      el("div", { className: "dt-actions" }, [
+      // Change and Remove are an admin's (Wajiha's coordinator changes, point 10; the
+      // server refuses anyone else). A coordinator adds a class, an admin fixes one.
+      isAdmin ? el("div", { className: "dt-actions" }, [
         button("Change", () => openForm(e)),
         button("Remove", () => remove(e))
-      ])
+      ]) : null
     ];
     const node = el("article", { className: "tt-class" + (editing && editing.id === e.id ? " editing" : ""),
       attrs: { "data-entry": String(e.id) } }, lines);

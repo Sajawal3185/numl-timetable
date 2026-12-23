@@ -139,6 +139,28 @@ class TimetableParserTest extends TestCase
             [$r->section, $r->day, $r->startTime, $r->endTime, $r->courseCode, $r->courseTitle]);
     }
 
+    public function test_department_list_sheets_are_ignored_when_importing_timetable(): void
+    {
+        $workbook = Workbooks::xlsx([
+            'Timetable' => [
+                ['Section', 'Day', 'Start Time', 'End Time', 'Course Title', 'Teacher', 'Room'],
+                ['BSSE-1A', 'Monday', '08:00', '08:50', 'Programming Fundamentals', 'Mr. Khan', 'Room 8'],
+            ],
+            'Teachers' => [['Name', 'Email'], ['Mr. Khan', 'khan@numl.edu.pk']],
+            'Rooms' => [['Room', 'Capacity'], ['Room 8', '40']],
+            'Sections' => [['Section'], ['BSSE-1A']],
+            'Courses' => [['Code', 'Title'], ['SE101', 'Programming Fundamentals']],
+            'Notes' => [['Notes'], ['Additional information']],
+        ]);
+
+        $result = $this->parseFile($workbook, 'department.xlsx', 'SE');
+
+        $this->assertCount(1, $result->rows);
+        $this->assertSame(['Timetable'], $result->sheetsRead);
+        $this->assertSame([], $result->sheetsSkipped);
+        $this->assertSame([], $result->issues);
+    }
+
     public function test_unrecognised_sheet_is_reported_not_crashed(): void
     {
         $result = $this->parseFile(Workbooks::xlsx(['Weird' => [['hello', 'world'], ['foo', 'bar']]]), 'w.xlsx', 'SE');
