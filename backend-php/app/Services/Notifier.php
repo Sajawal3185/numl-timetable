@@ -48,9 +48,22 @@ final class Notifier
     }
 
     /** Imported teachers often have no login yet (user_id NULL): they are skipped. */
-    private static function teacherUserIds(array $teacherIds): array
+    public static function teacherUserIds(array $teacherIds): array
     {
         return Teacher::whereIn('id', array_filter($teacherIds))->whereNotNull('user_id')->pluck('user_id')->all();
+    }
+
+    /**
+     * The HODs of these departments, less anyone already told as a teacher in
+     * the change (R41/R42 web_hod.docx: told once, R45: a HOD who is a party
+     * gets the teacher's message only).
+     *
+     * @return list<int>
+     */
+    public static function hodUserIds(array $departmentIds, array $except = []): array
+    {
+        return User::whereIn('department_id', array_filter($departmentIds))->where('role', Roles::HOD)
+            ->whereNotIn('id', $except)->orderBy('id')->pluck('id')->all();
     }
 
     private static function studentUserIds(array $sectionIds): array

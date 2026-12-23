@@ -22,6 +22,8 @@ window.TT_CONFIG = Object.freeze({
     // Only the token is stored. The profile is re-read from /api/auth/me on
     // every page load, so the browser never holds a role it could edit.
     TOKEN_KEY: "ttAuthToken",
+    // set by a login, read once by tt-bell.js: show the unread notifications (R47)
+    LOGIN_NOTICE_KEY: "ttShowUnreadAfterLogin",
 
     MIN_PASSWORD: 8,
     MAX_PASSWORD: 72,   // bytes: bcrypt's limit, which the backend enforces
@@ -64,6 +66,8 @@ window.TT_CONFIG = Object.freeze({
         department: "department.html",
         deptTimetable: "dept-timetable.html",
         emptyRooms: "empty-rooms.html",
+        coordinators: "coordinator-management.html",
+        review: "timetable-review.html",
         admin: "admin.html",
         profile: "teacher-profile.html",
         users: "admin-users.html"
@@ -72,7 +76,8 @@ window.TT_CONFIG = Object.freeze({
     // Where each role lands after login. No student: they go to the Archive.
     START_PAGE: Object.freeze({
         teacher: "timetable.html",
-        hod: "swap-approvals.html",
+        // R29-R31 (web_hod.docx, image 6): the HOD's dashboard is their own week with the counts
+        hod: "timetable.html",
         coordinator: "department.html",
         admin: "admin.html"
     })

@@ -7,6 +7,10 @@
      not on every poll.
    - "Mark as read" -> PATCH /api/notifications/{id}/read
      "Mark all read" -> POST /api/notifications/read-all
+   - Right after a login (flag set by TTApi.flagFreshLogin) the first page
+     shows the unread notifications in a dialog, once (R47, web_hod.docx;
+     Q12: every staff role). View-only, like the bell itself (R48): it has
+     only Close and marks nothing read.
    - Skips polls while the tab is hidden: nobody sees the badge then, and a
      dozen open tabs would otherwise hit the server every 15 s each.
    Started by TT.init() in tt-layout.js once the user is known.
@@ -119,6 +123,51 @@
     if (open) loadList();
   }
 
+  function takeLoginFlag() {
+    try {
+      const set = sessionStorage.getItem(C.LOGIN_NOTICE_KEY) === "1";
+      sessionStorage.removeItem(C.LOGIN_NOTICE_KEY);   // before the fetch: never twice, even if it fails
+      return set;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function showUnreadAfterLogin() {
+    let items;
+    try {
+      items = await window.TTApi.request("GET", "/api/notifications", { query: { unread_only: true, limit: 20 } });
+    } catch (err) {
+      return;   // the bell still shows the count; a popup of an error helps nobody
+    }
+    if (!items.length) return;
+
+    const close = TT.el("button", { className: "btn", text: "Close", attrs: { type: "button" } });
+    const list = TT.el("ul", { className: "tt-login-notes" }, items.map((n) => TT.el("li", {}, [
+      TT.el("p", { text: n.message }),
+      TT.el("small", { text: TT.when(n.created_at) })
+    ])));
+    const title = items.length === 1 ? "You have 1 unread notification" : "You have " + items.length + " unread notifications";
+    const box = TT.el("div", { className: "tt-login-dialog", attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "ttLoginNoticeTitle" } }, [
+      TT.el("h2", { text: title, attrs: { id: "ttLoginNoticeTitle" } }),
+      list,
+      TT.el("p", { className: "muted", text: "They stay unread in the bell until you mark them read there." }),
+      TT.el("div", { className: "tt-login-dialog-actions" }, [close])
+    ]);
+    const overlay = TT.el("div", { className: "tt-login-overlay", attrs: { id: "ttLoginNotice" } }, [box]);
+    const shut = () => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey);
+      if (button) button.focus();
+    };
+    const onKey = (e) => { if (e.key === "Escape") shut(); };
+    close.addEventListener("click", shut);
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) shut(); });
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(overlay);
+    close.focus();
+  }
+
   function start(slot) {
     if (!slot || timer) return;
     button = TT.el("button", { className: "tt-bell", attrs: { type: "button", "aria-haspopup": "true", "aria-expanded": "false", "aria-label": "Notifications" } });
@@ -137,6 +186,7 @@
 
     refreshCount();
     timer = window.setInterval(refreshCount, C.POLL_MS);
+    if (takeLoginFlag()) showUnreadAfterLogin();
   }
 
   function stop() {

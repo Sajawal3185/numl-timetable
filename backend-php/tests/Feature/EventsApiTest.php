@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Department;
 use App\Models\User;
+use App\Support\Roles;
 use Database\Factories\UserFactory;
 use Tests\TestCase;
 
@@ -26,10 +27,11 @@ class EventsApiTest extends TestCase
         User::factory()->role('student')->create(['identifier' => 'se-123456', 'name' => 'STUDENT']);
         User::factory()->role('teacher')->create(['identifier' => 't-ali', 'name' => 'TEACHER', 'department_id' => $this->dept->id]);
         User::factory()->role('hod')->create(['identifier' => 'h-sara', 'name' => 'HOD', 'department_id' => $this->dept->id]);
+        User::factory()->role('coordinator')->create(['identifier' => 'c-kamran', 'name' => 'COORDINATOR', 'department_id' => $this->dept->id]);
         User::factory()->role('admin')->create(['identifier' => 'a-root', 'name' => 'ADMIN']);
     }
 
-    private const WHO = ['student' => 'se-123456', 'teacher' => 't-ali', 'hod' => 'h-sara', 'admin' => 'a-root'];
+    private const WHO = ['student' => 'se-123456', 'teacher' => 't-ali', 'hod' => 'h-sara', 'coordinator' => 'c-kamran', 'admin' => 'a-root'];
 
     /** Acts as that role (token fetched once, so the login limit is never hit). */
     private function as(string $role): static
@@ -52,10 +54,13 @@ class EventsApiTest extends TestCase
         $this->as('student')->postJson('/api/events', $this->ev())->assertStatus(403);
         $this->as('teacher')->postJson('/api/events', $this->ev())->assertStatus(403);
 
-        // A HOD (or coordinator) manages their own department's events; university-wide ones are admins'.
-        $this->as('hod')->postJson('/api/events', $this->ev())->assertStatus(403)
+        // Q7 (web_hod.docx): the HOD has no events, not even their own department's.
+        $this->as('hod')->postJson('/api/events', $this->ev(['department_id' => $this->dept->id]))->assertStatus(403)
+            ->assertExactJson(['detail' => Roles::DENIED]);
+        // The coordinator manages their own department's events; university-wide ones are admins'.
+        $this->as('coordinator')->postJson('/api/events', $this->ev())->assertStatus(403)
             ->assertExactJson(['detail' => "You can only manage your own department's events"]);
-        $r = $this->as('hod')->postJson('/api/events', $this->ev(['end_date' => '2026-10-25', 'location' => 'Main hall', 'department_id' => $this->dept->id]))
+        $r = $this->as('coordinator')->postJson('/api/events', $this->ev(['end_date' => '2026-10-25', 'location' => 'Main hall', 'department_id' => $this->dept->id]))
             ->assertStatus(201);
         $eid = $r->json('id');
 
