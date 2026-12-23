@@ -28,6 +28,14 @@ window.TT_CONFIG = Object.freeze({
     POLL_MS: 15000,
     TERM: "Fall 2026",
 
+    // The hours the university works, 08:00 to 19:10 (morning and afternoon
+    // shifts). Empty Rooms only offers times inside them. "HH:MM", 24-hour.
+    // Change them here, nowhere else.
+    // Keep in step with the backend: it works out shift hours from the timetable
+    // (MakeupSolver::shiftHours), not from this value. If the server's working
+    // time changes, change this too, or the page and the server will disagree.
+    WORKING_HOURS: Object.freeze({ start: "08:00", end: "19:10" }),
+
     // Teachers sign up with name@<this> (backend signup.staff_domains).
     STAFF_EMAIL_DOMAIN: "numl.edu.pk",
 
@@ -50,12 +58,14 @@ window.TT_CONFIG = Object.freeze({
         forgot: "forgot-password.html",
         timetable: "timetable.html",
         swaps: "swaps.html",
+        exemptions: "teacher-exemptions.html",
         approvals: "swap-approvals.html",
         makeup: "makeup.html",
         department: "department.html",
         deptTimetable: "dept-timetable.html",
         emptyRooms: "empty-rooms.html",
         admin: "admin.html",
+        profile: "teacher-profile.html",
         users: "admin-users.html"
     }),
 
