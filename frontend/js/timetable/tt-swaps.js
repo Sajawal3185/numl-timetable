@@ -10,6 +10,14 @@
    Why HODs cannot use this page: create_swap is require_roles("teacher"),
    so an HOD's request would always get 403. HODs decide requests on
    swap-approvals.html instead.
+
+   Why the target list is split into "no clash" and "would clash": a swap
+   moves each class into the other's time, and in a full timetable both
+   sections (and both rooms) are usually busy at the other time already.
+   So most pairs clash. The page works out the clashes from the classes it
+   has loaded, the same way the server does (ConflictChecker), and shows
+   them as soon as a pair is chosen, instead of only after "Send request".
+   The server still checks everything (other departments' rooms included).
    ========================================================================== */
 (async function () {
   "use strict";
@@ -52,16 +60,130 @@
       window.TTApi.request("GET", "/api/timetable", { query: { teacher_id: me.teacher_id, limit: 2000 } })
     ]);
     entryById = new Map(all.concat(mine).map((e) => [e.id, e]));
+    indexByDay();
     return { all: all.slice().sort(TT.byDayTime), mine: mine.slice().sort(TT.byDayTime) };
   }
 
-  function fillTargets(all) {
-    const chosen = Number(entrySel.value);
-    TT.clear(targetSel);
-    targetSel.appendChild(option("", "Choose the class to trade times with"));
-    all.filter((e) => e.id !== chosen).forEach((e) => {
-      targetSel.appendChild(option(e.id, TT.entryLabel(e, names) + (e.teacher_id === me.teacher_id ? " (yours)" : "")));
+  /* ---- Clash check (mirrors ConflictChecker::check on the server) ---- */
+  const TYPES = ["teacher", "section", "room"];
+  let entriesByDay = new Map();
+
+  function indexByDay() {
+    entriesByDay = new Map();
+    entryById.forEach((e) => {
+      if (!entriesByDay.has(e.day_of_week)) entriesByDay.set(e.day_of_week, []);
+      entriesByDay.get(e.day_of_week).push(e);
     });
+  }
+
+  /* Overlap, not equality: 09-10 and 10-11 only touch. */
+  function overlaps(a, b) {
+    return a.day_of_week === b.day_of_week &&
+      TT.hhmm(a.start_time) < TT.hhmm(b.end_time) && TT.hhmm(a.end_time) > TT.hhmm(b.start_time);
+  }
+
+  /* Every clash swapping a and b would cause: each class keeps its teacher,
+     section and room but moves to the other's time. Returns
+     [{type, moved, at, other}]: `moved` lands at `at`'s time where `other` already is. */
+  function clashesFor(a, b) {
+    const out = [];
+    [[a, b], [b, a]].forEach(([moved, at]) => {
+      (entriesByDay.get(at.day_of_week) || []).forEach((e) => {
+        if (e.id === a.id || e.id === b.id || !overlaps(at, e)) return;
+        TYPES.forEach((type) => {
+          const key = type + "_id";
+          if (moved[key] != null && e[key] === moved[key]) out.push({ type, moved, at, other: e });
+        });
+      });
+    });
+    // The two moved classes against each other (only when their times overlap).
+    if (overlaps(a, b)) {
+      TYPES.forEach((type) => {
+        const key = type + "_id";
+        if (a[key] != null && a[key] === b[key]) out.push({ type, moved: a, at: b, other: b });
+      });
+    }
+    return out;
+  }
+
+  /* Pairs the server refuses outright (400), whatever the clashes, so they
+     are left out of the list: two classes already at the same day and times
+     (the swap would change nothing), and two sessions of one class (the same
+     course for the same section and group). Mirrors SwapService::create. */
+  function unswappable(a, b) {
+    const sameSlot = a.day_of_week === b.day_of_week &&
+      TT.hhmm(a.start_time) === TT.hhmm(b.start_time) && TT.hhmm(a.end_time) === TT.hhmm(b.end_time);
+    const sameClass = a.section_id === b.section_id && a.course_id === b.course_id &&
+      (a.group_label || null) === (b.group_label || null);
+    return sameSlot || sameClass;
+  }
+
+  function slotText(e) {
+    return e.day_of_week.slice(0, 3) + " " + TT.hhmm(e.start_time) + "–" + TT.hhmm(e.end_time);
+  }
+
+  function clashText(c) {
+    const moved = names.courseCode(c.moved.course_id);
+    const other = names.courseCode(c.other.course_id) + " (" + names.sectionLabel(c.other.section_id) + ")";
+    const when = slotText(c.at);
+    if (c.type === "section") {
+      return names.sectionLabel(c.moved.section_id) + " already has " + other + " on " + when +
+        ", the time " + moved + " would move to.";
+    }
+    if (c.type === "room") {
+      return names.roomLabel(c.moved.room_id) + " is already used on " + when + " by " + other +
+        ", so " + moved + " cannot move there.";
+    }
+    return names.teacherLabel(c.moved.teacher_id) + " already teaches " + other + " on " + when +
+      ", the time " + moved + " would move to.";
+  }
+
+  function fillTargets(all) {
+    const chosen = entryById.get(Number(entrySel.value));
+    TT.clear(targetSel);
+    if (!chosen) {
+      targetSel.appendChild(option("", "Choose your class first"));
+      return;
+    }
+    const free = [];
+    const clashing = [];
+    all.filter((e) => e.id !== chosen.id && !unswappable(chosen, e)).forEach((e) => {
+      const n = clashesFor(chosen, e).length;
+      const label = TT.entryLabel(e, names) + (e.teacher_id === me.teacher_id ? " (yours)" : "");
+      (n ? clashing : free).push(option(e.id, n ? label + " — " + n + (n === 1 ? " clash" : " clashes") : label));
+    });
+    targetSel.appendChild(option("", free.length
+      ? "Choose the class to trade times with (" + free.length + " with no clash)"
+      : "No class can trade times with this one without a clash"));
+    if (free.length) targetSel.appendChild(TT.el("optgroup", { attrs: { label: "No clash found" } }, free));
+    if (clashing.length) targetSel.appendChild(TT.el("optgroup", { attrs: { label: "Would clash (cannot be approved)" } }, clashing));
+  }
+
+  /* Runs whenever either choice changes: clears the old message (it was about
+     the previous pair) and shows this pair's clashes straight away. */
+  function checkPair() {
+    updatePreview();
+    const a = entryById.get(Number(entrySel.value));
+    const b = entryById.get(Number(targetSel.value));
+    const clashes = a && b ? clashesFor(a, b) : [];
+    submitBtn.disabled = clashes.length > 0;
+    if (clashes.length) {
+      TT.showMsg(formMsg, "This swap would clash, so it cannot be sent. Pick a class from \"No clash found\".",
+        "error", clashes.map(clashText));
+    } else {
+      TT.showMsg(formMsg, "");
+    }
+  }
+
+  /* A 409 from the server: say which class each clash is with, not just its id. */
+  function showServerError(err) {
+    const conflicts = err && err.detail && Array.isArray(err.detail.conflicts) ? err.detail.conflicts : null;
+    if (!conflicts) { TT.showError(formMsg, err); return; }
+    const kind = { teacher: "Teacher", section: "Section", room: "Room" };
+    TT.showMsg(formMsg, (err && err.message) || "Something went wrong.", "error", conflicts.map((c) => {
+      const e = entryById.get(c.entry_id);
+      return e ? (kind[c.type] || c.type) + " clash with " + TT.entryLabel(e, names) : c.detail;
+    }));
   }
 
   function updatePreview() {
@@ -136,8 +258,8 @@
   entries.mine.forEach((e) => entrySel.appendChild(option(e.id, TT.entryLabel(e, names))));
   fillTargets(entries.all);
 
-  entrySel.addEventListener("change", () => { fillTargets(entries.all); updatePreview(); });
-  targetSel.addEventListener("change", updatePreview);
+  entrySel.addEventListener("change", () => { fillTargets(entries.all); checkPair(); });
+  targetSel.addEventListener("change", checkPair);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -160,8 +282,9 @@
       updatePreview();
       await loadRequests();
     } catch (err) {
-      // 409 carries {message, conflicts}; showError lists each conflict.
-      TT.showError(formMsg, err);
+      // 409 carries {message, conflicts}: clashes this page could not see
+      // (another department's class in the same room, say).
+      showServerError(err);
     } finally {
       submitBtn.disabled = false;
     }
