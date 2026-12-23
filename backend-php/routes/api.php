@@ -9,7 +9,7 @@
 |   Route::get('/rooms', [RoomController::class, 'index'])->middleware('jwt');            // any logged-in user
 |   Route::post('/rooms', [RoomController::class, 'store'])->middleware('role:hod,admin'); // these roles only
 */
-
+use App\Http\Controllers\Api\TeacherExemptionRequestController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DepartmentDataController;
@@ -102,7 +102,7 @@ Route::controller(RoomController::class)->group(function () {
     Route::get('/rooms', 'index')->middleware('jwt');
     Route::get('/rooms/empty', 'empty')->middleware('jwt');   // before /rooms/{roomId}
     Route::get('/rooms/{roomId}', 'show')->whereNumber('roomId')->middleware('jwt');
-    Route::post('/rooms', 'store')->middleware('role:'.Roles::list(Roles::ADMINS));
+    Route::post('/rooms', 'store')->middleware('role:'.Roles::ADMIN);   // a new room: admins only (a coordinator uploads a rooms list)
     Route::put('/rooms/{roomId}', 'update')->whereNumber('roomId')->middleware('role:'.Roles::list(Roles::ADMINS));
     Route::get('/departments', 'departments')->middleware('jwt');
     Route::get('/courses', 'courses')->middleware('jwt');
@@ -140,3 +140,25 @@ Route::controller(TimetableEntryController::class)->middleware('role:'.Roles::li
     Route::put('/timetable/{entryId}', 'update')->whereNumber('entryId');
     Route::delete('/timetable/{entryId}', 'destroy')->whereNumber('entryId');
 });
+
+// --- teacher exemption requests ----------------------------------------------
+Route::prefix('teacher-exemption-requests')
+    ->controller(TeacherExemptionRequestController::class)
+    ->group(function () {
+        // Teacher submits a one-time exemption request.
+        Route::post('/', 'store')
+            ->middleware('role:'.Roles::TEACHER);
+
+        // Teachers see their own requests; coordinators/admins see permitted requests.
+        Route::get('/', 'index')
+            ->middleware('role:'.Roles::list(Roles::STAFF));
+
+        // Department coordinator/HOD or admin decides a request.
+        Route::post('/{requestId}/approve', 'approve')
+            ->whereNumber('requestId')
+            ->middleware('role:'.Roles::list(Roles::ADMINS));
+
+        Route::post('/{requestId}/reject', 'reject')
+            ->whereNumber('requestId')
+            ->middleware('role:'.Roles::list(Roles::ADMINS));
+    });

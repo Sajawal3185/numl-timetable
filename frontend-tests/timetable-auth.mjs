@@ -357,7 +357,7 @@ console.log("6b. A coordinator decides their own department's swaps only (Amna's
     { name: "Ms. CS Coordinator", identifier: "crd.cs@numl.edu.pk", password: "frontend-test-1", role: "coordinator", department_id: cs.id });
   check(made.status === 201, "a CS coordinator exists: " + made.status);
   const other = await open("timetable/swap-approvals.html", "crd.cs@numl.edu.pk", { side: "timetable", wait: 2500 });
-  check(!other.d.querySelector("#apprList button") && /^0 pending requests in your department/.test(text(other.d, "apprSummary")),
+  check(!other.d.querySelector("#apprList button") && /^0 pending swap requests in your department/.test(text(other.d, "apprSummary")),
     "the CS coordinator's page lists nothing from SE: " + text(other.d, "apprSummary"));
   const csToken = other.w.localStorage.getItem("ttAuthToken");
   check((await call("POST", `/api/swap-requests/${asked.data.id}/approve`, csToken, {})).status === 403, "  and the API refuses their approve (403)");
@@ -366,7 +366,7 @@ console.log("6b. A coordinator decides their own department's swaps only (Amna's
   // SE's coordinator sees it and approves it from the page.
   const own = await open("timetable/swap-approvals.html", "crd-100302", { side: "timetable", wait: 2500 });
   const approve = [...own.d.querySelectorAll("#apprList button")].find((b) => b.textContent === "Approve");
-  check(!!approve && /^1 pending request in your department/.test(text(own.d, "apprSummary")), "SE's coordinator sees it: " + text(own.d, "apprSummary"));
+  check(!!approve && /^1 pending swap request in your department/.test(text(own.d, "apprSummary")), "SE's coordinator sees it: " + text(own.d, "apprSummary"));
   approve.click();
   for (let i = 0; i < 40 && !/approved/i.test(own.d.body.textContent); i++) await sleep(100);
   await sleep(300);

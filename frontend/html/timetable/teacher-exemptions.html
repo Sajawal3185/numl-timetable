@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Exemption Requests | NUML Timetable Automation</title>
+
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+
+<body class="tt-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="../index.html" class="back-link" hidden>
+      Back to the home page
+    </a>
+
+    <h1>Teacher Exemption Requests</h1>
+
+    <p>
+      Request exemption from taking one scheduled class on a particular date.
+    </p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card">
+      <p>Checking your session…</p>
+    </section>
+  </div>
+
+  <main class="page-body" id="ttMain" hidden>
+
+    <form class="upload-box" id="exemptionForm" novalidate>
+
+      <h2>New Exemption Request</h2>
+
+      <p class="rules">
+        Select one of your scheduled classes, choose its date and explain
+        why you cannot take that class.
+      </p>
+
+      <div class="upload-grid">
+
+        <label>
+          Select your class *
+          <select id="exemptionEntry" required>
+            <option value="">Loading your classes...</option>
+          </select>
+        </label>
+
+        <label>
+          Class date *
+          <input type="date" id="exemptionDate" required>
+        </label>
+
+        <label class="tt-span">
+          Reason *
+          <textarea
+            id="exemptionReason"
+            rows="4"
+            maxlength="2000"
+            placeholder="Explain why you need exemption from this class."
+            required
+          ></textarea>
+        </label>
+
+      </div>
+
+      <p class="form-msg" id="exemptionFormMsg" role="alert"></p>
+
+      <button
+        type="submit"
+        class="btn solid"
+        id="exemptionSubmit"
+      >
+        Submit Request
+      </button>
+
+    </form>
+
+    <div class="view-heading">
+      <h2>My Exemption Requests</h2>
+
+      <p>
+        Check the status and decision note of your requests.
+      </p>
+    </div>
+
+    <p
+      class="form-msg"
+      id="exemptionListMsg"
+      role="alert"
+    ></p>
+
+    <div
+      class="papers-grid"
+      id="exemptionList"
+    ></div>
+
+    <p class="empty" id="exemptionEmpty" hidden>
+      You have not submitted any exemption requests.
+    </p>
+
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-exemptions.js"></script>
+
+</body>
+</html>

@@ -27,6 +27,7 @@
     { href: P.timetable, label: "My Timetable", roles: ["teacher", "hod", "coordinator"] },
     { href: P.profile, label: "My Profile", roles: ["teacher"] },
     { href: P.swaps, label: "Swap Requests", roles: ["teacher"] },
+    { href: P.exemptions, label: "Exemption Requests", roles: ["teacher"] },
     { href: P.approvals, label: "Swap Approvals", roles: ["hod", "coordinator", "admin"] },
     { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
     { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "hod", "coordinator", "admin"] },

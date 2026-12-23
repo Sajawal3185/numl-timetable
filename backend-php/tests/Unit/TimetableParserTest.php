@@ -139,6 +139,28 @@ class TimetableParserTest extends TestCase
             [$r->section, $r->day, $r->startTime, $r->endTime, $r->courseCode, $r->courseTitle]);
     }
 
+    public function test_department_list_sheets_are_ignored_when_importing_timetable(): void
+    {
+        $workbook = Workbooks::xlsx([
+            'Timetable' => [
+                ['Section', 'Day', 'Start Time', 'End Time', 'Course Title', 'Teacher', 'Room'],
+                ['BSSE-1A', 'Monday', '08:00', '08:50', 'Programming Fundamentals', 'Mr. Khan', 'Room 8'],
+            ],
+            'Teachers' => [['Name', 'Email'], ['Mr. Khan', 'khan@numl.edu.pk']],
+            'Rooms' => [['Room', 'Capacity'], ['Room 8', '40']],
+            'Sections' => [['Section'], ['BSSE-1A']],
+            'Courses' => [['Code', 'Title'], ['SE101', 'Programming Fundamentals']],
+            'Notes' => [['Notes'], ['Additional information']],
+        ]);
+
+        $result = $this->parseFile($workbook, 'department.xlsx', 'SE');
+
+        $this->assertCount(1, $result->rows);
+        $this->assertSame(['Timetable'], $result->sheetsRead);
+        $this->assertSame([], $result->sheetsSkipped);
+        $this->assertSame([], $result->issues);
+    }
+
     public function test_unrecognised_sheet_is_reported_not_crashed(): void
     {
         $result = $this->parseFile(Workbooks::xlsx(['Weird' => [['hello', 'world'], ['foo', 'bar']]]), 'w.xlsx', 'SE');
@@ -317,12 +339,13 @@ class TimetableParserTest extends TestCase
         $this->assertSame(['error', 'error', 'warning'], $levels);
     }
 
-    public function test_validate_skips_sunday_rows_and_says_why(): void
+    public function test_validate_skips_weekend_rows_and_says_why(): void
     {
-        [$good, $issues] = TimetableParser::validate([$this->row(day: 'Sunday'), $this->row(day: 'Saturday')]);
+        [$good, $issues] = TimetableParser::validate([$this->row(day: 'Sunday'), $this->row(day: 'Saturday'), $this->row(day: 'Friday')]);
 
-        $this->assertSame(['Saturday'], array_map(fn ($r) => $r->day, $good));
-        $this->assertSame(['There are no classes on Sunday; row skipped'], array_map(fn ($i) => $i->message, $issues));
+        $this->assertSame(['Friday'], array_map(fn ($r) => $r->day, $good));
+        $this->assertSame(array_fill(0, 2, 'There are no classes on Saturday or Sunday; row skipped'),
+            array_map(fn ($i) => $i->message, $issues));
     }
 
     public function test_validate_refuses_values_too_long_for_the_database(): void
