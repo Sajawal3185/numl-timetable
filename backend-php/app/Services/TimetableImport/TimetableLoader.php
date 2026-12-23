@@ -7,6 +7,8 @@ use App\Models\Department;
 use App\Models\Room;
 use App\Models\Section;
 use App\Models\Teacher;
+use App\Models\TimetableDraft;
+use App\Models\TimetableDraftEntry;
 use App\Models\TimetableEntry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +20,11 @@ use Illuminate\Database\Eloquent\Model;
  * timetable entry. Run it inside a transaction; the controller does.
  *
  * Importing the same file again is safe: an identical entry is skipped.
+ *
+ * With a draft (a coordinator's upload, web_hod.docx R8) the classes go to the
+ * draft instead of live, and "already there" means already in the draft. The
+ * sections, courses, teachers and rooms the file names are created all the
+ * same: the draft's classes point at them.
  *
  * It works in sets, not row by row: every name the file uses is looked up in
  * a few queries, the missing ones are inserted together, and so are the new
@@ -34,7 +41,7 @@ final class TimetableLoader
     private const CHUNK = 200;
 
     /** @param list<TimetableRow> $rows */
-    public static function load(array $rows, string $departmentCode): LoadSummary
+    public static function load(array $rows, string $departmentCode, ?TimetableDraft $draft = null): LoadSummary
     {
         $summary = new LoadSummary;
         $code = strtoupper(trim($departmentCode));
@@ -70,8 +77,9 @@ final class TimetableLoader
         // The entries already there for these sections, then the new ones in a few INSERTs.
         $taken = [];
         $sectionIds = array_map(fn ($s) => $s->id, array_values($sections));
+        $existing = $draft ? $draft->entries()->getQuery() : TimetableEntry::query();
         foreach (array_chunk($sectionIds, self::CHUNK) as $ids) {
-            foreach (TimetableEntry::whereIn('section_id', $ids)->get(['section_id', 'course_id', 'day_of_week', 'start_time', 'end_time', 'group_label']) as $e) {
+            foreach ((clone $existing)->whereIn('section_id', $ids)->get(['section_id', 'course_id', 'day_of_week', 'start_time', 'end_time', 'group_label']) as $e) {
                 $taken[self::entryKey($e->section_id, $e->course_id, $e->day_of_week, $e->start_time, $e->end_time, (string) $e->group_label)] = true;
             }
         }
@@ -96,7 +104,11 @@ final class TimetableLoader
             ];
         }
         foreach (array_chunk($new, self::CHUNK) as $chunk) {
-            TimetableEntry::insert($chunk);   // term and created_at take the table's defaults, as create() did
+            if ($draft) {
+                TimetableDraftEntry::insert(array_map(fn ($e) => [...$e, 'draft_id' => $draft->id, 'source' => 'import'], $chunk));
+            } else {
+                TimetableEntry::insert($chunk);   // term and created_at take the table's defaults, as create() did
+            }
         }
         $summary->entriesCreated = count($new);
 

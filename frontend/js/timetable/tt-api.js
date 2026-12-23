@@ -51,6 +51,15 @@
   }
   function clearToken() {
     try { localStorage.removeItem(C.TOKEN_KEY); } catch (e) { /* nothing stored then */ }
+    try { sessionStorage.removeItem(C.LOGIN_NOTICE_KEY); } catch (e) { /* nothing stored then */ }
+  }
+
+  /* A staff login (not a reload, not an already-signed-in visit): the first
+     Timetable page then shows the unread notifications once (R47, Q12).
+     Per tab, so another open tab does not show it too. */
+  function flagFreshLogin(user) {
+    if (!user || user.role === "student") return;   // students go to the Archive
+    try { sessionStorage.setItem(C.LOGIN_NOTICE_KEY, "1"); } catch (e) { /* no popup then */ }
   }
 
   /* replace() instead of href= so the Back button does not return to a page
@@ -241,7 +250,7 @@
 
   window.TTApi = {
     ApiError, request, describe, detailText,
-    getToken, setToken, clearToken, goToLogin,
+    getToken, setToken, clearToken, goToLogin, flagFreshLogin,
     isMock: !C.API_BASE,
     studentToArchive
   };

@@ -74,9 +74,9 @@ class TimetableEditTest extends TestCase
 
     // ------------------------------------------------------------ add, change, remove
 
-    public function test_a_coordinator_adds_a_class_and_the_teacher_and_students_are_told(): void
+    public function test_an_admin_adds_a_class_and_the_teacher_and_students_are_told(): void
     {
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // R8/Q5: live is an admin's; a coordinator's goes to a draft (TimetableDraftTest)
 
         $id = $this->postJson('/api/timetable', ['section_id' => $this->a->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->qazi->id,
             'room_id' => $this->r9->id, 'day_of_week' => 'tuesday', 'start_time' => '9:50', 'end_time' => '10:40'])
@@ -95,7 +95,7 @@ class TimetableEditTest extends TestCase
 
     public function test_a_class_is_moved_to_another_day_room_and_teacher(): void
     {
-        $this->asRole('admin');   // changing or removing a class is an admin's
+        $this->asRole('admin');   // R8/Q5: live is an admin's; a coordinator's goes to a draft (TimetableDraftTest)
 
         $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Wednesday', 'room_id' => $this->lab->id, 'teacher_id' => $this->abbas->id])
             ->assertOk()->assertJson(['day_of_week' => 'Wednesday', 'room_id' => $this->lab->id, 'teacher_id' => $this->abbas->id,
@@ -115,7 +115,7 @@ class TimetableEditTest extends TestCase
         $other = $this->entry(['section_id' => $this->b->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->abbas->id,
             'day_of_week' => 'Tuesday', 'start_time' => '08:00:00', 'end_time' => '08:50:00']);
         SwapRequest::create(['requester_teacher_id' => $this->qazi->id, 'entry_id' => $this->monday->id, 'target_entry_id' => $other->id, 'status' => 'pending']);
-        $this->asRole('admin');   // removing a class is an admin's
+        $this->asRole('admin');   // R8/Q5: live by hand is an admin's (was the coordinator; before that the HOD)
 
         $this->deleteJson("/api/timetable/{$this->monday->id}")->assertNoContent();
 
@@ -132,7 +132,7 @@ class TimetableEditTest extends TestCase
     {
         $this->entry(['section_id' => $this->b->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->abbas->id, 'room_id' => $this->lab->id,
             'day_of_week' => 'Tuesday', 'start_time' => '10:45:00', 'end_time' => '11:35:00']);
-        $this->asRole('admin');   // changing or removing a class is an admin's
+        $this->asRole('admin');   // R8/Q5: live is an admin's; a coordinator's goes to a draft (TimetableDraftTest)
         $move = fn (array $body) => $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Tuesday', 'start_time' => '11:00', 'end_time' => '11:50', ...$body]);
 
         $move(['teacher_id' => $this->abbas->id, 'room_id' => $this->r9->id])->assertStatus(409)
@@ -157,7 +157,7 @@ class TimetableEditTest extends TestCase
     public function test_two_groups_of_one_section_at_once_are_not_a_clash(): void
     {
         $this->monday->update(['group_label' => 'Group A']);
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // R8/Q5: live is an admin's; a coordinator's goes to a draft (TimetableDraftTest)
 
         $this->postJson('/api/timetable', ['section_id' => $this->a->id, 'course_id' => $this->dld->id, 'teacher_id' => $this->abbas->id,
             'room_id' => $this->lab->id, 'day_of_week' => 'Monday', 'start_time' => '08:00', 'end_time' => '08:50', 'group_label' => 'Group B'])
@@ -171,14 +171,19 @@ class TimetableEditTest extends TestCase
 
     // ------------------------------------------------------------ who, and bad input
 
-    public function test_only_the_departments_hod_coordinator_or_an_admin(): void
+    public function test_only_an_admin_changes_the_live_timetable_by_hand(): void
     {
         $body = ['section_id' => $this->a->id, 'course_id' => $this->dld->id, 'day_of_week' => 'Friday', 'start_time' => '08:00', 'end_time' => '08:50'];
 
-        $this->asRole('coordinator', ['department_id' => $this->cs->id]);
-        $this->postJson('/api/timetable', $body)->assertForbidden()->assertExactJson(['detail' => "You can only change your own department's timetable"]);
-        $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Friday'])->assertForbidden();
-        $this->deleteJson("/api/timetable/{$this->monday->id}")->assertForbidden();
+        // R8, Q2 (web_hod.docx, 18 Dec): a coordinator's change goes to the department's
+        // draft, their own department's too (TimetableDraftTest); only an admin writes live (Q5).
+        foreach ([$this->se, $this->cs] as $dept) {
+            $this->asRole('coordinator', ['department_id' => $dept->id]);
+            $this->postJson('/api/timetable', $body)->assertForbidden()
+                ->assertExactJson(['detail' => "A coordinator's changes go to the department's draft, which the HOD approves"]);
+            $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Friday'])->assertForbidden();
+            $this->deleteJson("/api/timetable/{$this->monday->id}")->assertForbidden();
+        }
 
         foreach (['teacher', 'student'] as $role) {
             $this->asRole($role, ['department_id' => $this->se->id]);
@@ -186,20 +191,17 @@ class TimetableEditTest extends TestCase
             $this->putJson("/api/timetable/{$this->monday->id}", ['day_of_week' => 'Friday'])->assertForbidden();
         }
 
-        // SE's coordinator can't move a class into CS's section
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
-        $this->putJson("/api/timetable/{$this->monday->id}", ['section_id' => $this->csSection->id])->assertForbidden();
-
         $this->asRole('admin');
         $this->postJson('/api/timetable', [...$body, 'section_id' => $this->csSection->id])->assertCreated();
         $this->assertSame('Monday', $this->monday->fresh()->day_of_week);
+        $this->assertSame(2, TimetableEntry::count());
     }
 
     public function test_only_an_admin_changes_or_removes_a_class(): void
     {
         $this->asRole('coordinator', ['department_id' => $this->se->id]);
         $this->putJson("/api/timetable/{$this->monday->id}", ['room_id' => null])->assertForbidden()
-            ->assertExactJson(['detail' => 'Only an admin can change or remove a class: ask one.']);
+            ->assertExactJson(['detail' => "A coordinator's changes go to the department's draft, which the HOD approves"]);
         $this->deleteJson("/api/timetable/{$this->monday->id}")->assertForbidden();
         $this->assertNotNull($this->monday->fresh());
 
@@ -250,7 +252,7 @@ class TimetableEditTest extends TestCase
         SwapRequest::create(['requester_teacher_id' => $this->qazi->id, 'entry_id' => $this->monday->id, 'target_entry_id' => $old->id, 'status' => 'pending']);
         $csClass = $this->entry(['section_id' => $this->csSection->id, 'course_id' => $this->dld->id, 'day_of_week' => 'Monday',
             'start_time' => '10:00:00', 'end_time' => '11:00:00']);
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // R8/Q5: live is an admin's; a coordinator's goes to a draft (TimetableDraftTest)
         $upload = fn (array $fields, string $bytes) => $this->post('/api/timetable/import',
             ['department_code' => 'SE', ...$fields, 'file' => UploadedFile::fake()->createWithContent('se.xlsx', $bytes)], ['Accept' => 'application/json']);
 
@@ -295,7 +297,7 @@ class TimetableEditTest extends TestCase
         $goneRoom = Room::factory()->create(['name' => 'Gone Room', 'department_id' => $this->se->id]);
         $csTeacher = Teacher::factory()->create(['name' => 'CS Only', 'department_id' => $this->cs->id]);
         $csRoom = Room::factory()->create(['name' => 'CS Room', 'department_id' => $this->cs->id]);
-        $this->asRole('coordinator', ['department_id' => $this->se->id]);
+        $this->asRole('admin');   // R8/Q5: live is an admin's; a coordinator's goes to a draft (TimetableDraftTest)
         $upload = fn (string $dryRun) => $this->post('/api/timetable/import', ['department_code' => 'SE', 'replace' => 'true',
             'dry_run' => $dryRun, 'file' => UploadedFile::fake()->createWithContent('se.xlsx', Workbooks::apiFlat())], ['Accept' => 'application/json']);
 

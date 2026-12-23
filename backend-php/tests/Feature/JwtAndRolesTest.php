@@ -94,7 +94,7 @@ class JwtAndRolesTest extends TestCase
     public function test_role_groups(): void
     {
         $this->assertSame(['teacher', 'hod', 'coordinator', 'admin'], Roles::STAFF);
-        $this->assertSame(['hod', 'coordinator', 'admin'], Roles::ADMINS);
+        $this->assertSame(['coordinator', 'admin'], Roles::ADMINS);   // the HOD left on 18 Dec (R1-R4, Q7)
     }
 
     public function test_valid_token_gives_the_user(): void
@@ -157,9 +157,12 @@ class JwtAndRolesTest extends TestCase
 
     public function test_allowed_roles_pass(): void
     {
-        $this->asRole('hod');
+        $this->asRole('coordinator');
         $this->getJson('/api/_test/admins')->assertOk();
+
+        $this->asRole('hod');   // still passes 'role:teacher,hod,admin', but no longer one of ADMINS (R1-R4, Q7)
         $this->getJson('/api/_test/staff')->assertOk();
+        $this->getJson('/api/_test/admins')->assertStatus(403)->assertExactJson(['detail' => Roles::DENIED]);
     }
 
     public function test_role_check_alone_still_requires_login(): void
