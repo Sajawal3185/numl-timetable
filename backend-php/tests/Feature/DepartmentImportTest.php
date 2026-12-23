@@ -115,12 +115,13 @@ class DepartmentImportTest extends TestCase
     {
         $this->asCoordinator();
 
-        $r = $this->send('sections', "Section,Semester,Strength\nBSSE-5A,5,45\nBSSE-5B,5,0\nBSSE-5C,13,30\nBSSE-5A,5,46\n")->assertOk();
+        $r = $this->send('sections', "Section,Semester,Strength\nBSSE-5A,5,45\nBSSE-5B,5,0\nBSSE-5C,13,30\nBSSE-5A,5,46\nBSSE-5D,5,61\n")->assertOk();
         $this->assertSame(1, $r->json('created'));
         $this->assertSame([
-            ['row' => 3, 'message' => 'student count should be a whole number from 1 to 1000'],
+            ['row' => 3, 'message' => 'student count should be a whole number from 1 to 60'],
             ['row' => 4, 'message' => 'semester should be a whole number from 1 to 12'],
             ['row' => 5, 'message' => 'Same section as row 2: skipped'],
+            ['row' => 6, 'message' => 'student count should be a whole number from 1 to 60'],   // 60 at most
         ], array_map(fn ($i) => ['row' => $i['row'], 'message' => $i['message']], $r->json('issues')));
         $this->assertSame([45, 5], [Section::first()->student_count, Section::first()->semester]);
     }
@@ -153,24 +154,25 @@ class DepartmentImportTest extends TestCase
 
     public function test_rooms_belong_to_the_department(): void
     {
-        $shared = Room::factory()->create(['name' => 'LT-1', 'capacity' => 150, 'department_id' => null]);
+        $shared = Room::factory()->create(['name' => 'LT-1', 'capacity' => 55, 'department_id' => null]);
         Room::factory()->create(['name' => 'CS-LAB', 'department_id' => $this->cs->id]);
         $this->asCoordinator();
 
-        $r = $this->send('rooms', "Room No.,Capacity,Type,Building\nR-101,45,Lecture,Block A\nLab-2,30,Computer Lab,\nLT-1,160,,\nCS-LAB,40,lab,\nR-102,big,,\n")->assertOk();
+        $r = $this->send('rooms', "Room No.,Capacity,Type,Building\nR-101,45,Lecture,Block A\nLab-2,30,Computer Lab,\nLT-1,58,,\nCS-LAB,40,lab,\nR-102,big,,\nR-103,61,,\n")->assertOk();
         $this->assertSame(2, $r->json('created'));
         $this->assertSame([
             'LT-1 is a shared room: only an admin can give it to a department',
             'CS-LAB belongs to CS',
-            'capacity should be a whole number from 1 to 1000',
+            'capacity should be a whole number from 1 to 60',
+            'capacity should be a whole number from 1 to 60',   // 60 seats at most
         ], array_column($r->json('issues'), 'message'));
         $this->assertSame(['lecture', 'lab'], [Room::where('name', 'R-101')->value('room_type'), Room::where('name', 'Lab-2')->value('room_type')]);
         $this->assertSame([$this->se->id, 'Block A'], [Room::where('name', 'R-101')->value('department_id'), Room::where('name', 'R-101')->value('building')]);
 
         // an admin's upload gives a shared room to the department
         $this->asRole('admin');
-        $this->send('rooms', "Room,Capacity\nLT-1,160\n")->assertOk()->assertJsonPath('updated', 1);
-        $this->assertSame([$this->se->id, 160], [$shared->fresh()->department_id, $shared->fresh()->capacity]);
+        $this->send('rooms', "Room,Capacity\nLT-1,58\n")->assertOk()->assertJsonPath('updated', 1);
+        $this->assertSame([$this->se->id, 58], [$shared->fresh()->department_id, $shared->fresh()->capacity]);
     }
 
     public function test_an_excel_file_with_two_sheets_and_a_title_row(): void
@@ -292,7 +294,7 @@ Nadia Malik,nadia@numl.edu.pk
         Room::factory()->create(['name' => 'LT-1', 'department_id' => null]);
         $this->asRole('admin');
 
-        $this->send('rooms', "Room,Capacity\nLT-1,160\nR-9,40\n", ['dry_run' => 'true'])->assertOk()
+        $this->send('rooms', "Room,Capacity\nLT-1,58\nR-9,40\n", ['dry_run' => 'true'])->assertOk()
             ->assertJsonPath('notes', ['LT-1 is a shared room now: saving gives it to SE, and other departments can no longer book it.']);
         $this->assertNull(Room::where('name', 'LT-1')->value('department_id'));   // a check changes nothing
     }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Limits;
 use App\Models\Course;
 use App\Models\Department;
 use App\Models\Room;
@@ -307,12 +308,12 @@ final class DepartmentImport
     {
         $name = $r['name'];
         $semester = $this->integer($r['semester'] ?? '', 1, 12);
-        $students = $this->integer($r['student_count'] ?? '', 1, 1000);
+        $students = $this->integer($r['student_count'] ?? '', 1, Limits::MAX_SEATS);
         if (! $this->check($sheet, $rowNo, [
             [$name !== '', 'section name is empty'],
             [mb_strlen($name) <= 50, 'section name is longer than 50 characters'],
             [$semester !== false, 'semester should be a whole number from 1 to 12'],
-            [$students !== false, 'student count should be a whole number from 1 to 1000'],
+            [$students !== false, 'student count should be a whole number from 1 to '.Limits::MAX_SEATS],
         ])) {
             return;
         }
@@ -331,13 +332,13 @@ final class DepartmentImport
     private function rooms(string $sheet, int $rowNo, array $r): void
     {
         $name = $r['name'];
-        $capacity = $this->integer($r['capacity'] ?? '', 1, 1000);
+        $capacity = $this->integer($r['capacity'] ?? '', 1, Limits::MAX_SEATS);
         $lab = $this->yesNo($r['room_type'] ?? '');
         $building = $r['building'] ?? '';
         if (! $this->check($sheet, $rowNo, [
             [$name !== '', 'room name is empty'],
             [mb_strlen($name) <= 50, 'room name is longer than 50 characters'],
-            [$capacity !== false, 'capacity should be a whole number from 1 to 1000'],
+            [$capacity !== false, 'capacity should be a whole number from 1 to '.Limits::MAX_SEATS],
             [$lab !== 'bad', 'type should be lab or lecture'],
             [mb_strlen($building) <= 50, 'building is longer than 50 characters'],
         ])) {

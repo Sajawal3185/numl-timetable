@@ -91,12 +91,14 @@ class RoomsApiTest extends TestCase
         $this->postJson('/api/rooms', ['name' => 'R-11', 'capacity' => 45])->assertForbidden();
         $this->asRole('coordinator', ['department_id' => $dept->id]);
         $this->postJson('/api/rooms', ['name' => 'R-11', 'capacity' => 45])->assertForbidden();
-        $this->putJson("/api/rooms/$shared", ['capacity' => 80])->assertForbidden()   // shared: admins only
+        $this->putJson("/api/rooms/$shared", ['capacity' => 55])->assertForbidden()   // shared: admins only
             ->assertExactJson(['detail' => "You can only manage your own department's rooms. Shared rooms and other departments' rooms are changed by an admin: ask one."]);
-        $this->putJson("/api/rooms/$rid", ['capacity' => 80])->assertOk()->assertJsonPath('capacity', 80);   // their own: still changed
+        $this->putJson("/api/rooms/$rid", ['capacity' => 55])->assertOk()->assertJsonPath('capacity', 55);   // their own: still changed
         $this->putJson("/api/rooms/$rid", ['name' => 'R-1'])->assertStatus(409);
         $this->putJson("/api/rooms/$rid", ['name' => 'R-10'])->assertOk();   // its own name is fine
         $this->putJson('/api/rooms/999', ['capacity' => 10])->assertNotFound();
+        $this->putJson("/api/rooms/$rid", ['capacity' => 61])->assertStatus(422);   // 60 seats at most
+        $this->putJson("/api/rooms/$rid", ['capacity' => 60])->assertOk();
     }
 
     public function test_update_changes_only_the_fields_sent(): void
