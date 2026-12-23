@@ -240,7 +240,7 @@
 
     const week = $("dtWeek");
     TT.clear(week);
-    TT.DAYS.forEach((day) => {
+    TT.DAYS.slice(0, 5).forEach((day) => {   // classes are Monday to Friday only
       const today = visible.filter((e) => e.day_of_week === day);
       const col = el("section", { className: "tt-day", attrs: { "aria-label": day } }, [el("h2", { text: day })]);
       if (!today.length) col.appendChild(el("p", { className: "tt-free", text: "No classes" }));
