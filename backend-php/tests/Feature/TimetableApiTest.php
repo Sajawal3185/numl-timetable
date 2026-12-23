@@ -144,10 +144,12 @@ class TimetableApiTest extends TestCase
         // the class's teacher still sees it (asked by teacher)
         $this->assertContains($theirs->id, array_column($this->getJson('/api/timetable?teacher_id='.$theirs->teacher_id)->json(), 'id'));
 
+        // a coordinator adds classes in the department's draft (#36), for their own program only
         $body = ['course_id' => $mine->course_id, 'day_of_week' => 'Friday', 'start_time' => '10:00', 'end_time' => '10:50'];
-        $this->postJson('/api/timetable', [...$body, 'section_id' => $bsit->id])->assertForbidden()
+        $draft = $this->postJson('/api/timetable-drafts', ['department_id' => $this->dept->id])->assertCreated()->json('id');
+        $this->postJson("/api/timetable-drafts/$draft/entries", [...$body, 'section_id' => $bsit->id])->assertForbidden()
             ->assertExactJson(['detail' => 'You can only change the BSSE timetable']);
-        $this->postJson('/api/timetable', [...$body, 'section_id' => $bsse->id])->assertCreated();
+        $this->postJson("/api/timetable-drafts/$draft/entries", [...$body, 'section_id' => $bsse->id])->assertCreated();
 
         // an admin and the HOD see the whole department
         $this->asRole('admin');
