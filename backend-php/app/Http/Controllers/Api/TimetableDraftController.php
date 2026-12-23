@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\ClassChange;
 use App\Services\Notifier;
 use App\Services\TimetableDrafts;
+use App\Support\Programs;
 use App\Support\Roles;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -99,7 +100,9 @@ class TimetableDraftController extends Controller
     {
         DB::transaction(function () use ($request, $draftId, $entryId) {
             $draft = $this->editable($request, $draftId);
-            $draft->entries()->whereKey($entryId)->first()?->delete() ?? abort(404, 'Class not found in this draft');
+            $entry = $draft->entries()->whereKey($entryId)->first() ?? abort(404, 'Class not found in this draft');
+            self::ownProgram($request, (int) $entry->section_id);
+            $entry->delete();
             $draft->touch();
         });
 
@@ -187,6 +190,10 @@ class TimetableDraftController extends Controller
                 if ($sectionDept !== $draft->department_id) {
                     abort(403, "You can only change your own department's timetable");
                 }
+                self::ownProgram($request, (int) $fields['section_id']);
+                if ($entry->exists) {
+                    self::ownProgram($request, (int) $entry->getOriginal('section_id'));
+                }
                 $entry->fill([...ClassChange::normalize($fields), 'source' => 'edit']);
                 $entry->term ??= 'Fall 2026';
                 if ($clash = ClassChange::firstClash(ClassChange::slot($entry, $entry->id, 'draft'), TimetableDrafts::slotsAround($draft, $entry->term, $entry->id))) {
@@ -262,5 +269,14 @@ class TimetableDraftController extends Controller
             'changes' => ['added' => count($diff['added']), 'changed' => count($diff['changed']), 'removed' => count($diff['removed'])],
             'entries' => TimetableDraftEntryResource::collection($draft->entries()->orderBy('day_of_week')->orderBy('start_time')->orderBy('id')->get())->resolve(),
         ];
+    }
+
+    /** A coordinator changes their own program's classes only (#19: SE's coordinator BSSE). */
+    private static function ownProgram(Request $request, int $sectionId): void
+    {
+        $program = Programs::forCoordinator($request->user());
+        if ($program && Programs::of(Section::whereKey($sectionId)->value('name')) !== $program) {
+            abort(403, "You can only change the {$program} timetable");
+        }
     }
 }

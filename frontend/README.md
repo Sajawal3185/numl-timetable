@@ -80,8 +80,8 @@ no notifications, so no bell.
 The Timetable is for **staff** (teachers, HODs, coordinators, admins).
 **Teachers sign up** on `signup.html` with their NUML email (`name@numl.edu.pk`,
 code by email, decided 3 Dec) and are teachers at once. HOD and coordinator
-(one of each per department) are set later by the department's coordinator or
-an admin; admins come from `admin:create`. A student who logs in here, or opens
+(one of each per department) are set later by an admin (a coordinator can only
+hand over to a teacher); admins come from `admin:create`. A student who logs in here, or opens
 any Timetable page with an old session, is **handed to the Archive's My
 Timetable** with the same token (`TTApi.studentToArchive`): no second login.
 
