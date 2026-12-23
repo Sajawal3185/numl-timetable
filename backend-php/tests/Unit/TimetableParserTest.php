@@ -317,12 +317,13 @@ class TimetableParserTest extends TestCase
         $this->assertSame(['error', 'error', 'warning'], $levels);
     }
 
-    public function test_validate_skips_sunday_rows_and_says_why(): void
+    public function test_validate_skips_weekend_rows_and_says_why(): void
     {
-        [$good, $issues] = TimetableParser::validate([$this->row(day: 'Sunday'), $this->row(day: 'Saturday')]);
+        [$good, $issues] = TimetableParser::validate([$this->row(day: 'Sunday'), $this->row(day: 'Saturday'), $this->row(day: 'Friday')]);
 
-        $this->assertSame(['Saturday'], array_map(fn ($r) => $r->day, $good));
-        $this->assertSame(['There are no classes on Sunday; row skipped'], array_map(fn ($i) => $i->message, $issues));
+        $this->assertSame(['Friday'], array_map(fn ($r) => $r->day, $good));
+        $this->assertSame(array_fill(0, 2, 'There are no classes on Saturday or Sunday; row skipped'),
+            array_map(fn ($i) => $i->message, $issues));
     }
 
     public function test_validate_refuses_values_too_long_for_the_database(): void

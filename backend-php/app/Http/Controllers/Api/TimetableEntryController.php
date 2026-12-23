@@ -125,6 +125,9 @@ class TimetableEntryController extends Controller
                 if ($start >= '24:00:00' || $end >= '24:00:00' || $end <= $start) {
                     abort(422, 'The end time must be after the start time, both within the day.');
                 }
+                if ($start < DayTime::WORKING_START || $end > DayTime::WORKING_END) {
+                    abort(422, DayTime::OUTSIDE_HOURS);
+                }
 
                 $entry->fill([
                     'section_id' => (int) $fields['section_id'], 'course_id' => (int) $fields['course_id'],

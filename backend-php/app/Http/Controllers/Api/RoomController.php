@@ -154,16 +154,17 @@ class RoomController extends Controller
         $room = $this->find($roomId);
         $data = $request->validated();
         $user = $request->user();
-        $isCoordinatorEditingShared = Roles::of($user) === Roles::COORDINATOR
-            && $room->department_id === null;
-        if (! Roles::managesDepartment($user, $room->department_id) && ! $isCoordinatorEditingShared) {
-            abort(403, self::OWN_DEPARTMENT);
-        }
-        // A coordinator may update shared-room details, but only an admin may change ownership.
-        if ($isCoordinatorEditingShared && array_key_exists('department_id', $data)) {
+        // A coordinator may change a shared room's seats, type and building (Wajiha's
+        // coordinator changes, point 7), but not who it belongs to: that is an admin's.
+        // A HOD may not (the HOD writes no department data).
+        $coordinatorOnShared = Roles::of($user) === Roles::COORDINATOR && $room->department_id === null;
+        if (! Roles::managesDepartment($user, $room->department_id) && ! $coordinatorOnShared) {
             abort(403, self::OWN_DEPARTMENT);
         }
         if (array_key_exists('department_id', $data)) {
+            if ($coordinatorOnShared) {
+                abort(403, self::OWN_DEPARTMENT);
+            }
             self::checkDepartment($user, $data['department_id']);
         }
 
