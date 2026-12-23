@@ -27,7 +27,9 @@
               load; the check says how many (entries_to_remove), and Save asks
               first. One class is changed on the Department Timetable page.
      Rooms    GET /api/rooms?department_id=   the department's rooms + shared ones
-              POST /api/rooms, PUT /api/rooms/{id}   own rooms (an admin: all)
+              POST /api/rooms (an admin only: the Add a room form),
+              PUT /api/rooms/{id}   own rooms (an admin: all). A coordinator's
+              rooms come from a rooms or timetable upload.
      Sections GET /api/sections?department_id=, PUT /api/sections/{id}
               {student_count}: makeup classes pick rooms by it, and a
               section made by a timetable upload has none
@@ -734,6 +736,9 @@
 
   $("dpSectionsSaveAll").addEventListener("click", () => saveSections(sectionRows));
 
+  // Add a room: an admin's only (Wajiha's coordinator changes, point 5). A coordinator's
+  // rooms come from a rooms or timetable upload; the server refuses them too (POST /api/rooms).
+  $("dpRoomForm").hidden = !isAdmin;
   $("dpRoomForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = $("dpRoomName").value.trim();

@@ -63,7 +63,7 @@ console.log("1. The coordinator's department page");
   const labels = [...d.querySelectorAll("nav a")].map((a) => a.textContent);
   check(labels.includes("Department"), "the nav has Department");
 
-  const names = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent);
+  const names = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent.replace(/Rename$/, ""));
   check(names[0] === "Mr. Kamran Shah" && names.includes("Ms. Sara Khan") && names.includes("Ms. New Teacher"),
     "staff, coordinator first: " + names.join(", "));
   check(rowOf(d, "dpStaffTable", "Mr. Kamran Shah").textContent.includes("You"), "your own row can't be changed");
@@ -141,18 +141,18 @@ console.log("1. The coordinator's department page");
   const newRoom = (await api("GET", "/api/rooms?search=R-950", admin.token)).data[0];
   check(newRoom && newRoom.department_id === se.id && newRoom.capacity === null, "its new room is SE's, capacity unknown");
 
-  // rooms: add one, then change its capacity in the table
+  // rooms: there is no Add a room form; change the capacity of the room the upload just made (R-950)
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  $(d, "dpRoomName").value = "SE-LAB-9"; $(d, "dpRoomCap").value = "30"; $(d, "dpRoomType").value = "lab";
-  submit(w, $(d, "dpRoomForm"));
-  await until(() => !!rowOf(d, "dpRoomsTable", "SE-LAB-9"));
-  const lab = rowOf(d, "dpRoomsTable", "SE-LAB-9");
-  check(!!lab && lab.cells[4].textContent === "SE", "the new room is SE's");
+  check($(d, "dpRoomForm").hidden, "no Add a room form for a coordinator");
+  check((await api("POST", "/api/rooms", (await login("crd-100302")).token, { name: "SE-LAB-9", capacity: 30 })).status === 403, "  and the server refuses a coordinator's new room");
+  await until(() => !!rowOf(d, "dpRoomsTable", "R-950"));
+  const lab = rowOf(d, "dpRoomsTable", "R-950");
+  check(!!lab && lab.cells[4].textContent === "SE", "the uploaded room is SE's");
   lab.querySelector("input[type=number]").value = "35";
   buttonIn(lab, "Save").click();
-  await until(() => /SE-LAB-9 saved/.test(text(d, "dpRoomsMsg")));
+  await until(() => /R-950 saved/.test(text(d, "dpRoomsMsg")));
   const rooms = (await api("GET", "/api/rooms?department_id=" + se.id + "&limit=500", admin.token)).data;
-  check(rooms.find((r) => r.name === "SE-LAB-9").capacity === 35, "capacity saved: 35");
+  check(rooms.find((r) => r.name === "R-950").capacity === 35, "capacity saved: 35");
   const shared = rows(d, "dpRoomsTable").find((tr) => tr.cells[4].textContent === "Shared");
   check(!shared || !shared.querySelector("input"), "shared rooms are read-only for a coordinator");
 
@@ -217,7 +217,7 @@ console.log("3. An admin picks the department");
   check(/Department: Computer Science \(CS\)/.test(text(d, "dpTitle")), "switched to CS: " + text(d, "dpTitle"));
   check($(d, "dpSave").disabled && !$(d, "dpReportCard") && text(d, "dpUploadMsg") === "", "Save closed and the SE report gone");
   await until(() => !rowOf(d, "dpStaffTable", "Dr. Ahmed Raza"));
-  const staff = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent);
+  const staff = rows(d, "dpStaffTable").map((tr) => tr.cells[0].textContent.replace(/Rename$/, ""));
   check(!staff.some((n) => /Ahmed Raza|Kamran Shah|Sara Khan/.test(n)), "no SE staff left in the table: " + staff.join(", "));
   check(!rows(d, "dpRoomsTable").some((tr) => /R-950|SE-LAB-9/.test(tr.cells[0].textContent)), "no SE rooms left");
 }
@@ -318,8 +318,8 @@ console.log("3c. An admin moves rooms between shared and a department, and runs 
   const { w, d, errors } = await open("timetable/department.html?department=" + se.id, "adm-100001", { side: "timetable", wait: 2000 });
   await until(() => rows(d, "dpStaffTable").length > 0);
   [...d.querySelectorAll(".dp-tab")].find((t) => t.textContent === "Rooms").click();
-  await until(() => !!rowOf(d, "dpRoomsTable", "Lab-2"));
-  const room = () => rowOf(d, "dpRoomsTable", "Lab-2");
+  
+  const room = () => rowOf(d, "dpRoomsTable", "Lab-2") || rowOf(d, "dpRoomsOldTable", "Lab-2"); await until(() => !!room());
   const lab2 = async () => (await api("GET", "/api/rooms?limit=500", admin.token)).data.find((r) => r.name === "Lab-2");
   check(room().cells[4].textContent === "Shared" && !!room().querySelector("input[type=number]"), "an admin may edit a shared room");
   room().querySelector("input[type=number]").value = "32";

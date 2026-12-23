@@ -83,7 +83,7 @@
 
     <!-- Rooms -->
     <section class="dp-panel" id="dpRooms" role="tabpanel" aria-labelledby="dpTabRooms" tabindex="0" hidden>
-      <form class="upload-box" id="dpRoomForm" novalidate>
+      <form class="upload-box" id="dpRoomForm" novalidate hidden>   <!-- an admin's only: tt-department.js shows it -->
         <h2>Add a room</h2>
         <div class="upload-grid">
           <label>Name *<input type="text" id="dpRoomName" maxlength="50" placeholder="R-101"></label>
@@ -108,7 +108,7 @@
           <div class="dp-table-wrap"><table class="dp-table" id="dpRoomsOldTable"></table></div>
         </div>
       </div>
-      <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Add one above, or upload a rooms list.</p>
+      <p class="empty" id="dpRoomsEmpty" hidden>No rooms yet. Upload a rooms list under Uploads.</p>
     </section>
 
     <!-- Sections: how many students each has (makeup classes pick rooms by it) -->

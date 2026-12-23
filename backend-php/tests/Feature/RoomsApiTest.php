@@ -80,18 +80,22 @@ class RoomsApiTest extends TestCase
         $this->assertSame(['id' => $created->json('id'), ...$body, 'room_type' => 'lecture', 'department_id' => null], $created->json());
         $shared = $created->json('id');
 
-        $dept = Department::factory()->create();
-        $this->asRole('hod', ['department_id' => $dept->id]);
         $this->postJson('/api/rooms', $body)->assertStatus(409)
             ->assertExactJson(['detail' => 'A room with this name already exists']);
+        $this->postJson('/api/rooms', ['name' => 'X', 'capacity' => 0])->assertStatus(422);
+        $rid = $this->postJson('/api/rooms', ['name' => 'R-10', 'capacity' => 45, 'department_id' => ($dept = Department::factory()->create())->id])
+            ->assertCreated()->assertJsonPath('department_id', $dept->id)->json('id');
+
+        // A new room is an admin's only: a HOD or coordinator uploads a rooms list instead.
+        $this->asRole('hod', ['department_id' => $dept->id]);
+        $this->postJson('/api/rooms', ['name' => 'R-11', 'capacity' => 45])->assertForbidden();
+        $this->asRole('coordinator', ['department_id' => $dept->id]);
+        $this->postJson('/api/rooms', ['name' => 'R-11', 'capacity' => 45])->assertForbidden();
         $this->putJson("/api/rooms/$shared", ['capacity' => 80])->assertForbidden()   // shared: admins only
             ->assertExactJson(['detail' => "You can only manage your own department's rooms. Shared rooms and other departments' rooms are changed by an admin: ask one."]);
-        $rid = $this->postJson('/api/rooms', ['name' => 'R-10', 'capacity' => 45])->assertCreated()
-            ->assertJsonPath('department_id', $dept->id)->json('id');   // a HOD's room is their department's
-        $this->putJson("/api/rooms/$rid", ['capacity' => 80])->assertOk()->assertJsonPath('capacity', 80);
+        $this->putJson("/api/rooms/$rid", ['capacity' => 80])->assertOk()->assertJsonPath('capacity', 80);   // their own: still changed
         $this->putJson("/api/rooms/$rid", ['name' => 'R-1'])->assertStatus(409);
         $this->putJson("/api/rooms/$rid", ['name' => 'R-10'])->assertOk();   // its own name is fine
-        $this->postJson('/api/rooms', ['name' => 'X', 'capacity' => 0])->assertStatus(422);
         $this->putJson('/api/rooms/999', ['capacity' => 10])->assertNotFound();
     }
 
