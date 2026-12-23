@@ -108,4 +108,12 @@ console.log("3. My department's rooms, or all");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
+console.log("4. Not the HOD's page (Q7, web_hod.docx)");
+{
+  const hod = await open("timetable/empty-rooms.html", "hod-100301", { side: "timetable", wait: 2000 });
+  check(/not available for your role/.test(text(hod.d, "ttGate")) && $(hod.d, "ttMain").hidden, "a HOD gets the refusal card");
+  check(![...hod.d.querySelectorAll(".tt-nav-links a")].some((a) => a.textContent === "Empty Rooms"), "and no Empty Rooms link");
+  check(hod.errors.length === 0, "no page errors " + hod.errors.join("; "));
+}
+
 done();
