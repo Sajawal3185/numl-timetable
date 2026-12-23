@@ -262,10 +262,12 @@
       e.group_label ? el("span", { className: "tt-tag dt-group", text: e.group_label }) : null,
       el("span", { text: teacherName(e.teacher_id) }),
       el("span", { text: "Room: " + names.roomLabel(e.room_id) }),
-      el("div", { className: "dt-actions" }, [
+      // Change and Remove are an admin's (Wajiha's coordinator changes, point 10; the
+      // server refuses anyone else). A coordinator adds a class, an admin fixes one.
+      isAdmin ? el("div", { className: "dt-actions" }, [
         button("Change", () => openForm(e)),
         button("Remove", () => remove(e))
-      ])
+      ]) : null
     ];
     const node = el("article", { className: "tt-class" + (editing && editing.id === e.id ? " editing" : ""),
       attrs: { "data-entry": String(e.id) } }, lines);
