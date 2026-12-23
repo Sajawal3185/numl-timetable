@@ -234,6 +234,16 @@ console.log("5. Who can open it");
   const hod = await open("timetable/dept-timetable.html", "hod-100301", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(hod.d.getElementById("dtSummary").textContent));
   check(/classes a week/.test(hod.d.getElementById("dtSummary").textContent), "the HOD sees SE's week");
+  // R2-R4 (web_hod.docx): the HOD views, never changes. No Add, no Change or Remove on a class,
+  // and the API says no too (the page is only what is shown; the 403 is the real check).
+  check(hod.d.getElementById("dtAdd").hidden, "the HOD has no Add a class");
+  const hodButtons = [...hod.d.querySelectorAll("#dtWeek button")].map((b) => b.textContent);
+  check(!hodButtons.includes("Change") && !hodButtons.includes("Remove"), "no Change or Remove on a class: " + hodButtons.join());
+  check(/read-only|only view/i.test(hod.d.getElementById("dtNotice").textContent) && !hod.d.getElementById("dtNotice").hidden,
+    "a notice says the HOD's view is read-only: " + hod.d.getElementById("dtNotice").textContent);
+  const anyClass = (await api("GET", "/api/timetable?department_id=" + se.id + "&limit=1", (await login("hod-100301")).token)).data[0];
+  const asHod = await api("PUT", "/api/timetable/" + anyClass.id, (await login("hod-100301")).token, { day_of_week: "Friday" });
+  check(asHod.status === 403, "the API refuses the HOD's change: " + asHod.status);
 
   const adm = await open("timetable/dept-timetable.html?department=" + cs.id, "adm-100001", { side: "timetable", wait: 2500 });
   await until(() => /a week/.test(adm.d.getElementById("dtSummary").textContent));

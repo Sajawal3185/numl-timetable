@@ -20,8 +20,9 @@ use Illuminate\Validation\Rule;
 /**
  * Institutional event calendar (backend/app/routers/events.py).
  * Reading needs a login; create, change and delete are for admins, and for a
- * HOD or coordinator on their own department's events (the route middleware
- * lets them in, Roles::managesDepartment() keeps them to their department).
+ * coordinator on their own department's events (the route middleware lets them
+ * in, Roles::managesDepartment() keeps them to their department). A HOD may
+ * only read (web_hod.docx, 18 Dec).
  * University-wide events (no department) are admins only.
  */
 class EventController extends Controller

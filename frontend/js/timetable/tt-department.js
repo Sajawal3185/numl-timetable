@@ -57,7 +57,7 @@
   const el = TT.el;
   const $ = (id) => document.getElementById(id);
 
-  const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
+  const me = await TT.init({ allowed: ["coordinator", "admin"] });   // not the HOD since 18 Dec (Q7, web_hod.docx)
   if (!me) return;
 
   const isAdmin = me.role === "admin";

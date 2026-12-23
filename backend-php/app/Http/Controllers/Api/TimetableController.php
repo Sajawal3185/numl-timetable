@@ -63,14 +63,15 @@ class TimetableController extends Controller
 
         $query = TimetableEntry::query();
 
-        // HODs and coordinators browse only their own department's timetable
+        // A coordinator browses only their own department's timetable
         // (Wajiha's coordinator changes, point 11), even when department_id is
         // left out, so a direct API request cannot list another department's week.
         // A teacher's classes (?teacher_id=) are not cut down: a HOD who teaches in
         // another department still sees that class in My Timetable, and the makeup
         // and swap pages still see every class of the teacher (Sajawal's review).
         // department_id=0 means "no filter", as everywhere else here.
-        if (in_array(Roles::of($request->user()), [Roles::HOD, Roles::COORDINATOR], true) && ! ($q['teacher_id'] ?? null)) {
+        // (A HOD is not limited: Amna's HOD doc, R7/Q10, lets them pick any department and view it.)
+        if (Roles::of($request->user()) === Roles::COORDINATOR && ! ($q['teacher_id'] ?? null)) {
             $ownDepartmentId = $request->user()->department_id;
             if ($ownDepartmentId === null) {
                 abort(403, 'Your account is not assigned to a department');
@@ -109,7 +110,7 @@ class TimetableController extends Controller
 
     /**
      * Upload a department timetable (.xlsx, .xls, .csv or .pdf). An admin for any
-     * department; a HOD or coordinator for their own only.
+     * department; a coordinator for their own only. Never the HOD (R1).
      * dry_run=true (the default) only previews: nothing is saved. With
      * dry_run=false the classes are split into sections, courses, teachers and
      * rooms and saved in one transaction (all or nothing).

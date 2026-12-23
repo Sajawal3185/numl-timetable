@@ -36,6 +36,10 @@
   if (!me) return;
 
   const isAdmin = me.role === "admin";
+  // The HOD views the department's week but never changes it (R2-R4, web_hod.docx):
+  // no Add, no Change or Remove on a class. Hiding them is only what is SHOWN; the
+  // backend refuses a HOD's POST/PUT/DELETE with 403 whatever the page does.
+  const canEdit = me.role !== "hod";
   const NONE = "";            // "All …" in a filter, "No teacher" / "No room" in the form
   const NOT_STATED = "none";  // a section whose name says no semester or shift
 
@@ -343,6 +347,11 @@
   }
 
   $("dtAdd").addEventListener("click", () => openForm(null));
+  if (!canEdit) {
+    $("dtAdd").hidden = true;
+    $("dtNotice").hidden = false;
+    $("dtNotice").textContent = "As HOD you only view this timetable (read-only). The coordinator makes changes and sends them to you for review.";
+  }
   $("dtCancel").addEventListener("click", () => { closeForm(); render(); });
 
   $("dtForm").addEventListener("submit", async (event) => {

@@ -10,6 +10,7 @@ use App\Models\Teacher;
 use App\Models\TimetableEntry;
 use App\Services\TimetableImport\TimetableLoader;
 use App\Services\TimetableImport\TimetableRow;
+use App\Support\Roles;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -63,7 +64,7 @@ class TimetableImportTest extends TestCase
 
     public function test_import_for_real_then_again(): void
     {
-        $this->asRole('hod', ['department_id' => $this->dept->id]);
+        $this->asRole('coordinator', ['department_id' => $this->dept->id]);   // R1: was the HOD
         $send = fn () => $this->upload(['department_code' => 'SE', 'dry_run' => 'false'], 'se.xlsx', Workbooks::apiFlat())->assertOk()->json();
 
         $first = $send();
@@ -76,14 +77,18 @@ class TimetableImportTest extends TestCase
         $this->assertSame(2, TimetableEntry::count());
     }
 
-    public function test_hod_and_coordinator_import_only_their_own_department(): void
+    public function test_coordinator_imports_only_their_own_department_and_the_hod_never(): void
     {
         $cs = Department::factory()->create(['name' => 'Computer Science', 'code' => 'CS']);
-        foreach (['hod', 'coordinator'] as $role) {
-            $this->asRole($role, ['department_id' => $cs->id]);
+        // R1 (web_hod.docx): a HOD uploads no timetable, their own department's included.
+        foreach ([$cs, $this->dept] as $dept) {
+            $this->asRole('hod', ['department_id' => $dept->id]);
             $this->upload(['department_code' => 'SE'], 'se.xlsx', Workbooks::apiFlat())->assertForbidden()
-                ->assertExactJson(['detail' => "You can only upload your own department's timetable"]);
+                ->assertExactJson(['detail' => Roles::DENIED]);
         }
+        $this->asRole('coordinator', ['department_id' => $cs->id]);
+        $this->upload(['department_code' => 'SE'], 'se.xlsx', Workbooks::apiFlat())->assertForbidden()
+            ->assertExactJson(['detail' => "You can only upload your own department's timetable"]);
         // a department with no row yet (IT) is admins only: nobody runs it
         $this->upload(['department_code' => 'IT'], 'it.xlsx', Workbooks::apiFlat())->assertForbidden();
 
@@ -126,7 +131,7 @@ class TimetableImportTest extends TestCase
 
     public function test_rooms_created_by_import_have_unknown_capacity_until_fixed(): void
     {
-        $this->asRole('hod', ['department_id' => $this->dept->id]);
+        $this->asRole('coordinator', ['department_id' => $this->dept->id]);   // R1, Q7: was the HOD
         $this->upload(['department_code' => 'SE', 'dry_run' => 'false'], 'se.xlsx', Workbooks::apiFlat())->assertOk();
 
         $rooms = collect($this->getJson('/api/rooms')->json())->keyBy('name');
