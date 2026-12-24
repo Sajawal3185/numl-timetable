@@ -47,6 +47,9 @@ class SectionStudentCountTest extends TestCase
             ->assertExactJson(['id' => $this->section->id, 'name' => 'BSSE - B34 VI-A-Mor', 'department_id' => $this->se->id, 'student_count' => 42]);
         $this->assertSame(42, $this->section->fresh()->student_count);
         $this->getJson("/api/sections?department_id={$this->se->id}")->assertJsonPath('0.student_count', 42);
+        $this->putJson("/api/sections/{$this->section->id}", ['student_count' => 61])->assertStatus(422);   // 60 students at most
+        $this->putJson("/api/sections/{$this->section->id}", ['student_count' => 60])->assertOk();
+        $this->putJson("/api/sections/{$this->section->id}", ['student_count' => 42])->assertOk();
     }
 
     public function test_only_the_department_or_an_admin(): void

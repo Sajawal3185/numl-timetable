@@ -57,6 +57,10 @@
     }
     if (end <= start) { TT.showMsg($("erMsg"), "The end time must be after the start time.", "error"); return; }
     if (seats && !/^\d+$/.test(seats)) { TT.showMsg($("erMsg"), "Seats is a whole number.", "error"); return; }
+    if (seats && Number(seats) > TT_CONFIG.MAX_SEATS) {
+      TT.showMsg($("erMsg"), "No room has more than " + TT_CONFIG.MAX_SEATS + " seats.", "error");
+      return;
+    }
 
     const query = { day: $("erDay").value, start, end };
     if (seats) query.min_capacity = seats;

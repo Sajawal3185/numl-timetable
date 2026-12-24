@@ -38,6 +38,10 @@ window.TT_CONFIG = Object.freeze({
     // time changes, change this too, or the page and the server will disagree.
     WORKING_HOURS: Object.freeze({ start: "08:00", end: "19:10" }),
 
+    // The largest room and section: 60 seats, 60 students. Keep in step with the
+    // backend (App\Support\Limits::MAX_SEATS), which refuses more.
+    MAX_SEATS: 60,
+
     // Teachers sign up with name@<this> (backend signup.staff_domains).
     STAFF_EMAIL_DOMAIN: "numl.edu.pk",
 

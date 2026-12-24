@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Limits;
 use App\Models\Room;
 use Illuminate\Console\Command;
 
@@ -11,7 +12,7 @@ class RoomsCapacities extends Command
 
     protected $description = 'Set room capacities from a CSV (name,capacity)';
 
-    private const MAX_CAPACITY = 1000;
+    private const MAX_CAPACITY = Limits::MAX_SEATS;
 
     public function handle(): int
     {
@@ -64,7 +65,7 @@ class RoomsCapacities extends Command
                 $skipped++;
                 continue;
             }
-            // 1..1000, the same range PUT /api/rooms/{id} accepts (UpdateRoomRequest)
+            // 1..60 (Limits::MAX_SEATS), the same range PUT /api/rooms/{id} accepts (UpdateRoomRequest)
             if (! preg_match('/^[1-9]\d{0,3}$/', $cap) || (int) $cap > self::MAX_CAPACITY) {
                 $bad[] = "line $line: '$name' has capacity '$cap' (must be a whole number from 1 to ".self::MAX_CAPACITY.')';
                 continue;
