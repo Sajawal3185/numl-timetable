@@ -75,6 +75,7 @@ console.log("1. A teacher asks: the HOD does not get it, the coordinator approve
   const hod = await approvals(sara);
   check(cards(hod.d).length === 0 && !$(hod.d, "exemptApprEmpty").hidden, "the HOD's Approvals lists none");
   const { d, errors } = await approvals(kamran);
+  check(/Teachers asking for a makeup class/.test($(d, "ttMain").textContent) && /Teacher: Dr\. Ahmed Raza/.test($(d, "ttMain").textContent), "the coordinator's Approvals still says teacher");
   await decide(d, "Conference trip", "Approve", "Exemption request approved");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
@@ -86,9 +87,12 @@ console.log("2. The coordinator asks: the HOD approves one and rejects one");
   const own = await approvals(kamran);
   check(!/Family event|Training day/.test($(own.d, "exemptApprList").textContent), "not the coordinator's own to decide");
   const { d, errors } = await approvals(sara);
+  const shown = () => d.querySelector(".page-head").textContent + $(d, "ttMain").textContent;
+  check(!/teacher/i.test(shown()) && /Coordinator: Mr\. Bilal Ahmed/.test(shown()), "the HOD's Approvals says coordinator, never teacher");
   check(/2 pending exemption requests from the coordinator/.test($(d, "exemptApprSummary").textContent), $(d, "exemptApprSummary").textContent);
   await decide(d, "Family event", "Approve", "Exemption request approved");
   await decide(d, "Training day", "Reject", "Exemption request rejected");
+  check(!/teacher/i.test(shown()), "still no teacher after deciding");
   check(errors.length === 0, "no page errors " + errors.join("; "));
 }
 
