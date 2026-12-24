@@ -34,12 +34,12 @@ class RoleGridTest extends TestCase
         // the users screen: the HOD for the coordinator (R23-R25), the coordinator for names (Q8); RoleChange decides
         'PUT api/admin/users/{userId}' => self::DECIDERS,
         'POST api/auth/users' => 'admin',
-        // #44: a teacher's own profile; #30: exemptions (a teacher or the coordinator asks; the coordinator decides, the HOD the coordinator's own)
+        // #44: a teacher's own profile; #30: exemptions (a teacher asks, the coordinator or an admin decides)
         'PUT api/teacher/profile' => 'teacher',
         'POST api/teacher/profile/password' => 'teacher',
-        'POST api/teacher-exemption-requests' => 'teacher coordinator',
-        'POST api/teacher-exemption-requests/{requestId}/approve' => self::DECIDERS,
-        'POST api/teacher-exemption-requests/{requestId}/reject' => self::DECIDERS,
+        'POST api/teacher-exemption-requests' => 'teacher',
+        'POST api/teacher-exemption-requests/{requestId}/approve' => self::DEPARTMENT_DATA,
+        'POST api/teacher-exemption-requests/{requestId}/reject' => self::DEPARTMENT_DATA,
         'PUT api/auth/me/section' => 'student',
         'POST api/auth/login' => self::ALL,
         'POST api/auth/activate' => self::ALL,

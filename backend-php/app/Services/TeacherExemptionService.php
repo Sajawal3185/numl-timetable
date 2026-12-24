@@ -12,42 +12,13 @@ use Illuminate\Support\Facades\DB;
 final class TeacherExemptionService
 {
     /**
-     * Check whether a teacher (or a coordinator, who teaches too) owns the scheduled class.
+     * Check whether a teacher owns the scheduled class.
      */
     public static function canRequest(User $user, TimetableEntry $entry): bool
     {
-        return in_array(Roles::of($user), [Roles::TEACHER, Roles::COORDINATOR], true)
+        return $user->role === Roles::TEACHER
             && $user->teacher !== null
             && (int) $entry->teacher_id === (int) $user->teacher->id;
-    }
-
-    /**
-     * Who decides, as for swaps and makeups: the coordinator of the class's
-     * department decides a teacher's request, its HOD only the coordinator's
-     * own, an admin any. Nobody decides their own.
-     */
-    public static function canDecide(User $user, TeacherExemptionRequest $request): bool
-    {
-        $requester = $request->teacher?->user;
-        if ($requester !== null && $requester->id === $user->id) {
-            return false;
-        }
-        if (Roles::of($user) === Roles::ADMIN) {
-            return true;
-        }
-        $department = $request->timetableEntry?->section?->department_id;
-        if (! Roles::isOwnDepartment($user, $department)) {
-            return false;
-        }
-        $byCoordinator = $requester !== null
-            && Roles::of($requester) === Roles::COORDINATOR
-            && Roles::isOwnDepartment($requester, $department);
-
-        return match (Roles::of($user)) {
-            Roles::COORDINATOR => ! $byCoordinator,
-            Roles::HOD => $byCoordinator,
-            default => false,
-        };
     }
 
     /**
@@ -104,34 +75,29 @@ final class TeacherExemptionService
     }
 
     /**
-     * scope "mine": the requests they made. "to_decide": the requests that are
-     * theirs to decide (canDecide), decided ones included.
-     * No scope: "mine" for a teacher, "to_decide" for the others.
+     * List requests visible to the logged-in user.
      */
-    public static function listFor(User $user, ?string $scope = null): Collection
+    public static function listFor(User $user): Collection
     {
-        $role = Roles::of($user);
-        $scope ??= $role === Roles::TEACHER ? 'mine' : 'to_decide';
-
         $query = TeacherExemptionRequest::query()
-            ->with(['teacher.user', 'timetableEntry.section', 'decisionMaker'])
+            ->with(['teacher', 'timetableEntry.section', 'decisionMaker'])
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 
-        if ($scope === 'mine') {
-            return $user->teacher
+        return match ($user->role) {
+            Roles::TEACHER => $user->teacher
                 ? $query->where('teacher_id', $user->teacher->id)->get()
-                : collect();
-        }
+                : collect(),
 
-        return $query
-            ->when($role !== Roles::ADMIN, fn ($q) => $q->whereHas(
-                'timetableEntry.section',
-                fn ($s) => $s->where('department_id', $user->department_id)
-            ))
-            ->get()
-            ->filter(fn (TeacherExemptionRequest $r) => self::canDecide($user, $r))
-            ->values();
+            Roles::HOD, Roles::COORDINATOR => $query
+                ->whereHas('timetableEntry.section', fn ($q) =>
+                    $q->where('department_id', $user->department_id)
+                )->get(),
+
+            Roles::ADMIN => $query->get(),
+
+            default => abort(403, 'Not allowed to list exemption requests.'),
+        };
     }
 
     /**
@@ -187,8 +153,11 @@ final class TeacherExemptionService
                 abort(422, 'The scheduled class is no longer available.');
             }
 
-            if (! self::canDecide($user, $exemptionRequest)) {
-                abort(403, 'You may not decide this exemption request.');
+            if (! Roles::managesDepartment(
+                $user,
+                $entry->section->department_id
+            )) {
+                abort(403, 'You cannot decide requests from another department.');
             }
 
             $exemptionRequest->update([

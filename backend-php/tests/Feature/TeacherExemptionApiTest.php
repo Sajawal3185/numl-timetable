@@ -57,10 +57,6 @@ class TeacherExemptionApiTest extends TestCase
             ]),
             'admin' => User::factory()->role('admin')->create(),
         ];
-        $coordinatorTeacher = Teacher::factory()->create([
-            'user_id' => $this->users['coordinator']->id,
-            'department_id' => $se->id,
-        ]);
 
         $sectionSE = Section::factory()->create([
             'name' => 'BSSE-5A',
@@ -92,15 +88,6 @@ class TeacherExemptionApiTest extends TestCase
                 'day_of_week' => 'Monday',
                 'start_time' => '09:00:00',
                 'end_time' => '10:00:00',
-            ]),
-
-            'coordinators' => TimetableEntry::factory()->create([
-                'section_id' => $sectionSE->id,
-                'teacher_id' => $coordinatorTeacher->id,
-                'room_id' => $room->id,
-                'day_of_week' => 'Monday',
-                'start_time' => '13:00:00',
-                'end_time' => '14:00:00',
             ]),
 
             'theirs' => TimetableEntry::factory()->create([
@@ -175,7 +162,7 @@ class TeacherExemptionApiTest extends TestCase
     // Approve and reject
     // ------------------------------------------------------------
 
-    public function test_coordinator_not_hod_approves_a_teachers_request(): void
+    public function test_same_department_hod_can_approve_request(): void
     {
         // Amna's HOD doc: the HOD is not involved in teachers' requests (and writes
         // nothing, #31); the department's coordinator decides them.
@@ -240,21 +227,6 @@ class TeacherExemptionApiTest extends TestCase
             ->assertJsonPath('status', 'approved');
     }
 
-    public function test_hod_decides_only_the_coordinators_own_request(): void
-    {
-        foreach (['approve' => 'approved', 'reject' => 'rejected'] as $action => $status) {
-            $id = $this->create(who: 'coordinator', entry: 'coordinators')->assertCreated()->json('id');
-            $url = "/api/teacher-exemption-requests/$id/$action";
-
-            $this->as('coordinator')->postJson($url)->assertForbidden();   // nobody decides their own
-            $this->as('hod_cs')->postJson($url)->assertForbidden();
-
-            $this->as('hod')->postJson($url)->assertOk()
-                ->assertJsonPath('status', $status)
-                ->assertJsonPath('decision_by', $this->users['hod']->id);
-        }
-    }
-
     // ------------------------------------------------------------
     // List requests
     // ------------------------------------------------------------
@@ -282,20 +254,28 @@ class TeacherExemptionApiTest extends TestCase
         $this->assertSame([$theirs], array_column($otherRequests, 'id'));
     }
 
-    public function test_each_lead_lists_only_what_they_decide(): void
+    public function test_hod_only_sees_requests_from_own_department(): void
     {
-        $teachers = $this->create()->json('id');
-        $coordinators = $this->create(who: 'coordinator', entry: 'coordinators')->json('id');
-        $other = $this->create(who: 'teacher2', entry: 'theirs')->json('id');
+        $mine = $this->create()->json('id');
 
-        $this->assertSame([$teachers], $this->listed('coordinator', 'to_decide'));
-        $this->assertSame([$coordinators], $this->listed('coordinator', 'mine'));
-        $this->assertSame([$coordinators], $this->listed('hod', 'to_decide'));
-        $this->assertSame([$coordinators], $this->listed('hod'));
-        $this->assertSame([], $this->listed('hod_cs', 'to_decide'));
-        $this->assertSame([], $this->listed('teacher', 'to_decide'));
-        $this->assertSame([$other, $coordinators, $teachers], $this->listed('admin', 'to_decide'));
-        $this->as('hod')->getJson('/api/teacher-exemption-requests?scope=all')->assertStatus(422);
+        $this->create(
+            who: 'teacher2',
+            entry: 'theirs'
+        );
+
+        $hodRequests = $this->as('hod')
+            ->getJson('/api/teacher-exemption-requests')
+            ->assertOk()
+            ->json();
+
+        $otherHodRequests = $this->as('hod_cs')
+            ->getJson('/api/teacher-exemption-requests')
+            ->assertOk()
+            ->json();
+
+        $this->assertSame([$mine], array_column($hodRequests, 'id'));
+        $this->assertCount(1, $otherHodRequests);
+        $this->assertNotSame($mine, $otherHodRequests[0]['id']);
     }
 
     // ------------------------------------------------------------
@@ -305,14 +285,6 @@ class TeacherExemptionApiTest extends TestCase
     private function as(string $who): static
     {
         return $this->asUser($this->users[$who]);
-    }
-
-    /** @return list<int> */
-    private function listed(string $who, ?string $scope = null): array
-    {
-        return array_column($this->as($who)
-            ->getJson('/api/teacher-exemption-requests'.($scope ? "?scope=$scope" : ''))
-            ->assertOk()->json(), 'id');
     }
 
     private function create(

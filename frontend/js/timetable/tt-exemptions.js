@@ -1,7 +1,7 @@
 
 /* =========================================================
    tt-exemptions.js
-   Teacher and coordinator: Submit and view one-time class exemption requests
+   Teacher: Submit and view one-time class exemption requests
    ========================================================= */
 
 (async function () {
@@ -160,7 +160,7 @@
 
     const response = await TTApi.request(
       "GET",
-      "/api/teacher-exemption-requests?scope=mine"
+      "/api/teacher-exemption-requests"
     );
 
     renderRequests(getArray(response));
@@ -174,7 +174,7 @@
   dateInput.min = localToday();
 
   try {
-    const me = await TT.init({ allowed: ["teacher", "coordinator"] });
+    const me = await TT.init({ allowed: ["teacher"] });
 
     names = await TT.loadNames();
 

@@ -33,15 +33,13 @@ class TeacherExemptionRequestController extends Controller
     }
 
     /**
-     * ?scope=mine|to_decide (TeacherExemptionService::listFor).
+     * Display requests according to the logged-in user's role.
      */
     public function index(
         Request $request
     ): AnonymousResourceCollection {
-        $scope = $request->validate(['scope' => ['nullable', 'in:mine,to_decide']])['scope'] ?? null;
-
         return TeacherExemptionRequestResource::collection(
-            TeacherExemptionService::listFor($request->user(), $scope)
+            TeacherExemptionService::listFor($request->user())
         );
     }
 

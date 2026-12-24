@@ -15,10 +15,6 @@
    Makeup requests (R53; Q6, Q11): GET /api/makeup/requests?scope=to_decide,
    POST /api/makeup/{id}/approve | /reject {note}. The coordinator decides a
    teacher's (and the HOD's), the HOD the coordinator's own, an admin any.
-
-   Exemption requests: GET /api/teacher-exemption-requests?scope=to_decide,
-   POST .../{id}/approve | /reject {decision_note}. Same rule: the coordinator
-   decides a teacher's, the HOD only the coordinator's own, an admin any.
    ========================================================================== */
 
 (async function () {
@@ -27,16 +23,17 @@
   const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
   if (!me) return;
 
-  // The HOD decides only the coordinator's requests, so their page says
-  // "coordinator" where the coordinator's and the admin's say "teacher".
+  // The HOD deals with the coordinator only, never with teachers: their page
+  // says "coordinator" where the others say "teacher", and has no teacher
+  // exemption requests (the coordinator decides those).
   const isHod = me.role === "hod";
   const person = isHod ? "coordinator" : "teacher";
   if (isHod) {
     document.getElementById("apprIntro").textContent =
-      "The coordinator's swap, makeup and exemption requests. For a swap, the other person accepts first; approving updates the timetable.";
+      "The coordinator's swap and makeup requests. For a swap, the other person accepts first; approving updates the timetable.";
     document.getElementById("mkReqIntro").textContent =
       "The coordinator asking for a makeup class. Approving books the room and tells the coordinator and the section's students.";
-    document.getElementById("exemptApprWho").textContent = person;
+    document.getElementById("exemptApprCard").remove();
   }
 
   // Existing Swap Approval elements
@@ -88,11 +85,9 @@
     exemptionSummary.textContent =
       pendingCount + " pending exemption request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod"
-        ? " from the coordinator: as HOD you decide only these."
-        : me.role === "coordinator"
-          ? " in your department."
-          : " across all departments.");
+      (me.role === "coordinator"
+        ? " in your department."
+        : " across all departments.");
 
     exemptionEmpty.hidden = pendingCount > 0;
   }
@@ -323,7 +318,7 @@
         text: "Exemption Request #" + request.id
       }),
       TT.el("p", {
-        text: (isHod ? "Coordinator: " : "Teacher: ") + (request.teacher || "Not available")
+        text: "Teacher: " + (request.teacher || "Not available")
       }),
       TT.el("p", {
         text: "Class: " + describeEntry(request.timetable_entry_id)
@@ -401,8 +396,7 @@
     try {
       const response = await window.TTApi.request(
         "GET",
-        "/api/teacher-exemption-requests",
-        { query: { scope: "to_decide" } }
+        "/api/teacher-exemption-requests"
       );
 
       TT.clear(exemptionList);
@@ -441,7 +435,7 @@
 
     await Promise.all([
       loadSwaps(),
-      loadExemptions()
+      isHod ? null : loadExemptions()
     ]);
   }
 
