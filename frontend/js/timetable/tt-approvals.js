@@ -23,6 +23,19 @@
   const me = await TT.init({ allowed: ["hod", "coordinator", "admin"] });
   if (!me) return;
 
+  // The HOD deals with the coordinator only, never with teachers: their page
+  // says "coordinator" where the others say "teacher", and has no teacher
+  // exemption requests (the coordinator decides those).
+  const isHod = me.role === "hod";
+  const person = isHod ? "coordinator" : "teacher";
+  if (isHod) {
+    document.getElementById("apprIntro").textContent =
+      "The coordinator's swap and makeup requests. For a swap, the other person accepts first; approving updates the timetable.";
+    document.getElementById("mkReqIntro").textContent =
+      "The coordinator asking for a makeup class. Approving books the room and tells the coordinator and the section's students.";
+    document.getElementById("exemptApprCard").remove();
+  }
+
   // Existing Swap Approval elements
   const summary = document.getElementById("apprSummary");
   const pageMsg = document.getElementById("apprMsg");
@@ -72,7 +85,7 @@
     exemptionSummary.textContent =
       pendingCount + " pending exemption request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod" || me.role === "coordinator"
+      (me.role === "coordinator"
         ? " in your department."
         : " across all departments.");
 
@@ -117,7 +130,7 @@
           fresh.querySelector(".form-msg"),
           approve
             ? "Approved. Both classes now have their new times."
-            : "Rejected. The teacher has been notified.",
+            : "Rejected. The " + person + " has been notified.",
           "ok"
         );
 
@@ -143,7 +156,7 @@
 
   function swapCard(s) {
     const target = entryById.get(Number(s.target_entry_id));
-    const stage = TT.swapStage(s, target && target.teacher_id != null ? names.teacherLabel(target.teacher_id) : null);
+    const stage = TT.swapStage(s, target && target.teacher_id != null ? names.teacherLabel(target.teacher_id) : isHod ? "the other person" : null);
     const card = TT.el("article", { className: "paper-card" }, [
       TT.el("span", {
         className: "tt-status " + stage.css,
@@ -194,7 +207,7 @@
         // R35: not before the other teacher accepts; rejecting is fine (Q4c)
         approveBtn.disabled = true;
         approveBtn.title = stage.text + " first.";
-        card.appendChild(TT.el("p", { className: "tt-hint", text: "Approve opens once the other teacher accepts. You can reject it now." }));
+        card.appendChild(TT.el("p", { className: "tt-hint", text: "Approve opens once the other " + (isHod ? "person" : "teacher") + " accepts. You can reject it now." }));
       }
       approveBtn.addEventListener("click", () => decideSwap(s, card, true));
       rejectBtn.addEventListener("click", () => decideSwap(s, card, false));
@@ -422,7 +435,7 @@
 
     await Promise.all([
       loadSwaps(),
-      loadExemptions()
+      isHod ? null : loadExemptions()
     ]);
   }
 
@@ -453,8 +466,8 @@
       card.querySelector(".actions").remove();
       card.querySelector("input").remove();
       card.querySelector(".tt-note-field").remove();
-      TT.showMsg(msg, approve ? "Approved. The teacher and the section's students have been told."
-        : "Rejected. The teacher has been told.", "ok");
+      TT.showMsg(msg, approve ? "Approved. The " + person + " and the section's students have been told."
+        : "Rejected. The " + person + " has been told.", "ok");
     } catch (err) {
       TT.showError(msg, err);   // 409: taken meanwhile, or already decided
       card.querySelectorAll("button").forEach((b) => { b.disabled = false; });
