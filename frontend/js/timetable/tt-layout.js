@@ -28,8 +28,8 @@
     { href: P.profile, label: "My Profile", roles: ["teacher"] },
     // R33, R40 (web_hod.docx), Q6: everyone who teaches asks for and answers swaps
     { href: P.swaps, label: "Swap Requests", roles: ["teacher", "hod", "coordinator"] },
-    { href: P.exemptions, label: "Exemption Requests", roles: ["teacher"] },
-    // swaps, makeup and exemption requests to decide (R53)
+    { href: P.exemptions, label: "Class Change Requests", roles: ["teacher"] },
+    // swaps, makeup and class change requests to decide (R53)
     { href: P.approvals, label: "Approvals", roles: ["hod", "coordinator", "admin"] },
     { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
     // Not the HOD (Q7, web_hod.docx): no rooms, events, sections or uploads. Not the admin: books no makeup classes.

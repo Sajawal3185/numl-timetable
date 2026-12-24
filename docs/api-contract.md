@@ -101,11 +101,24 @@ Who may act for which teacher: a teacher or HOD only for their own `Teacher` rec
 
 Makeup object: `{id, course_id, section_id, teacher_id, room_id, class_date, day_of_week, start_time, end_time, reason, status (requested/scheduled/rejected/cancelled), decided_by, decided_at, decision_note}`.
 
+### Class change requests *(PHP backend only)*
+
+A teacher asks to move one of their classes to any day and time that suits them, for the whole timetable. The section's department's coordinator (or an admin) accepts, which moves the class at once, or rejects with a note. The HOD does not decide these. The URL says "exemption" because the feature began as a one-date exemption.
+
+| Method | URL | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/teacher-exemption-requests` | teacher (their own), hod, coordinator (their department's), admin (all) | newest first, decided ones included |
+| POST | `/api/teacher-exemption-requests` | teacher (who teaches the class) | body `{timetable_entry_id, suggested_day, suggested_start, suggested_end, reason (5-2000)}`. `201`. Clashes are **not** checked or mentioned: the coordinator handles them. `403` not your class, `409` a request for this class is already waiting, `422` a weekend, outside 08:00-19:10, the end not after the start, or the time the class already has |
+| POST | `/api/teacher-exemption-requests/{id}/approve` | coordinator (own department), admin | optional body `{decision_note?, room_id?}`. Moves the class, to `room_id` if given. The teacher, the section's students and the department's HOD are told (`schedule_changed`). `409` the teacher or section is busy then, the room is taken (send a `room_id` from `review.free_rooms`), that room is not free or does not fit, already decided, the class has another teacher now, or an old one-date request. An open timetable draft of the department goes out of date, as with an approved swap |
+| POST | `/api/teacher-exemption-requests/{id}/reject` | same | body `{decision_note}` (required: `422` "Write a note explaining the rejection"). Only the teacher is told, with the note (`class_change_rejected`) |
+
+Request object: `{id, teacher_id, teacher, timetable_entry_id, course_code, section, room, from_day, from_start, from_end, suggested_day, suggested_start, suggested_end, class_date, reason, status (pending/approved/rejected), decision_by, decision_note, decided_at, created_at, review}`. `from_*` is where the class is now while pending, and where it was once decided. `class_date` is set (and `suggested_*` null) only on requests made with the old one-date form; they can only be rejected. `review` is `null` except on a pending request for someone who may decide it: `{clash, room_clash, free_rooms: [{id, name, capacity}], open_draft_id}`. `clash` (teacher or section busy) can't be accepted; `room_clash` needs another room.
+
 ## 5. Notifications (`notifications.py`)
 
 Every call only sees the logged-in user's own notifications.
 
-**The HOD is told only what was done** (web_hod.docx R41-R44): when a swap is approved (`swap_approved`: "Dr. Ahmed Raza swapped a class with Ms. Sara Khan: SE311, Friday 08:30-10:00 and …"; the HODs of both classes' departments, once each) and when a makeup is scheduled (`makeup_added`: "Dr. Ahmed Raza has a makeup class: …"; the section's department's HOD). Never for a request, an acceptance, a decline, a rejection, a cancellation or a refused approval. A HOD who is one of the teachers gets the teachers' message only. The frontend shows the unread ones in a popup after each staff login (Q12); nothing is marked read by it.
+**The HOD is told only what was done** (web_hod.docx R41-R44): when a swap is approved (`swap_approved`: "Dr. Ahmed Raza swapped a class with Ms. Sara Khan: SE311, Friday 08:30-10:00 and …"; the HODs of both classes' departments, once each) and when a makeup is scheduled (`makeup_added`: "Dr. Ahmed Raza has a makeup class: …"; the section's department's HOD), and when a class moves at its teacher's request (`schedule_changed`). Never for a request, an acceptance, a decline, a rejection, a cancellation or a refused approval. A HOD who is one of the teachers gets the teachers' message only. The frontend shows the unread ones in a popup after each staff login (Q12); nothing is marked read by it.
 
 | Method | URL | Who | Notes |
 | --- | --- | --- | --- |
@@ -114,7 +127,7 @@ Every call only sees the logged-in user's own notifications.
 | PATCH | `/api/notifications/{id}/read` | any user | `404` if missing or not yours |
 | POST | `/api/notifications/read-all` | any user | `{updated}` |
 
-Notification object: `{id, type (schedule_changed/swap_requested/swap_approved/swap_rejected/makeup_added/makeup_rejected/timetable_submitted/timetable_approved/timetable_rejected), message, related_id, is_read, created_at}`. For the `timetable_*` types `related_id` is the draft's id.
+Notification object: `{id, type (schedule_changed/swap_requested/swap_approved/swap_rejected/makeup_added/makeup_rejected/timetable_submitted/timetable_approved/timetable_rejected/class_change_rejected), message, related_id, is_read, created_at}`. For the `timetable_*` types `related_id` is the draft's id.
 
 ## 6. Rooms and reference data (`rooms.py`)
 

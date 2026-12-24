@@ -85,7 +85,8 @@
 .upload-box select,
 .upload-box input,
 .upload-grid select,
-.upload-grid input {
+.upload-grid input,
+.upload-grid textarea {
   display: block;
   min-width: 150px;
   margin-top: 6px;
@@ -101,7 +102,8 @@
 .upload-box select:focus,
 .upload-box input:focus,
 .upload-grid select:focus,
-.upload-grid input:focus {
+.upload-grid input:focus,
+.upload-grid textarea:focus {
   outline: none;
   border-color: var(--blue);
   background: white;
@@ -176,12 +178,16 @@
 
 /* Fields inside the grid fill their column (overrides min-width above) */
 .upload-grid input,
-.upload-grid select {
+.upload-grid select,
+.upload-grid textarea {
   width: 100%;
   min-width: 0;
   margin-top: 8px;
   padding: 12px;
 }
+
+/* A long text box grows downwards only */
+.upload-grid textarea { resize: vertical; font-family: inherit; }
 
 .rules {
   margin: 6px 0 0;
@@ -1731,6 +1737,16 @@ body.tt-page {
   }
 }
 
+/* Phone: six or more links in one row cut off words like "Requests", so
+   they go three to a row. (tt-layout.js measures the bar, so the page below
+   moves down with it.) */
+@media (max-width: 480px) {
+  .tt-page .tt-nav-links {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 
 /* ----- Timetable page: the HOD's counts (image 6 of web_hod.docx) ----- */
 .tt-page .tt-stats {
@@ -1830,6 +1846,7 @@ a.tt-stat:hover, a.tt-stat:focus-visible { outline: 2px solid var(--blue); outli
 
 
 /* ----- Swap requests page ----- */
+.tt-page .papers-grid { display: grid; gap: 16px; }   /* request cards don't touch each other */
 .tt-page .upload-grid .tt-span { grid-column: 1 / -1; }
 .tt-page .tt-preview { min-height: 20px; margin: 0 0 14px; font-size: 14px; color: var(--navy); }
 .tt-page .paper-card .tt-status { margin-bottom: 4px; }
@@ -1839,7 +1856,8 @@ a.tt-stat:hover, a.tt-stat:focus-visible { outline: 2px solid var(--blue); outli
 /* ----- Swap approvals page ----- */
 .tt-page .tt-note-field { display: block; margin: 4px 0 6px; font-size: 13px; font-weight: bold; }
 
-.tt-page .paper-card input {
+.tt-page .paper-card input,
+.tt-page .paper-card select {
   display: block;
   width: 100%;
   margin-bottom: 12px;
@@ -1850,7 +1868,13 @@ a.tt-stat:hover, a.tt-stat:focus-visible { outline: 2px solid var(--blue); outli
   border-radius: 8px;
 }
 
-.tt-page .paper-card input:focus { outline: none; border-color: var(--blue); background: white; }
+.tt-page .paper-card input:focus,
+.tt-page .paper-card select:focus { outline: none; border-color: var(--blue); background: white; }
+
+/* Class change request: what stands in the way of accepting it, and an
+   Accept that can't be clicked must look like it */
+.tt-page .paper-card .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.tt-page .paper-card .tt-clash { color: var(--tt-error); font-weight: bold; }
 
 /* ----- Makeup page: free slot rows ----- */
 .tt-page .tt-slots h2 { font-size: 17px; }

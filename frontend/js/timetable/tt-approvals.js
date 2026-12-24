@@ -1,7 +1,7 @@
 
 /* ==========================================================================
-   tt-approvals.js - swap-approvals.html: swap, makeup and teacher
-   exemption approvals. Roles: coordinator, HOD, admin.
+   tt-approvals.js - swap-approvals.html: swap, makeup and class
+   change requests to decide. Roles: coordinator, HOD, admin.
 
    Swaps: GET /api/swap-requests?scope=to_decide, the pending requests this
    person may decide (SwapService::canDecide):
@@ -15,6 +15,12 @@
    Makeup requests (R53; Q6, Q11): GET /api/makeup/requests?scope=to_decide,
    POST /api/makeup/{id}/approve | /reject {note}. The coordinator decides a
    teacher's (and the HOD's), the HOD the coordinator's own, an admin any.
+
+   Class change requests: GET /api/teacher-exemption-requests (the URL is from
+   when they were one-date exemptions). A teacher asks to move one of their
+   classes for good. The coordinator (or an admin) accepts, which moves it, or
+   rejects with a note. Each pending request carries `review`: what is in the way
+   right now. The teacher never sees it; solving clashes is done here.
    ========================================================================== */
 
 (async function () {
@@ -24,8 +30,8 @@
   if (!me) return;
 
   // The HOD deals with the coordinator only, never with teachers: their page
-  // says "coordinator" where the others say "teacher", and has no teacher
-  // exemption requests (the coordinator decides those).
+  // says "coordinator" where the others say "teacher", and has no class
+  // change requests (the coordinator decides those).
   const isHod = me.role === "hod";
   const person = isHod ? "coordinator" : "teacher";
   if (isHod) {
@@ -42,7 +48,7 @@
   const list = document.getElementById("apprList");
   const empty = document.getElementById("apprEmpty");
 
-  // New Exemption Approval elements
+  // Class change request elements
   const exemptionSummary = document.getElementById("exemptApprSummary");
   const exemptionMsg = document.getElementById("exemptApprMsg");
   const exemptionList = document.getElementById("exemptApprList");
@@ -83,7 +89,7 @@
       exemptionList.querySelectorAll(".tt-status.pending").length;
 
     exemptionSummary.textContent =
-      pendingCount + " pending exemption request" +
+      pendingCount + " pending class change request" +
       (pendingCount === 1 ? "" : "s") +
       (me.role === "coordinator"
         ? " in your department."
@@ -258,140 +264,135 @@
     }
   }
 
-  // ---------------- NEW EXEMPTION APPROVALS ----------------
+  // ---------------- CLASS CHANGE REQUESTS ----------------
 
-  async function decideExemption(request, card, approve) {
+  const slotText = (day, start, end) => day + " " + TT.hhmm(start) + "–" + TT.hhmm(end);
+
+  async function decideExemption(request, card, accept) {
     const noteInput = card.querySelector("input");
+    const roomSelect = card.querySelector("select");
     const msg = card.querySelector(".form-msg");
     const note = noteInput.value.trim();
 
-    card.querySelectorAll("button").forEach((button) => {
-      button.disabled = true;
-    });
-
-    try {
-      await window.TTApi.request(
-        "POST",
-        "/api/teacher-exemption-requests/" + request.id +
-          (approve ? "/approve" : "/reject"),
-        {
-          body: {
-            decision_note: note || null
-          }
-        }
-      );
-
-      const updated = {
-        ...request,
-        status: approve ? "approved" : "rejected",
-        decision_note: note || null
-      };
-
-      const fresh = exemptionCard(updated);
-      card.replaceWith(fresh);
-
-      TT.showMsg(
-        fresh.querySelector(".form-msg"),
-        approve
-          ? "Exemption request approved. The class remains on the timetable."
-          : "Exemption request rejected.",
-        "ok"
-      );
-
-      renderExemptionSummary();
-    } catch (err) {
-      TT.showError(msg, err);
-
-      card.querySelectorAll("button").forEach((button) => {
-        button.disabled = false;
-      });
+    if (!accept && !note) {
+      TT.showMsg(msg, "Write a note explaining the rejection first.", "error");
+      noteInput.focus();
+      return;
     }
+    // Moving a live class makes an open draft out of date: the HOD can't approve
+    // it any more. The coordinator should know that before, not find out later.
+    const draftId = request.review && request.review.open_draft_id;
+    if (accept && draftId && !window.confirm("Draft #" + draftId + " of this department's timetable is still open. " +
+        "Moving this class changes the live timetable, so that draft can no longer be approved: " +
+        "you would have to discard it and start again. Accept anyway?")) {
+      return;
+    }
+
+    card.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+
+    const body = { decision_note: note || null };
+    if (accept && roomSelect) body.room_id = Number(roomSelect.value);
+
+    let updated;
+    try {
+      updated = await window.TTApi.request(
+        "POST",
+        "/api/teacher-exemption-requests/" + request.id + (accept ? "/approve" : "/reject"),
+        { body }
+      );
+    } catch (err) {
+      if (err.status === 409) {
+        // The timetable or the request changed since this page loaded: show how things stand now.
+        await loadExemptions();
+        TT.showMsg(exemptionMsg, err.message + " The list has been refreshed.", "error");
+      } else {
+        TT.showError(msg, err);
+        // Back to how the card was: Accept stays closed if something is in the way.
+        card.replaceWith(exemptionCard(request, { note, message: msg }));
+      }
+      return;
+    }
+
+    if (accept) {
+      // The class now sits in another slot, which can open or close the way for every other
+      // request on this page: load them all again rather than show an old answer.
+      // (A failed reload is not a failed accept: the class has moved, so say so either way.)
+      await load().catch(() => {});
+      TT.showMsg(exemptionMsg, "Accepted. " + updated.course_code + " for " + updated.section + " is now on " +
+        slotText(updated.suggested_day, updated.suggested_start, updated.suggested_end) + " in " + (updated.room || "no room") +
+        ". The teacher, the students and the HOD have been told.", "ok");
+      return;
+    }
+    const fresh = exemptionCard(updated);
+    card.replaceWith(fresh);
+    TT.showMsg(fresh.querySelector(".form-msg"), "Rejected. The teacher has been told why.", "ok");
+    renderExemptionSummary();
   }
 
-  function exemptionCard(request) {
+  /* One request. `keep` puts back a note and an error after a failed try. */
+  function exemptionCard(request, keep) {
+    const review = request.review;
+    const old = !request.suggested_day;   // from the old one-date form: nothing to move to
+    const line = (text) => TT.el("p", { text });
     const card = TT.el("article", { className: "paper-card" }, [
       TT.el("span", {
         className: "tt-status " + request.status,
-        text: request.status
+        text: request.status === "approved" ? "accepted" : request.status
       }),
-      TT.el("h3", {
-        text: "Exemption Request #" + request.id
-      }),
-      TT.el("p", {
-        text: "Teacher: " + (request.teacher || "Not available")
-      }),
-      TT.el("p", {
-        text: "Class: " + describeEntry(request.timetable_entry_id)
-      }),
-      TT.el("p", {
-        text: "Requested date: " + (request.class_date || "Not available")
-      }),
-      TT.el("p", {
-        text: "Reason: " + (request.reason || "Not provided")
-      }),
-      request.decision_note
-        ? TT.el("p", {
-            text: "Decision note: " + request.decision_note
-          })
-        : null,
-      TT.el("p", {
-        className: "form-msg",
-        attrs: { role: "alert" }
-      })
+      TT.el("h3", { text: "Class Change Request #" + request.id }),
+      line("Teacher: " + (request.teacher || "Not available")),
+      line("Class: " + (request.course_code || "removed from the timetable") + (request.section ? " · " + request.section : "") + (request.room ? " · " + request.room : "")),
+      request.from_day ? line((request.status === "pending" ? "Now: " : "Was: ") + slotText(request.from_day, request.from_start, request.from_end)) : null,
+      old ? line("Old request for one date: " + request.class_date + ". It cannot move the class.")
+        : line("Wants: " + slotText(request.suggested_day, request.suggested_start, request.suggested_end)),
+      line("Reason: " + (request.reason || "Not provided")),
+      request.decision_note ? line("Decision note: " + request.decision_note) : null
     ]);
 
     if (request.status === "pending") {
       const noteId = "exemption-note-" + request.id;
+      const roomId = "exemption-room-" + request.id;
+      const acceptBtn = TT.el("button", { className: "btn solid", text: "Accept", attrs: { type: "button" } });
+      const rejectBtn = TT.el("button", { className: "btn dark", text: "Reject", attrs: { type: "button" } });
 
-      const input = TT.el("input", {
-        attrs: {
-          type: "text",
-          id: noteId,
-          maxlength: "2000",
-          placeholder: "Optional decision note"
+      if (review && review.clash) {
+        // The teacher or the students are busy then: no room can solve that.
+        card.appendChild(TT.el("p", { className: "tt-clash", text: "Clash: " + review.clash + " Move that class first, or reject with a note." }));
+      } else if (review && review.room_clash) {
+        card.appendChild(TT.el("p", { className: "tt-clash", text: "Room taken: " + review.room_clash +
+          (review.free_rooms.length ? " Choose a free room to accept." : " No other suitable room is free then.") }));
+        if (review.free_rooms.length) {
+          card.appendChild(TT.el("label", { className: "tt-note-field", text: "Free room", attrs: { for: roomId } }));
+          const select = TT.el("select", { attrs: { id: roomId } }, [
+            TT.el("option", { text: "Choose a room", attrs: { value: "" } }),
+            ...review.free_rooms.map((r) => TT.el("option", {
+              text: r.name + (r.capacity ? " (" + r.capacity + " seats)" : " (seats not set)"), attrs: { value: String(r.id) }
+            }))
+          ]);
+          select.addEventListener("change", () => { acceptBtn.disabled = !select.value; });
+          card.appendChild(select);
         }
-      });
+      }
+      // Closed while anything is in the way; choosing a free room opens it. The server checks again.
+      acceptBtn.disabled = old || !review || Boolean(review.clash || review.room_clash);
 
-      const approveBtn = TT.el("button", {
-        className: "btn solid",
-        text: "Approve",
-        attrs: { type: "button" }
-      });
+      acceptBtn.addEventListener("click", () => decideExemption(request, card, true));
+      rejectBtn.addEventListener("click", () => decideExemption(request, card, false));
 
-      const rejectBtn = TT.el("button", {
-        className: "btn dark",
-        text: "Reject",
-        attrs: { type: "button" }
-      });
-
-      approveBtn.addEventListener(
-        "click",
-        () => decideExemption(request, card, true)
-      );
-
-      rejectBtn.addEventListener(
-        "click",
-        () => decideExemption(request, card, false)
-      );
-
-      card.appendChild(TT.el("label", {
-        className: "tt-note-field",
-        text: "Decision note (optional)",
-        attrs: { for: noteId }
-      }));
-
+      card.appendChild(TT.el("label", { className: "tt-note-field", text: "Note", attrs: { for: noteId } }));
+      const input = TT.el("input", { attrs: { type: "text", id: noteId, maxlength: "2000", placeholder: "Note (required to reject)" } });
+      if (keep) input.value = keep.note;
       card.appendChild(input);
-
-      card.appendChild(TT.el("div", {
-        className: "actions"
-      }, [approveBtn, rejectBtn]));
+      card.appendChild(TT.el("div", { className: "actions" }, [acceptBtn, rejectBtn]));
     }
 
+    // The answer to a click shows under the buttons.
+    card.appendChild(keep ? keep.message : TT.el("p", { className: "form-msg", attrs: { role: "alert" } }));
     return card;
   }
 
   async function loadExemptions() {
-    exemptionSummary.textContent = "Loading exemption requests…";
+    exemptionSummary.textContent = "Loading class change requests…";
 
     try {
       const response = await window.TTApi.request(
@@ -410,7 +411,7 @@
       return true;
     } catch (err) {
       exemptionSummary.textContent =
-        "Exemption requests could not be loaded.";
+        "Class change requests could not be loaded.";
 
       TT.showError(exemptionMsg, err);
       return false;
