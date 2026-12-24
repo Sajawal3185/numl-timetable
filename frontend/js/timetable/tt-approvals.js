@@ -15,6 +15,10 @@
    Makeup requests (R53; Q6, Q11): GET /api/makeup/requests?scope=to_decide,
    POST /api/makeup/{id}/approve | /reject {note}. The coordinator decides a
    teacher's (and the HOD's), the HOD the coordinator's own, an admin any.
+
+   Exemption requests: GET /api/teacher-exemption-requests?scope=to_decide,
+   POST .../{id}/approve | /reject {decision_note}. Same rule: the coordinator
+   decides a teacher's, the HOD only the coordinator's own, an admin any.
    ========================================================================== */
 
 (async function () {
@@ -72,9 +76,11 @@
     exemptionSummary.textContent =
       pendingCount + " pending exemption request" +
       (pendingCount === 1 ? "" : "s") +
-      (me.role === "hod" || me.role === "coordinator"
-        ? " in your department."
-        : " across all departments.");
+      (me.role === "hod"
+        ? " from the coordinator: as HOD you decide only these."
+        : me.role === "coordinator"
+          ? " in your department."
+          : " across all departments.");
 
     exemptionEmpty.hidden = pendingCount > 0;
   }
@@ -383,7 +389,8 @@
     try {
       const response = await window.TTApi.request(
         "GET",
-        "/api/teacher-exemption-requests"
+        "/api/teacher-exemption-requests",
+        { query: { scope: "to_decide" } }
       );
 
       TT.clear(exemptionList);

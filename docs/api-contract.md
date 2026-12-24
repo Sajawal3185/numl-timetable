@@ -101,6 +101,17 @@ Who may act for which teacher: a teacher or HOD only for their own `Teacher` rec
 
 Makeup object: `{id, course_id, section_id, teacher_id, room_id, class_date, day_of_week, start_time, end_time, reason, status (requested/scheduled/rejected/cancelled), decided_by, decided_at, decision_note}`.
 
+### Teacher exemption requests (PHP)
+
+One class, on one date. Same rule as swaps and makeups: the coordinator of the class's department decides a teacher's request, its HOD only the coordinator's own, an admin any; nobody decides their own.
+
+| Method | URL | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/api/teacher-exemption-requests` | teacher, coordinator (who teaches the class) | body `{timetable_entry_id, class_date, reason}`. `403` not your class, `409` already pending for that date, `422` the date is not the class's day |
+| GET | `/api/teacher-exemption-requests` | teacher, hod, coordinator, admin | query `scope`: `mine` or `to_decide` (yours to decide, decided ones included; a teacher's is `[]`). No `scope`: `mine` for a teacher, `to_decide` for the others |
+| POST | `/api/teacher-exemption-requests/{id}/approve` | coordinator, hod, admin (who may decide it) | optional body `{decision_note?}`. The timetable does not change. `403` "You may not decide this exemption request.", `409` already decided |
+| POST | `/api/teacher-exemption-requests/{id}/reject` | same | same |
+
 ## 5. Notifications (`notifications.py`)
 
 Every call only sees the logged-in user's own notifications.

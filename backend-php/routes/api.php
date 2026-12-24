@@ -176,20 +176,21 @@ Route::prefix('timetable-drafts')->controller(TimetableDraftController::class)->
 Route::prefix('teacher-exemption-requests')
     ->controller(TeacherExemptionRequestController::class)
     ->group(function () {
-        // Teacher submits a one-time exemption request.
+        // A teacher, or the coordinator (who teaches too), asks for one class on one date.
         Route::post('/', 'store')
-            ->middleware('role:'.Roles::TEACHER);
+            ->middleware('role:'.Roles::list([Roles::TEACHER, Roles::COORDINATOR]));
 
-        // Teachers see their own requests; coordinators/admins see permitted requests.
+        // ?scope=mine: their own; to_decide: the ones they decide.
         Route::get('/', 'index')
             ->middleware('role:'.Roles::list(Roles::STAFF));
 
-        // Department coordinator/HOD or admin decides a request.
+        // The coordinator decides a teacher's, the HOD only the coordinator's own,
+        // an admin any (TeacherExemptionService::canDecide).
         Route::post('/{requestId}/approve', 'approve')
             ->whereNumber('requestId')
-            ->middleware('role:'.Roles::list(Roles::ADMINS));
+            ->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
 
         Route::post('/{requestId}/reject', 'reject')
             ->whereNumber('requestId')
-            ->middleware('role:'.Roles::list(Roles::ADMINS));
+            ->middleware('role:'.Roles::list([Roles::COORDINATOR, Roles::HOD, Roles::ADMIN]));
     });

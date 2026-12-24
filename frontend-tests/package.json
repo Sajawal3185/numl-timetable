@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "test": "node times.mjs && node archive-auth.mjs && node my-timetable.mjs && node timetable-auth.mjs && node department.mjs && node admin-students.mjs && node empty-rooms.mjs && node swaps.mjs && node coordinator-management.mjs && node swap-flow.mjs && node makeup-requests.mjs && node hod-notifications.mjs && node timetable-review.mjs && node hod-dashboard.mjs",
+    "test": "node times.mjs && node archive-auth.mjs && node my-timetable.mjs && node timetable-auth.mjs && node department.mjs && node admin-students.mjs && node empty-rooms.mjs && node swaps.mjs && node coordinator-management.mjs && node swap-flow.mjs && node makeup-requests.mjs && node exemption-requests.mjs && node hod-notifications.mjs && node timetable-review.mjs && node hod-dashboard.mjs",
     "auth": "node archive-auth.mjs",
     "timetable": "node my-timetable.mjs",
     "tt-auth": "node timetable-auth.mjs",
@@ -19,6 +19,7 @@
     "coordinators": "node coordinator-management.mjs",
     "swap-flow": "node swap-flow.mjs",
     "makeups": "node makeup-requests.mjs",
+    "exemptions": "node exemption-requests.mjs",
     "notifications": "node hod-notifications.mjs",
     "review": "node timetable-review.mjs",
     "dashboard": "node hod-dashboard.mjs"
