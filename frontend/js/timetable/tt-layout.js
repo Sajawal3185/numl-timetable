@@ -32,15 +32,16 @@
     // swaps, makeup and exemption requests to decide (R53)
     { href: P.approvals, label: "Approvals", roles: ["hod", "coordinator", "admin"] },
     { href: P.makeup, label: "Makeup Classes", roles: ["teacher", "hod", "coordinator"] },
-    // Not the HOD (Q7, web_hod.docx): no rooms, events, sections or uploads.
-    { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "coordinator", "admin"] },
+    // Not the HOD (Q7, web_hod.docx): no rooms, events, sections or uploads. Not the admin: books no makeup classes.
+    { href: P.emptyRooms, label: "Empty Rooms", roles: ["teacher", "coordinator"] },
     { href: P.department, label: "Department", roles: ["coordinator", "admin"] },
     { href: P.deptTimetable, label: "Department Timetable", roles: ["hod", "coordinator", "admin"] },
     // R23-R28 (web_hod.docx): the HOD appoints and removes the coordinator.
     // R49 (web_hod.docx): the coordinator's drafts wait here; an admin may decide them too (Q5)
     { href: P.review, label: "Timetable Review", roles: ["hod", "admin"] },
     { href: P.coordinators, label: "Coordinator Management", roles: ["hod"] },
-    { href: P.admin, label: "Admin", roles: ["admin"] }
+    { href: P.admin, label: "Admin", roles: ["admin"] },
+    { href: P.users, label: "Users", roles: ["admin"] }
   ];
 
   const ROLE_LABEL = { student: "Student", teacher: "Teacher", hod: "HOD", coordinator: "Coordinator", admin: "Admin" };
@@ -112,21 +113,13 @@
     clear(nav);
     nav.setAttribute("aria-label", "Timetable navigation");
 
-    // Text logo. It replaces the header's own "Back to NUML Archive" line,
-    // which is hidden on pages that have this nav. Only an admin uses both
-    // apps: the Archive answers 403 to teachers, HODs and coordinators (#140),
-    // so their logo stays in the Timetable and leads to their start page.
-    const toArchive = me.role === "admin";
-    const logo = toArchive
-      ? el("a", { className: "tt-logo", attrs: { href: P.archive, "aria-label": "Back to the home page" } }, [
-        el("span", { className: "tt-logo-arrow", text: "←", attrs: { "aria-hidden": "true" } }),
-        document.createTextNode(" NUML "),
-        el("span", { className: "tt-logo-accent", text: "Home" })
-      ])
-      : el("a", { className: "tt-logo", attrs: { href: C.START_PAGE[me.role] || P.timetable, "aria-label": "NUML Timetable, your start page" } }, [
-        document.createTextNode("NUML "),
-        el("span", { className: "tt-logo-accent", text: "Timetable" })
-      ]);
+    // Text logo. It replaces the header's own "Back to ..." line, which is
+    // hidden on pages that have this nav, and leads to the role's start page
+    // (an admin's too: the Archive it used to open is gone from this repo).
+    const logo = el("a", { className: "tt-logo", attrs: { href: C.START_PAGE[me.role] || P.timetable, "aria-label": "NUML Timetable, your start page" } }, [
+      document.createTextNode("NUML "),
+      el("span", { className: "tt-logo-accent", text: "Timetable" })
+    ]);
     const back = document.querySelector(".page-head > .back-link");
     if (back) back.hidden = true;
 

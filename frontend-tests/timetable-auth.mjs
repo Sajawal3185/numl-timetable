@@ -328,13 +328,16 @@ console.log("6. A coordinator gets the department pages");
   check(["My Timetable", "Swap Requests", "Approvals", "Makeup Classes"].every((l) => labels.includes(l)),
     "nav: " + labels.join(", "));
   check(/Coordinator/.test(c.d.body.textContent) && /in your department/.test(text(c.d, "apprSummary")), "labelled Coordinator, department summary");
-  // The Archive answers 403 to staff (#140): only an admin's logo leads there.
+  // The logo leads to each role's start page; never to the old home page (the Archive is gone).
   const logo = c.d.querySelector(".tt-logo");
   check(logo.textContent === "NUML Timetable" && !/index\.html/.test(logo.getAttribute("href")) &&
     [...c.d.querySelectorAll("a")].every((a) => a.hidden || !/index\.html$/.test(a.getAttribute("href") || "")),
     "no link to the home page for a coordinator: " + logo.textContent + " -> " + logo.getAttribute("href"));
   const adm = await open("timetable/admin.html", "adm-100001", { side: "timetable", wait: 2500 });
-  check(/NUML Home/.test(adm.d.querySelector(".tt-logo").textContent) && /index\.html$/.test(adm.d.querySelector(".tt-logo").getAttribute("href")), "an admin's logo leads to the home page");
+  check(adm.d.querySelector(".tt-logo").textContent === "NUML Timetable" && adm.d.querySelector(".tt-logo").getAttribute("href") === "admin.html",
+    "an admin's logo leads to the Admin page: " + adm.d.querySelector(".tt-logo").getAttribute("href"));
+  const admLabels = [...adm.d.querySelectorAll("nav a")].map((a) => a.textContent);
+  check(!admLabels.includes("Empty Rooms") && admLabels.includes("Admin"), "admin nav without Empty Rooms: " + admLabels.join(", "));
   check(c.errors.length === 0, "no page errors " + c.errors.join("; "));
 }
 

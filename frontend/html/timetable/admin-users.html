@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users | NUML Timetable Automation</title>
+  <link rel="stylesheet" href="../../css/master.css">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="preload" as="image" href="../../images/numl.webp">
+</head>
+<body class="tt-page admin-page">
+
+  <nav class="tt-nav" id="ttNav" aria-label="Timetable navigation"></nav>
+
+  <header class="page-head">
+    <a href="admin.html" class="back-link" hidden>← Back to Admin</a>   <!-- the nav replaces it -->
+    <h1>Users</h1>
+    <p>Every account in one place: find someone, change their role or department, or link them to the right teacher.</p>
+  </header>
+
+  <div class="page-body" id="ttGate">
+    <section class="tt-card"><p>Checking your session…</p></section>
+  </div>
+
+  <main class="page-body" id="ttMain" hidden>
+    <section class="tt-card">
+      <form id="auFilters" novalidate>
+        <div class="upload-grid">
+          <label>Search<input type="search" id="auSearch" maxlength="100" placeholder="Name, login ID, email or roll number"></label>
+          <label>Role
+            <select id="auRole">
+              <option value="">All roles</option>
+              <option value="teacher">Teacher</option>
+              <option value="coordinator">Coordinator</option>
+              <option value="hod">HOD</option>
+              <option value="student">Student</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <label>Department<select id="auDept"><option value="">All departments</option></select></label>
+        </div>
+      </form>
+      <p class="form-msg" id="auSummary" role="status"></p>
+    </section>
+
+    <section class="tt-card">
+      <div class="dp-table-wrap"><table class="dp-table" id="auTable"></table></div>
+      <p class="empty" id="auEmpty" hidden>No account matches.</p>
+      <div class="dp-actions"><button type="button" class="btn dark" id="auMore" hidden>Show more</button></div>
+    </section>
+  </main>
+
+  <script src="../../js/timetable/tt-config.js"></script>
+  <script src="../../js/timetable/tt-mock.js"></script>
+  <script src="../../js/timetable/tt-api.js"></script>
+  <script src="../../js/timetable/tt-layout.js"></script>
+  <script src="../../js/timetable/tt-bell.js"></script>
+  <script src="../../js/timetable/tt-admin-users.js"></script>
+</body>
+</html>

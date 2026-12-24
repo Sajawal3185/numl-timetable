@@ -15,7 +15,7 @@
   <header class="page-head">
     <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
     <h1>Admin</h1>
-    <p>Timetable import and user accounts are managed from the backend's API page.</p>
+    <p>Accounts, teachers' links and an overview of the whole system.</p>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -24,19 +24,32 @@
 
   <main class="page-body" id="ttMain" hidden>
     <section class="tt-card">
-      <h2>Backend API page (/docs)</h2>
-      <p>Use it for: importing a department timetable sheet (POST /api/timetable/import, try
-        <strong>dry_run</strong> first), and creating teacher, HOD and admin accounts (POST /api/auth/users).</p>
-      <p>On that page, click <strong>Authorize</strong> and paste your login token to call admin endpoints.</p>
-      <div id="adminDocs"></div>
+      <h2>Overview</h2>
+      <div class="ad-stats" id="adStats"></div>
     </section>
+
     <section class="tt-card">
+      <h2>Setup checklist</h2>
+      <p>What is done (green) and what is still left (orange) before teachers and students use the timetable.</p>
+      <ul class="ad-checklist" id="adChecklist"></ul>
+    </section>
+
+       <section class="tt-card" id="adUnlinked">
       <h2>Teachers without an account</h2>
       <p>Teachers from the uploaded timetable or teachers list who can't log in yet.
         "Create account" fills in the form below; the new account is linked to that teacher, so their classes show when they log in.</p>
       <div class="dp-table-wrap"><table class="dp-table" id="adUnlinkedTable"></table></div>
       <p class="empty" id="adUnlinkedEmpty" hidden>Every teacher has an account.</p>
       <p class="form-msg" id="adUnlinkedMsg" role="status"></p>
+    </section>
+
+    <section class="tt-card">
+      <h2>Accounts linked to a different teacher</h2>
+      <p>An account sees the classes of the teacher it is linked to. When the names don't match, the account is
+        probably linked to the wrong teacher. Fix the link on Department &gt; Staff.</p>
+      <div class="dp-table-wrap"><table class="dp-table" id="adMismatchTable"></table></div>
+      <p class="empty" id="adMismatchEmpty" hidden>Every linked account matches its teacher's name.</p>
+      <p class="form-msg" id="adMismatchMsg" role="status"></p>
     </section>
 
     <section class="tt-card">

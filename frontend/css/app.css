@@ -2170,6 +2170,43 @@ a.tt-stat:hover, a.tt-stat:focus-visible { outline: 2px solid var(--blue); outli
 .admin-page .dp-table td:last-child { text-align: right; }
 .admin-page .dp-table-wrap[hidden] { display: none; }
 .admin-page .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+
+/* ---- Admin page: Overview counts ---- */
+.admin-page .ad-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.admin-page .ad-stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--tt-line);
+  border-radius: 12px; background: var(--tt-tint); color: var(--navy); text-decoration: none; transition: border-color .15s, transform .15s; }
+.admin-page .ad-stat:hover, .admin-page .ad-stat:focus-visible { border-color: var(--blue, #1f5fbf); transform: translateY(-1px); }
+.admin-page .ad-stat-num { font-size: 28px; font-weight: 800; line-height: 1.1; }
+.admin-page .ad-stat-label { font-size: 13px; color: var(--muted); }
+
+/* ---- Admin page: Setup checklist ---- */
+.admin-page .ad-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.admin-page .ad-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; }
+.admin-page .ad-check.done { background: #e9f7ee; color: #1d6b3a; }
+.admin-page .ad-check.todo { background: #fff4e5; color: #8a4b08; }
+.admin-page .ad-check-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; font-weight: 800; color: #fff; }
+.admin-page .ad-check.done .ad-check-mark { background: #2e9e5b; }
+.admin-page .ad-check.todo .ad-check-mark { background: #e08a12; }
+.admin-page .ad-check a { color: inherit; font-weight: 700; }
+
+/* ---- Users page: inputs in the table (same look as My Department) ---- */
+.admin-page .dp-table select,
+.admin-page .dp-table input {
+  width: 100%;
+  min-width: 90px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid var(--tt-field-line);
+  border-radius: 8px;
+  background: var(--tt-tint);
+}
+.admin-page .dp-table input:focus,
+.admin-page .dp-table select:focus { outline: none; border-color: var(--blue); background: white; }
+
+.admin-page #auTable td:nth-child(2) { white-space: nowrap; }
+.admin-page #auTable td:last-child .form-msg { margin: 6px 0 0; font-size: 13px; }
 /* Timetable Review (tt-review.js, R49): what the draft adds or changes against live */
 .tt-page .tt-class.tr-added { border-left: 4px solid #2e7d32; }
 .tt-page .tt-class.tr-changed { border-left: 4px solid #ef6c00; }
