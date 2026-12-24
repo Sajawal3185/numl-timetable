@@ -50,8 +50,8 @@ const { w, d, errors } = await open("timetable/empty-rooms.html", teacher, { sid
   await search(w, d, "Monday", "08:00", "08:30");
   check(roomNames(d).includes("R-101"), "and free just before");
 
-  await search(w, d, "Monday", "08:30", "10:00", { seats: "1000" });
-  check(!$(d, "erEmpty").hidden && $(d, "erWrap").hidden, "no room has 1000 seats: the empty note");
+  await search(w, d, "Monday", "08:30", "10:00", { seats: "61" });
+  check(/No room has more than 60 seats/.test(text(d, "erMsg")), "more than 60 seats is refused in the page: " + text(d, "erMsg"));
 
   await search(w, d, "Monday", "10:00", "09:00");
   check(/end time must be after/.test(text(d, "erMsg")), "end before start is refused in the page");
