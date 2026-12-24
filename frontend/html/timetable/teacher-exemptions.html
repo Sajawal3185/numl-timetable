@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Exemption Requests | NUML Timetable Automation</title>
+  <title>Class Change Requests | NUML Timetable Automation</title>
 
   <link rel="stylesheet" href="../../css/master.css">
   <link rel="stylesheet" href="../../css/app.css">
@@ -22,11 +22,7 @@
       Back to the home page
     </a>
 
-    <h1>Teacher Exemption Requests</h1>
-
-    <p>
-      Request exemption from taking one scheduled class on a particular date.
-    </p>
+    <h1>Class Change Requests</h1>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -39,12 +35,7 @@
 
     <form class="upload-box" id="exemptionForm" novalidate>
 
-      <h2>New Exemption Request</h2>
-
-      <p class="rules">
-        Select one of your scheduled classes, choose its date and explain
-        why you cannot take that class.
-      </p>
+      <h2>New Class Change Request</h2>
 
       <div class="upload-grid">
 
@@ -56,8 +47,26 @@
         </label>
 
         <label>
-          Class date *
-          <input type="date" id="exemptionDate" required>
+          Suitable day *
+          <select id="exemptionDay" required>
+            <option value="">Select a day</option>
+            <option>Monday</option>
+            <option>Tuesday</option>
+            <option>Wednesday</option>
+            <option>Thursday</option>
+            <option>Friday</option>
+          </select>
+        </label>
+
+        <!-- min and max are set from TT_CONFIG.WORKING_HOURS by tt-exemptions.js -->
+        <label>
+          From *
+          <input type="time" id="exemptionStart" step="300" required>
+        </label>
+
+        <label>
+          To *
+          <input type="time" id="exemptionEnd" step="300" required>
         </label>
 
         <label class="tt-span">
@@ -66,7 +75,7 @@
             id="exemptionReason"
             rows="4"
             maxlength="2000"
-            placeholder="Explain why you need exemption from this class."
+            placeholder="Explain why the current day or time does not suit you."
             required
           ></textarea>
         </label>
@@ -80,13 +89,13 @@
         class="btn solid"
         id="exemptionSubmit"
       >
-        Submit Request
+        Send Request
       </button>
 
     </form>
 
     <div class="view-heading">
-      <h2>My Exemption Requests</h2>
+      <h2>My Class Change Requests</h2>
 
       <p>
         Check the status and decision note of your requests.
@@ -105,7 +114,7 @@
     ></div>
 
     <p class="empty" id="exemptionEmpty" hidden>
-      You have not submitted any exemption requests.
+      You have not submitted any class change requests.
     </p>
 
   </main>

@@ -18,7 +18,7 @@
   <header class="page-head">
     <a href="../index.html" class="back-link" hidden>← Back to the home page</a>   <!-- the nav replaces it -->
     <h1>Approvals</h1>
-    <p id="apprIntro">Swap, makeup and teacher exemption requests you decide. For a swap, the other class's teacher accepts first; approving updates the timetable.</p>
+    <p id="apprIntro">Swap, makeup and class change requests you decide. For a swap, the other class's teacher accepts first; approving updates the timetable.</p>
   </header>
 
   <div class="page-body" id="ttGate">
@@ -60,12 +60,12 @@
     <div class="papers-grid" id="mkReqList"></div>
     <p class="empty" id="mkReqEmpty" hidden>No makeup requests waiting.</p>
 
-    <!-- TEACHER EXEMPTION APPROVALS (not for the HOD: tt-approvals.js removes it) -->
+    <!-- CLASS CHANGE REQUESTS (not for the HOD: tt-approvals.js removes it) -->
     <section class="tt-card" id="exemptApprCard">
-      <h2>Teacher Exemption Requests</h2>
+      <h2>Class Change Requests</h2>
 
       <p class="section-description" id="exemptApprSummary">
-        Loading exemption requests…
+        Loading class change requests…
       </p>
 
       <p class="form-msg" id="exemptApprMsg" role="alert"></p>
@@ -73,13 +73,13 @@
       <div class="papers-grid" id="exemptApprList"></div>
 
       <p class="empty" id="exemptApprEmpty" hidden>
-        No pending teacher exemption requests.
+        No pending class change requests.
       </p>
 
       <p class="section-description">
-        Note: Approving an exemption records the teacher's unavailability
-        for that date. It does not automatically cancel or change the class
-        in the timetable.
+        Teachers asking to move one of their classes to another day and time.
+        Accepting moves the class for the whole timetable, at once, and tells the
+        teacher, the section's students and the HOD.
       </p>
     </section>
 

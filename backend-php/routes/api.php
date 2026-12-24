@@ -172,11 +172,11 @@ Route::prefix('timetable-drafts')->controller(TimetableDraftController::class)->
     Route::post('/{draftId}/reject', 'reject')->whereNumber('draftId')->middleware($deciders);
 });
 
-// --- teacher exemption requests ----------------------------------------------
+// --- class change requests (first built as one-date exemptions, hence the URL) -
 Route::prefix('teacher-exemption-requests')
     ->controller(TeacherExemptionRequestController::class)
     ->group(function () {
-        // Teacher submits a one-time exemption request.
+        // A teacher asks to move one of their classes to another day and time, for good.
         Route::post('/', 'store')
             ->middleware('role:'.Roles::TEACHER);
 
@@ -184,7 +184,7 @@ Route::prefix('teacher-exemption-requests')
         Route::get('/', 'index')
             ->middleware('role:'.Roles::list(Roles::STAFF));
 
-        // Department coordinator/HOD or admin decides a request.
+        // The department's coordinator (or an admin) decides; accepting moves the class.
         Route::post('/{requestId}/approve', 'approve')
             ->whereNumber('requestId')
             ->middleware('role:'.Roles::list(Roles::ADMINS));

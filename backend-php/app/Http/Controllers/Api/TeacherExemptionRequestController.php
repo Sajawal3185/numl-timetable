@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class TeacherExemptionRequestController extends Controller
 {
     /**
-     * Teacher submits an exemption request.
+     * Teacher asks to move one of their classes to another day and time.
      */
     public function store(
         StoreTeacherExemptionRequest $request
@@ -23,7 +23,9 @@ class TeacherExemptionRequestController extends Controller
         $exemptionRequest = TeacherExemptionService::create(
             $request->user(),
             (int) $validated['timetable_entry_id'],
-            $validated['class_date'],
+            $validated['suggested_day'],
+            $validated['suggested_start'],
+            $validated['suggested_end'],
             $validated['reason']
         );
 
@@ -44,7 +46,7 @@ class TeacherExemptionRequestController extends Controller
     }
 
     /**
-     * Approve a pending exemption request.
+     * Accept a pending request: the class moves.
      */
     public function approve(
         DecideTeacherExemptionRequest $request,
@@ -54,13 +56,14 @@ class TeacherExemptionRequestController extends Controller
             TeacherExemptionService::approve(
                 $requestId,
                 $request->user(),
-                $request->note()
+                $request->note(),
+                $request->roomId()
             )
         );
     }
 
     /**
-     * Reject a pending exemption request.
+     * Reject a pending request, with a note.
      */
     public function reject(
         DecideTeacherExemptionRequest $request,
@@ -70,7 +73,7 @@ class TeacherExemptionRequestController extends Controller
             TeacherExemptionService::reject(
                 $requestId,
                 $request->user(),
-                $request->note()
+                $request->requiredNote()
             )
         );
     }

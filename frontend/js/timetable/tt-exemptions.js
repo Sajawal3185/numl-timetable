@@ -1,17 +1,28 @@
+/* ==========================================================================
+   tt-exemptions.js - teacher-exemptions.html: Class Change Requests (teachers).
 
-/* =========================================================
-   tt-exemptions.js
-   Teacher: Submit and view one-time class exemption requests
-   ========================================================= */
+   A teacher picks one of THEIR classes and asks to move it to any day and time
+   that suits them, with a reason. It is for the whole timetable, not one date.
+   The coordinator accepts (the class moves) or rejects with a note.
+
+   The page says nothing about clashes: the teacher just asks, and the
+   coordinator sorts clashes out on Approvals (decided 24 Dec).
+
+   (The file, the page and the URL say "exemption" because the feature began as
+   a one-date exemption. Renaming them would break saved links.)
+
+   API: GET /api/timetable?teacher_id=, GET and POST /api/teacher-exemption-requests
+   ========================================================================== */
 
 (async function () {
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-
   const form = $("exemptionForm");
   const entrySelect = $("exemptionEntry");
-  const dateInput = $("exemptionDate");
+  const daySelect = $("exemptionDay");
+  const startInput = $("exemptionStart");
+  const endInput = $("exemptionEnd");
   const reasonInput = $("exemptionReason");
   const formMsg = $("exemptionFormMsg");
   const listMsg = $("exemptionListMsg");
@@ -19,247 +30,134 @@
   const empty = $("exemptionEmpty");
   const submitBtn = $("exemptionSubmit");
 
+  const HOURS = window.TT_CONFIG.WORKING_HOURS;
+  const URL = "/api/teacher-exemption-requests";
   let myEntries = [];
-  let names = {};
 
-  function getArray(response) {
-    if (Array.isArray(response)) return response;
-    if (Array.isArray(response?.data)) return response.data;
-    if (Array.isArray(response?.items)) return response.items;
-    if (Array.isArray(response?.results)) return response.results;
-    return [];
-  }
+  const slotText = (day, start, end) => day + " " + TT.hhmm(start) + "–" + TT.hhmm(end);
+  const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const chosenEntry = () => myEntries.find((e) => e.id === Number(entrySelect.value));
 
-  function message(element, text, isError = false) {
-    if (!element) return;
-    element.textContent = text || "";
-    element.style.color = isError ? "#c0392b" : "#26734d";
-  }
+  /* ---- My requests ------------------------------------------------------- */
 
-  function localToday() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-
-  function weekday(dateString) {
-    const [year, month, day] = dateString.split("-").map(Number);
-    return new Date(year, month - 1, day).getDay();
-  }
-
-  function entryWeekday(entry) {
-    const value = String(
-      entry.day_of_week ?? entry.day ?? ""
-    ).trim().toLowerCase();
-
-    const days = {
-      sunday: 0, sun: 0,
-      monday: 1, mon: 1,
-      tuesday: 2, tue: 2, tues: 2,
-      wednesday: 3, wed: 3,
-      thursday: 4, thu: 4, thur: 4, thurs: 4,
-      friday: 5, fri: 5,
-      saturday: 6, sat: 6
-    };
-
-    if (/^[0-6]$/.test(value)) return Number(value);
-    return days[value];
-  }
-
-  function showEntries() {
-    if (!entrySelect) return;
-
-    entrySelect.innerHTML = "";
-
-    const first = document.createElement("option");
-    first.value = "";
-    first.textContent = "Select your class";
-    entrySelect.appendChild(first);
-
-    myEntries.forEach((entry) => {
-      const option = document.createElement("option");
-      option.value = entry.id;
-
-      option.textContent =
-        typeof TT.entryLabel === "function"
-          ? TT.entryLabel(entry, names)
-          : `Class #${entry.id} - ${entry.day_of_week || ""}`;
-
-      entrySelect.appendChild(option);
-    });
-
-    if (!myEntries.length) {
-      message(formMsg, "No scheduled classes were found for your account.", true);
-    }
-  }
-
-  function renderRequests(requests) {
-    if (!list) return;
-
-    list.innerHTML = "";
-
-    if (empty) empty.hidden = requests.length > 0;
-
-    if (!requests.length) {
-      message(listMsg, "You have no exemption requests yet.");
-      return;
-    }
-
-    message(listMsg, "");
-
-    requests.forEach((request) => {
-      const card = document.createElement("div");
-      card.className = "tt-card exemption-request-card";
-
-      const heading = document.createElement("h3");
-      heading.textContent = `Request #${request.id}`;
-
-      const details = [
-        `Class: ${request.timetable_entry_id ?? "Not available"}`,
-        `Date: ${request.class_date ?? "Not available"}`,
-        `Reason: ${request.reason ?? "Not available"}`,
-        `Status: ${request.status ?? "Pending"}`,
-        `Decision note: ${request.decision_note || "No note"}`
-      ];
-
-      card.appendChild(heading);
-
-      details.forEach((detail) => {
-        const p = document.createElement("p");
-        p.textContent = detail;
-        card.appendChild(p);
-      });
-
-      const status = String(request.status || "pending").toLowerCase();
-      card.classList.add(`status-${status}`);
-
-      list.appendChild(card);
-    });
-  }
-
-  async function loadClasses(me) {
-    const teacherId = me?.teacher_id;
-
-    if (!teacherId) {
-      throw new Error("Your teacher account ID could not be found.");
-    }
-
-    const response = await TTApi.request(
-      "GET",
-      `/api/timetable?teacher_id=${encodeURIComponent(teacherId)}&limit=2000`
-    );
-
-    myEntries = getArray(response);
-    showEntries();
+  function requestCard(r) {
+    const line = (text) => TT.el("p", { text });
+    return TT.el("article", { className: "paper-card" }, [
+      TT.el("span", { className: "tt-status " + r.status, text: r.status === "approved" ? "accepted" : r.status }),
+      TT.el("h3", { text: "Request #" + r.id }),
+      // course_code is null once the class itself has been deleted
+      line("Class: " + (r.course_code ? r.course_code + " · " + r.section : "removed from the timetable")),
+      r.from_day ? line((r.status === "pending" ? "Now: " : "Was: ") + slotText(r.from_day, r.from_start, r.from_end)) : null,
+      // a request from the old one-date form has a date and no suggested slot
+      r.suggested_day ? line((r.status === "approved" ? "Moved to: " : "You asked for: ") + slotText(r.suggested_day, r.suggested_start, r.suggested_end))
+        : line("For one date: " + r.class_date),
+      line("Reason: " + r.reason),
+      r.decision_note ? line("Coordinator's note: " + r.decision_note) : null,
+      line("Sent " + TT.when(r.created_at))
+    ]);
   }
 
   async function loadRequests() {
-    message(listMsg, "Loading your requests...");
-
-    const response = await TTApi.request(
-      "GET",
-      "/api/teacher-exemption-requests"
-    );
-
-    renderRequests(getArray(response));
-  }
-
-  if (!form || !entrySelect || !dateInput || !reasonInput) {
-    console.error("Exemption page elements are missing. Check teacher-exemptions.html IDs.");
-    return;
-  }
-
-  dateInput.min = localToday();
-
-  try {
-    const me = await TT.init({ allowed: ["teacher"] });
-
-    names = await TT.loadNames();
-
-    await loadClasses(me);
-    await loadRequests();
-  } catch (error) {
-    message(formMsg, error.message || "Could not load the exemption page.", true);
-    message(listMsg, error.message || "Could not load your requests.", true);
-    return;
-  }
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    message(formMsg, "");
-
-    const timetableEntryId = Number(entrySelect.value);
-    const classDate = dateInput.value;
-    const reason = reasonInput.value.trim();
-
-    if (!timetableEntryId) {
-      message(formMsg, "Please select your class.", true);
-      return;
-    }
-
-    if (!classDate || classDate < localToday()) {
-      message(formMsg, "Please select today or a future date.", true);
-      return;
-    }
-
-    if (reason.length < 5) {
-      message(formMsg, "Please enter a reason of at least 5 characters.", true);
-      return;
-    }
-
-    const selectedEntry = myEntries.find(
-      (entry) => Number(entry.id) === timetableEntryId
-    );
-
-    if (!selectedEntry) {
-      message(formMsg, "Selected class was not found.", true);
-      return;
-    }
-
-    const selectedDay = entryWeekday(selectedEntry);
-
-    if (selectedDay === undefined || weekday(classDate) !== selectedDay) {
-      message(
-        formMsg,
-        "Please select a date that falls on your selected class's weekday.",
-        true
-      );
-      return;
-    }
-
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Submitting...";
-
     try {
-      await TTApi.request(
-        "POST",
-        "/api/teacher-exemption-requests",
-        {
-          body: {
-            timetable_entry_id: timetableEntryId,
-            class_date: classDate,
-            reason: reason
-          }
+      const requests = await window.TTApi.request("GET", URL);
+      TT.clear(list);
+      requests.forEach((r) => list.appendChild(requestCard(r)));
+      empty.hidden = requests.length > 0;
+      TT.showMsg(listMsg, "");
+    } catch (err) {
+      TT.showError(listMsg, err);
+    }
+  }
+
+  /* ---- The form ---------------------------------------------------------- */
+
+  /* What is wrong with the form, in the order of its fields; "" when nothing is.
+     The server checks all of it again. */
+  function problem() {
+    const entry = chosenEntry();
+    if (!entry) return "Please select your class.";
+    if (!daySelect.value) return "Please select the day that suits you.";
+    if (!startInput.value || !endInput.value) return "Please enter the time that suits you, from and to.";
+    if (endInput.value <= startInput.value) return "The end time must be after the start time.";
+    // "HH:MM" strings compare correctly as text
+    if (startInput.value < HOURS.start || endInput.value > HOURS.end) {
+      return "Please choose a time between " + HOURS.start + " and " + HOURS.end + ".";
+    }
+    if (daySelect.value === entry.day_of_week && startInput.value === TT.hhmm(entry.start_time) && endInput.value === TT.hhmm(entry.end_time)) {
+      return "This class is already at that day and time.";
+    }
+    if (reasonInput.value.trim().length < 5) return "Please enter a reason of at least 5 characters.";
+    return "";
+  }
+
+  /* The start is chosen: suggest an end that keeps the class its usual length.
+     Only a suggestion, and only while the end is empty, so it never undoes
+     what the teacher typed. */
+  function suggestEnd() {
+    const entry = chosenEntry();
+    if (!entry || !startInput.value || endInput.value) return;
+    const end = minutes(startInput.value) + minutes(entry.end_time) - minutes(entry.start_time);
+    if (end <= minutes(HOURS.end)) {
+      endInput.value = String(Math.floor(end / 60)).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0");
+    }
+  }
+
+  async function send(event) {
+    event.preventDefault();
+    const wrong = problem();
+    if (wrong) {
+      TT.showMsg(formMsg, wrong, "error");
+      return;
+    }
+    submitBtn.disabled = true;   // no second request from a double click
+    TT.showMsg(formMsg, "Sending…");
+    try {
+      const sent = await window.TTApi.request("POST", URL, {
+        body: {
+          timetable_entry_id: Number(entrySelect.value),
+          suggested_day: daySelect.value,
+          suggested_start: startInput.value,
+          suggested_end: endInput.value,
+          reason: reasonInput.value.trim()
         }
-      );
-
-      message(formMsg, "Your exemption request has been submitted successfully.");
+      });
       form.reset();
-      dateInput.min = localToday();
-
+      TT.showMsg(formMsg, "Request #" + sent.id + " sent to the coordinator. You will be told when it is decided.", "ok");
       await loadRequests();
-    } catch (error) {
-      message(
-        formMsg,
-        error.message || "Could not submit your request.",
-        true
-      );
+    } catch (err) {
+      TT.showError(formMsg, err);
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = "Submit Request";
     }
-  });
+  }
+
+  /* ---- Start -------------------------------------------------------------- */
+
+  const me = await TT.init({ allowed: ["teacher"] });
+  if (!me) return;
+
+  [startInput, endInput].forEach((input) => { input.min = HOURS.start; input.max = HOURS.end; });
+  startInput.addEventListener("change", suggestEnd);
+  form.addEventListener("submit", send);
+  loadRequests();
+
+  if (me.teacher_id == null) {   // an account not linked to its classes yet
+    entrySelect.options[0].textContent = "No classes";
+    submitBtn.disabled = true;
+    TT.showMsg(formMsg, "Your account is not linked to your classes yet. " + TT.unlinkedHelp(me), "error");
+    return;
+  }
+
+  try {
+    const [names, entries] = await Promise.all([
+      TT.loadNames(),
+      window.TTApi.request("GET", "/api/timetable", { query: { teacher_id: me.teacher_id, limit: 2000 } })
+    ]);
+    myEntries = entries.sort(TT.byDayTime);
+    entrySelect.options[0].textContent = myEntries.length ? "Select your class" : "No classes";
+    myEntries.forEach((e) => entrySelect.appendChild(TT.el("option", { text: TT.entryLabel(e, names), attrs: { value: String(e.id) } })));
+    if (!myEntries.length) TT.showMsg(formMsg, "You have no classes on the timetable.", "error");
+  } catch (err) {
+    TT.showError(formMsg, err);
+  }
 })();

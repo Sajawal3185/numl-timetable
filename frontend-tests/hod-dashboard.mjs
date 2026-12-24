@@ -53,7 +53,7 @@ console.log("2. The teacher's nav and page are unchanged (R32)");
 {
   const { d, errors } = await open("timetable/timetable.html", raza, { side: "timetable", wait: 2500 });
   const labels = navLabels(d);
-  check(JSON.stringify(labels) === JSON.stringify(["My Timetable", "My Profile", "Swap Requests", "Exemption Requests", "Makeup Classes", "Empty Rooms"]),   // #44 and #30 added My Profile and Exemption Requests
+  check(JSON.stringify(labels) === JSON.stringify(["My Timetable", "My Profile", "Swap Requests", "Class Change Requests", "Makeup Classes", "Empty Rooms"]),   // #44 and #30 added My Profile and Class Change Requests
     "the teacher's links: " + labels.join(", "));
   await until(() => /weekly class/.test(text(d, "ttSummary")));
   check(d.querySelector("h1").textContent === "My Timetable", "the heading is My Timetable");
